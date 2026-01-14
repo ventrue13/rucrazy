@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 
 class TreeHolePage extends StatelessWidget {
-  final Function(int)? onNavigate;
-  const TreeHolePage({super.key, this.onNavigate});
+  final Function()? onBack;
+  const TreeHolePage({super.key, this.onBack});
 
   @override
   Widget build(BuildContext context) {
@@ -12,7 +12,7 @@ class TreeHolePage extends StatelessWidget {
         elevation: 0,
         leading: IconButton(
           icon: const Icon(Icons.chevron_left, color: Colors.black, size: 30),
-          onPressed: () => onNavigate?.call(0),
+          onPressed: () => onBack?.call(),
         ),
         title: const Text(
           "蛐蛐专区 🦗",

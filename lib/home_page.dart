@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'config.dart';
 
 class HomePage extends StatelessWidget {
   final Function(int)? onNavigate;
@@ -63,46 +64,47 @@ class HomePage extends StatelessWidget {
             const SizedBox(height: 20),
             GridView.count(
               shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
               crossAxisCount: 2,
               crossAxisSpacing: 15,
               mainAxisSpacing: 15,
-              childAspectRatio: 1.2,
+              childAspectRatio: 1.3,
               children: [
-                InkWell(
-                  onTap: () => onNavigate?.call(1),
-                  child: _buildMenuCard(
-                    "蛐蛐一下",
-                    "TREE HOLE",
-                    Colors.blue.shade50,
-                    Icons.chat_bubble_outline,
-                  ),
+                _buildMenuCard(
+                  title: "蛐蛐一下",
+                  sub: "TREE HOLE",
+                  bgColor: const Color(0xFFE6F4FF),
+                  textColor: const Color(0xFF60A5FA),
+                  icon: Icons.chat_bubble_outline,
+                  iconColor: Colors.blue,
+                  onTap: () => onNavigate?.call(PageIndex.treeHole.index),
                 ),
-                InkWell(
-                  onTap: () => onNavigate?.call(4),
-                  child: _buildMenuCard(
-                    "受气包",
-                    "RELEASE",
-                    Colors.red.shade50,
-                    Icons.delete_outline,
-                  ),
+                _buildMenuCard(
+                  title: "受气包",
+                  sub: "RELEASE",
+                  bgColor: const Color(0xFFFFF1F0),
+                  textColor: const Color(0xFFF87171),
+                  icon: Icons.delete_outline,
+                  iconColor: Colors.red,
+                  onTap: () => onNavigate?.call(PageIndex.healingAngry.index),
                 ),
-                InkWell(
-                  onTap: () => onNavigate?.call(5),
-                  child: _buildMenuCard(
-                    "电子宠物",
-                    "PETS",
-                    Colors.green.shade50,
-                    Icons.pets,
-                  ),
+                _buildMenuCard(
+                  title: "电子宠物",
+                  sub: "PETS",
+                  bgColor: const Color(0xFFF6FFED),
+                  textColor: const Color(0xFF4ADE80),
+                  icon: Icons.pets_outlined,
+                  iconColor: Colors.green,
+                  onTap: () => onNavigate?.call(PageIndex.healingPets.index),
                 ),
-                InkWell(
-                  onTap: () => onNavigate?.call(6),
-                  child: _buildMenuCard(
-                    "疯值测评",
-                    "TESTING",
-                    Colors.purple.shade50,
-                    Icons.circle,
-                  ),
+                _buildMenuCard(
+                  title: "疯值测评",
+                  sub: "TESTING",
+                  bgColor: const Color(0xFFF9F0FF),
+                  textColor: const Color(0xFFC084FC),
+                  icon: Icons.military_tech_outlined,
+                  iconColor: Colors.purple,
+                  onTap: () => onNavigate?.call(PageIndex.healingMad.index),
                 ),
               ],
             ),
@@ -170,67 +172,94 @@ class HomePage extends StatelessWidget {
     );
   }
 
-  Widget _buildMenuCard(String title, String sub, Color color, IconData icon) {
-    return Container(
-      padding: const EdgeInsets.all(15),
-      decoration: BoxDecoration(
-        color: color,
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(width: 2),
-        boxShadow: const [BoxShadow(offset: Offset(4, 4), color: Colors.black)],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Icon(icon, color: Colors.grey),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                title,
-                style: const TextStyle(
-                  fontWeight: FontWeight.bold,
-                  fontSize: 16,
+  Widget _buildFortuneCard() {
+    return GestureDetector(
+      onTap: () => onNavigate?.call(PageIndex.fortune.index), // 修改：点击跳转到算卦页
+      child: Container(
+        padding: const EdgeInsets.all(20),
+        decoration: BoxDecoration(
+          color: const Color(0xFFFDEB71),
+          borderRadius: BorderRadius.circular(24),
+          border: Border.all(width: 2, color: Colors.black),
+          boxShadow: const [
+            BoxShadow(offset: Offset(4, 4), color: Colors.black),
+          ],
+        ),
+        child: const Row(
+          children: [
+            Text("🔮", style: TextStyle(fontSize: 30)),
+            SizedBox(width: 15),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  "今日运势",
+                  style: TextStyle(fontWeight: FontWeight.w900, fontSize: 18),
                 ),
-              ),
-              Text(
-                sub,
-                style: const TextStyle(color: Colors.grey, fontSize: 10),
-              ),
-            ],
-          ),
-        ],
+                Text(
+                  "点击测测摸鱼成功率",
+                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+                ),
+              ],
+            ),
+            Spacer(),
+            Icon(Icons.chevron_right, color: Colors.black),
+          ],
+        ),
       ),
     );
   }
 
-  Widget _buildFortuneCard() {
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: const Color(0xFFFDEB71),
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(width: 2),
-        boxShadow: const [BoxShadow(offset: Offset(4, 4), color: Colors.black)],
-      ),
-      child: const Row(
-        children: [
-          Text("🔮", style: TextStyle(fontSize: 30)),
-          SizedBox(width: 15),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                "今日运势",
-                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
-              ),
-              Text("点击测测摸鱼成功率", style: TextStyle(fontSize: 12)),
-            ],
-          ),
-          Spacer(),
-          Icon(Icons.chevron_right),
-        ],
+  Widget _buildMenuCard({
+    required String title,
+    required String sub,
+    required Color bgColor,
+    required Color textColor,
+    required IconData icon,
+    required Color iconColor,
+    required VoidCallback onTap,
+  }) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.all(20),
+        decoration: BoxDecoration(
+          color: bgColor,
+          borderRadius: BorderRadius.circular(24),
+          border: Border.all(width: 2, color: Colors.black),
+          boxShadow: const [
+            BoxShadow(offset: Offset(4, 4), color: Colors.black),
+          ],
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Icon(icon, color: iconColor, size: 28),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w900, // font-black
+                    fontSize: 18,
+                    color: Colors.black,
+                  ),
+                ),
+                Text(
+                  sub,
+                  style: TextStyle(
+                    color: textColor, // 匹配 text-blue-400 等
+                    fontSize: 10,
+                    fontWeight: FontWeight.bold,
+                    letterSpacing: 0.5,
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }

@@ -1,22 +1,51 @@
 import 'package:flutter/material.dart';
 
-class HealingPetsPage extends StatelessWidget {
-  final Function(int)? onNavigate;
-  const HealingPetsPage({super.key, this.onNavigate});
+enum PetType {
+  capybara("卡皮巴拉", "🦫", 100, 100, 100),
+  chick("发疯小鸡", "🐥", 80, 45, 20),
+  panda("摆烂熊猫", "🐼", 90, 10, 5),
+  elephant("emo小象", "🐘", 50, 30, 40);
+
+  final String label;
+  final String emoji;
+  final int initialHunger;
+  final int initialJoy;
+  final int initialBond;
+
+  const PetType(
+    this.label,
+    this.emoji,
+    this.initialHunger,
+    this.initialJoy,
+    this.initialBond,
+  );
+}
+
+class HealingPetsPage extends StatefulWidget {
+  final Function()? onBack;
+  const HealingPetsPage({super.key, required this.onBack});
+
+  @override
+  State<HealingPetsPage> createState() => _HealingPetsPageState();
+}
+
+class _HealingPetsPageState extends State<HealingPetsPage> {
+  // 当前选中的宠物类型，默认为小鸡
+  PetType _selectedPet = PetType.chick;
 
   @override
   Widget build(BuildContext context) {
     return SafeArea(
       child: SingleChildScrollView(
-        // Added scrolling capability
         padding: const EdgeInsets.fromLTRB(20, 20, 20, 100),
         child: Column(
           children: [
+            // 顶部导航
             Row(
               children: [
-                GestureDetector(
-                  onTap: () => onNavigate?.call(0),
-                  child: const Icon(Icons.chevron_left, size: 30),
+                IconButton(
+                  icon: const Icon(Icons.chevron_left, size: 30),
+                  onPressed: () => widget.onBack?.call(),
                 ),
                 const SizedBox(width: 10),
                 const Text(
@@ -26,64 +55,105 @@ class HealingPetsPage extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 20),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceAround,
-              children: [
-                _buildPetTab("🐣 发疯小鸡", true),
-                _buildPetTab("🐼 摆烂熊猫", false),
-                _buildPetTab("🐘 emo小象", false),
-              ],
+
+            // 宠物种类选择器 (使用 Enum 遍历生成)
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal, // 设置水平滑动
+              physics: const BouncingScrollPhysics(), // 添加回弹效果
+              child: Row(
+                children: PetType.values
+                    .map(
+                      (type) => Padding(
+                        padding: const EdgeInsets.only(
+                          right: 12,
+                        ), // 给每个 Tab 增加间距
+                        child: _buildPetTab(type),
+                      ),
+                    )
+                    .toList(),
+              ),
             ),
+
             const SizedBox(height: 20),
-            _buildPetDisplay(),
+
+            // 动态显示的宠物区域
+            _buildPetDisplay(_selectedPet),
+
             const SizedBox(height: 20),
-            _buildStatBar("饱腹值", 0.8, "80/100", Colors.orange),
-            _buildStatBar("快乐值", 0.45, "45/100", Colors.pinkAccent),
-            _buildStatBar("默契值", 0.2, "20/100", Colors.blue),
+
+            // 动态显示的数值条
+            _buildStatBar(
+              "饱腹值",
+              _selectedPet.initialHunger / 100,
+              "${_selectedPet.initialHunger}/100",
+              Colors.orange,
+            ),
+            _buildStatBar(
+              "快乐值",
+              _selectedPet.initialJoy / 100,
+              "${_selectedPet.initialJoy}/100",
+              Colors.pinkAccent,
+            ),
+            _buildStatBar(
+              "默契值",
+              _selectedPet.initialBond / 100,
+              "${_selectedPet.initialBond}/100",
+              Colors.blue,
+            ),
+
             const SizedBox(height: 40),
             const Text(
               "“每日早起打卡可得专属谷粒。”",
               style: TextStyle(color: Colors.grey, fontSize: 12),
             ),
-            const SizedBox(height: 60),
           ],
         ),
       ),
     );
   }
 
-  Widget _buildPetTab(String label, bool isSelected) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      decoration: BoxDecoration(
-        color: isSelected ? Colors.black : Colors.white,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(width: 1),
-      ),
-      child: Text(
-        label,
-        style: TextStyle(
-          color: isSelected ? Colors.white : Colors.black,
-          fontWeight: FontWeight.bold,
+  // 选项卡组件：点击更新状态
+  Widget _buildPetTab(PetType type) {
+    bool isSelected = _selectedPet == type;
+    return GestureDetector(
+      onTap: () => setState(() => _selectedPet = type),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        decoration: BoxDecoration(
+          color: isSelected ? Colors.black : Colors.white,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(width: 2, color: Colors.black),
+          boxShadow: isSelected
+              ? null
+              : const [BoxShadow(offset: Offset(2, 2), color: Colors.black)],
+        ),
+        child: Text(
+          "${type.emoji} ${type.label}",
+          style: TextStyle(
+            color: isSelected ? Colors.white : Colors.black,
+            fontWeight: FontWeight.bold,
+          ),
         ),
       ),
     );
   }
 
-  Widget _buildPetDisplay() {
+  // 动态渲染宠物形象和按钮
+  Widget _buildPetDisplay(PetType type) {
     return Container(
       width: double.infinity,
       height: 280,
       decoration: BoxDecoration(
         color: const Color(0xFFFFF9C4),
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(width: 2),
+        borderRadius: BorderRadius.circular(32),
+        border: Border.all(width: 2.5, color: Colors.black),
         boxShadow: const [BoxShadow(offset: Offset(4, 4), color: Colors.black)],
       ),
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          const Text("🐥", style: TextStyle(fontSize: 100)),
+          // 切换 Emoji
+          Text(type.emoji, style: const TextStyle(fontSize: 100)),
           const SizedBox(height: 20),
           Row(
             mainAxisAlignment: MainAxisAlignment.center,
@@ -106,8 +176,9 @@ class HealingPetsPage extends StatelessWidget {
       padding: const EdgeInsets.symmetric(vertical: 8),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(width: 1.5),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(width: 2, color: Colors.black),
+        boxShadow: const [BoxShadow(offset: Offset(2, 2), color: Colors.black)],
       ),
       child: Center(
         child: Text(label, style: const TextStyle(fontWeight: FontWeight.bold)),
@@ -117,25 +188,27 @@ class HealingPetsPage extends StatelessWidget {
 
   Widget _buildStatBar(String label, double val, String text, Color color) {
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 8),
+      padding: const EdgeInsets.symmetric(vertical: 6),
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 10),
+        padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 12),
         decoration: BoxDecoration(
           color: Colors.white,
           borderRadius: BorderRadius.circular(20),
-          border: Border.all(width: 1.5),
+          border: Border.all(width: 2, color: Colors.black),
         ),
         child: Row(
           children: [
-            Text(label, style: const TextStyle(fontWeight: FontWeight.bold)),
+            Text(label, style: const TextStyle(fontWeight: FontWeight.w900)),
             const SizedBox(width: 10),
             Expanded(
-              child: LinearProgressIndicator(
-                value: val,
-                color: color,
-                backgroundColor: Colors.grey.shade100,
-                minHeight: 8,
+              child: ClipRRect(
                 borderRadius: BorderRadius.circular(5),
+                child: LinearProgressIndicator(
+                  value: val,
+                  color: color,
+                  backgroundColor: Colors.grey.shade100,
+                  minHeight: 10,
+                ),
               ),
             ),
             const SizedBox(width: 10),

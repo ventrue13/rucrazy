@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
+import 'quiz.dart';
 
 class HealingMadPage extends StatelessWidget {
-  final Function(int)? onNavigate;
-  const HealingMadPage({super.key, required this.onNavigate});
+  final Function()? onBack;
+  const HealingMadPage({super.key, required this.onBack});
 
   @override
   Widget build(BuildContext context) {
@@ -18,7 +19,7 @@ class HealingMadPage extends StatelessWidget {
               Row(
                 children: [
                   GestureDetector(
-                    onTap: () => onNavigate?.call(0),
+                    onTap: () => onBack?.call(),
                     child: Container(
                       padding: const EdgeInsets.all(8),
                       decoration: BoxDecoration(
@@ -61,7 +62,13 @@ class HealingMadPage extends StatelessWidget {
                 title: "精神内耗等级测试",
                 subtitle: "共 3 题 · 点亮星级回答",
                 onTap: () {
-                  // 跳转逻辑
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (context) =>
+                          TestingQuizPage(quizType: QuizType.mentalFatigue),
+                    ),
+                  );
                 },
               ),
               const SizedBox(height: 20),
@@ -70,7 +77,13 @@ class HealingMadPage extends StatelessWidget {
                 title: "摸鱼适配度评估",
                 subtitle: "共 3 题 · 点亮星级回答",
                 onTap: () {
-                  // 跳转逻辑
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (context) =>
+                          TestingQuizPage(quizType: QuizType.fishAdaptability),
+                    ),
+                  );
                 },
               ),
             ],

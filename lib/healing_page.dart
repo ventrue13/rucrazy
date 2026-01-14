@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:mad/config.dart';
 
 class HealingPage extends StatelessWidget {
   final Function(int)? onNavigate;
@@ -6,143 +7,157 @@ class HealingPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SafeArea(
-      child: SingleChildScrollView(
-        // Added scrolling capability
-        padding: const EdgeInsets.fromLTRB(20, 20, 20, 100),
-        child: Column(
-          children: [
-            Row(
-              children: [
-                GestureDetector(
-                  onTap: () => onNavigate?.call(0),
-                  child: const Icon(Icons.chevron_left, size: 30),
-                ),
-                const SizedBox(width: 10),
-                const Text(
-                  "情绪萌宠 🐾",
-                  style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
-                ),
-              ],
-            ),
-            const SizedBox(height: 20),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceAround,
-              children: [
-                _buildPetTab("🐣 发疯小鸡", true),
-                _buildPetTab("🐼 摆烂熊猫", false),
-                _buildPetTab("🐘 emo小象", false),
-              ],
-            ),
-            const SizedBox(height: 20),
-            _buildPetDisplay(),
-            const SizedBox(height: 20),
-            _buildStatBar("饱腹值", 0.8, "80/100", Colors.orange),
-            _buildStatBar("快乐值", 0.45, "45/100", Colors.pinkAccent),
-            _buildStatBar("默契值", 0.2, "20/100", Colors.blue),
-            const SizedBox(height: 40),
-            const Text(
-              "“每日早起打卡可得专属谷粒。”",
-              style: TextStyle(color: Colors.grey, fontSize: 12),
-            ),
-            const SizedBox(height: 60),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildPetTab(String label, bool isSelected) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      decoration: BoxDecoration(
-        color: isSelected ? Colors.black : Colors.white,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(width: 1),
-      ),
-      child: Text(
-        label,
-        style: TextStyle(
-          color: isSelected ? Colors.white : Colors.black,
-          fontWeight: FontWeight.bold,
-        ),
-      ),
-    );
-  }
-
-  Widget _buildPetDisplay() {
-    return Container(
-      width: double.infinity,
-      height: 280,
-      decoration: BoxDecoration(
-        color: const Color(0xFFFFF9C4),
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(width: 2),
-        boxShadow: const [BoxShadow(offset: Offset(4, 4), color: Colors.black)],
-      ),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          const Text("🐥", style: TextStyle(fontSize: 100)),
-          const SizedBox(height: 20),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
+    return Scaffold(
+      backgroundColor: const Color(0xFFF9F9EC), // 统一的米黄色背景
+      body: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 20.0),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              _buildActionButton("喂食"),
-              const SizedBox(width: 10),
-              _buildActionButton("互动"),
-              const SizedBox(width: 10),
-              _buildActionButton("打扮"),
+              // 顶部标题栏
+              Row(
+                children: [
+                  GestureDetector(
+                    onTap: () => onNavigate?.call(0),
+                    child: Container(
+                      padding: const EdgeInsets.all(8),
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        border: Border.all(width: 2, color: Colors.black),
+                      ),
+                      child: const Icon(
+                        Icons.chevron_left,
+                        size: 28,
+                        color: Colors.black,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 15),
+                  const Text(
+                    "治愈 📊",
+                    style: TextStyle(
+                      fontSize: 26,
+                      fontWeight: FontWeight.w900,
+                      fontStyle: FontStyle.italic,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 30),
+
+              const Text(
+                "治愈",
+                style: TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.bold,
+                  color: Color(0xFF333333),
+                ),
+              ),
+              const SizedBox(height: 20),
+
+              // 测评项目列表
+              _buildTestItem(
+                title: "受气包",
+                sub: "RELEASE",
+                bgColor: const Color(0xFFFFF1F0),
+                textColor: const Color(0xFFF87171),
+                icon: Icons.delete_outline,
+                iconColor: Colors.red,
+                onTap: () => onNavigate?.call(PageIndex.healingAngry.index),
+              ),
+              const SizedBox(height: 20),
+              _buildTestItem(
+                title: "电子宠物",
+                sub: "PETS",
+                bgColor: const Color(0xFFF6FFED),
+                textColor: const Color(0xFF4ADE80),
+                icon: Icons.pets_outlined,
+                iconColor: Colors.green,
+                onTap: () => onNavigate?.call(PageIndex.healingPets.index),
+              ),
+              const SizedBox(height: 20),
+              _buildTestItem(
+                title: "疯值测评",
+                sub: "TESTING",
+                bgColor: const Color(0xFFF9F0FF),
+                textColor: const Color(0xFFC084FC),
+                icon: Icons.military_tech_outlined,
+                iconColor: Colors.purple,
+                onTap: () => onNavigate?.call(PageIndex.healingMad.index),
+              ),
             ],
           ),
-        ],
+        ),
       ),
     );
   }
 
-  Widget _buildActionButton(String label) {
-    return Container(
-      width: 80,
-      padding: const EdgeInsets.symmetric(vertical: 8),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(width: 1.5),
-      ),
-      child: Center(
-        child: Text(label, style: const TextStyle(fontWeight: FontWeight.bold)),
-      ),
-    );
-  }
-
-  Widget _buildStatBar(String label, double val, String text, Color color) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 8),
+  // 构建单个测评卡片
+  Widget _buildTestItem({
+    required String title,
+    required String sub,
+    required Color bgColor,
+    required Color textColor,
+    required IconData icon,
+    required Color iconColor,
+    required VoidCallback onTap,
+  }) {
+    return GestureDetector(
+      onTap: onTap,
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 10),
+        padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(width: 1.5),
+          color: bgColor,
+          borderRadius: BorderRadius.circular(24),
+          border: Border.all(width: 2.5, color: Colors.black),
+          // Neubrutalism 核心：硬阴影
+          boxShadow: const [
+            BoxShadow(offset: Offset(5, 5), color: Colors.black),
+          ],
         ),
         child: Row(
           children: [
-            Text(label, style: const TextStyle(fontWeight: FontWeight.bold)),
-            const SizedBox(width: 10),
+            // 左侧图标容器
+            Container(
+              width: 60,
+              height: 60,
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(width: 1.5, color: Colors.black),
+              ),
+              alignment: Alignment.center,
+              child: Icon(icon, color: iconColor, size: 30),
+            ),
+            const SizedBox(width: 15),
+            // 中间文字
             Expanded(
-              child: LinearProgressIndicator(
-                value: val,
-                color: color,
-                backgroundColor: Colors.grey.shade100,
-                minHeight: 8,
-                borderRadius: BorderRadius.circular(5),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w900,
+                      color: textColor,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    sub,
+                    style: TextStyle(
+                      fontSize: 14,
+                      color: textColor,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                ],
               ),
             ),
-            const SizedBox(width: 10),
-            Text(
-              text,
-              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
-            ),
+            // 右侧箭头
+            const Icon(Icons.chevron_right, color: Color(0xFFCCCCCC), size: 30),
           ],
         ),
       ),

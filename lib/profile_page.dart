@@ -1,8 +1,7 @@
 import 'package:flutter/material.dart';
 
 class ProfilePage extends StatelessWidget {
-  final Function(int)? onNavigate;
-  const ProfilePage({super.key, this.onNavigate});
+  const ProfilePage({super.key});
 
   @override
   Widget build(BuildContext context) {

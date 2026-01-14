@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:mad/fortune_page.dart';
+
 import 'home_page.dart';
 import 'tree_hole_page.dart';
 import 'healing_page.dart';
@@ -42,24 +44,15 @@ class _MainNavigationState extends State<MainNavigation> {
   Widget build(BuildContext context) {
     final List<Widget> pages = [
       HomePage(onNavigate: (index) => setState(() => _selectedIndex = index)),
-      TreeHolePage(
-        onNavigate: (index) => setState(() => _selectedIndex = index),
-      ),
+      TreeHolePage(onBack: () => setState(() => _selectedIndex = 0)),
       HealingPage(
         onNavigate: (index) => setState(() => _selectedIndex = index),
       ),
-      ProfilePage(
-        onNavigate: (index) => setState(() => _selectedIndex = index),
-      ),
-      HealingAngryPage(
-        onNavigate: (index) => setState(() => _selectedIndex = index),
-      ),
-      HealingPetsPage(
-        onNavigate: (index) => setState(() => _selectedIndex = index),
-      ),
-      HealingMadPage(
-        onNavigate: (index) => setState(() => _selectedIndex = index),
-      ),
+      ProfilePage(),
+      HealingAngryPage(onBack: () => setState(() => _selectedIndex = 0)),
+      HealingPetsPage(onBack: () => setState(() => _selectedIndex = 0)),
+      HealingMadPage(onBack: () => setState(() => _selectedIndex = 0)),
+      FortunePage(onBack: () => setState(() => _selectedIndex = 0)),
     ];
 
     return Scaffold(

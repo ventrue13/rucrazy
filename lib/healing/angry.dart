@@ -2,8 +2,8 @@ import 'package:flutter/material.dart';
 import 'dart:ui';
 
 class HealingAngryPage extends StatelessWidget {
-  final Function(int)? onNavigate;
-  const HealingAngryPage({super.key, required this.onNavigate});
+  final Function()? onBack;
+  const HealingAngryPage({super.key, required this.onBack});
 
   @override
   Widget build(BuildContext context) {
@@ -19,7 +19,7 @@ class HealingAngryPage extends StatelessWidget {
                 children: [
                   IconButton(
                     icon: const Icon(Icons.chevron_left, size: 35),
-                    onPressed: () => onNavigate?.call(0),
+                    onPressed: () => onBack?.call(),
                   ),
                   const Text(
                     "秘密受气包 🥊",
