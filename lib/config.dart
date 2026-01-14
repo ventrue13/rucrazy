@@ -1,10 +1,1 @@
-enum PageIndex {
-  home,
-  treeHole,
-  healing,
-  profile,
-  healingAngry,
-  healingPets,
-  healingMad,
-  fortune,
-}
+enum PageIndex { home, chat, profile, relief, pets, quiz, fortune }

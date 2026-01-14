@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'dart:ui';
 
-class HealingAngryPage extends StatelessWidget {
+class ReliefPage extends StatelessWidget {
   final Function()? onBack;
-  const HealingAngryPage({super.key, required this.onBack});
+  const ReliefPage({super.key, required this.onBack});
 
   @override
   Widget build(BuildContext context) {

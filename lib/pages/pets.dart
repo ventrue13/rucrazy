@@ -21,15 +21,15 @@ enum PetType {
   );
 }
 
-class HealingPetsPage extends StatefulWidget {
+class PetsPage extends StatefulWidget {
   final Function()? onBack;
-  const HealingPetsPage({super.key, required this.onBack});
+  const PetsPage({super.key, required this.onBack});
 
   @override
-  State<HealingPetsPage> createState() => _HealingPetsPageState();
+  State<PetsPage> createState() => _PetsPageState();
 }
 
-class _HealingPetsPageState extends State<HealingPetsPage> {
+class _PetsPageState extends State<PetsPage> {
   // 当前选中的宠物类型，默认为小鸡
   PetType _selectedPet = PetType.chick;
 

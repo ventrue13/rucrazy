@@ -77,7 +77,7 @@ class HomePage extends StatelessWidget {
                   textColor: const Color(0xFF60A5FA),
                   icon: Icons.chat_bubble_outline,
                   iconColor: Colors.blue,
-                  onTap: () => onNavigate?.call(PageIndex.treeHole.index),
+                  onTap: () => onNavigate?.call(PageIndex.chat.index),
                 ),
                 _buildMenuCard(
                   title: "受气包",
@@ -86,7 +86,7 @@ class HomePage extends StatelessWidget {
                   textColor: const Color(0xFFF87171),
                   icon: Icons.delete_outline,
                   iconColor: Colors.red,
-                  onTap: () => onNavigate?.call(PageIndex.healingAngry.index),
+                  onTap: () => onNavigate?.call(PageIndex.relief.index),
                 ),
                 _buildMenuCard(
                   title: "电子宠物",
@@ -95,7 +95,7 @@ class HomePage extends StatelessWidget {
                   textColor: const Color(0xFF4ADE80),
                   icon: Icons.pets_outlined,
                   iconColor: Colors.green,
-                  onTap: () => onNavigate?.call(PageIndex.healingPets.index),
+                  onTap: () => onNavigate?.call(PageIndex.pets.index),
                 ),
                 _buildMenuCard(
                   title: "疯值测评",
@@ -104,7 +104,7 @@ class HomePage extends StatelessWidget {
                   textColor: const Color(0xFFC084FC),
                   icon: Icons.military_tech_outlined,
                   iconColor: Colors.purple,
-                  onTap: () => onNavigate?.call(PageIndex.healingMad.index),
+                  onTap: () => onNavigate?.call(PageIndex.quiz.index),
                 ),
               ],
             ),

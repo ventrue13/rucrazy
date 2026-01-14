@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'quiz.dart';
 
-class HealingMadPage extends StatelessWidget {
+class QuizPage extends StatelessWidget {
   final Function()? onBack;
-  const HealingMadPage({super.key, required this.onBack});
+  const QuizPage({super.key, required this.onBack});
 
   @override
   Widget build(BuildContext context) {

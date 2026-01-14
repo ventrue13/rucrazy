@@ -1,14 +1,14 @@
 import 'package:flutter/material.dart';
-import 'package:mad/fortune_page.dart';
+import 'package:mad/config.dart';
+import 'package:mad/pages/fortune.dart';
 
-import 'home_page.dart';
-import 'tree_hole_page.dart';
-import 'healing_page.dart';
-import 'profile_page.dart';
+import 'home.dart';
+import 'pages/chat.dart';
+import 'pages/profile.dart';
 
-import 'healing/angry.dart';
-import 'healing/mad.dart';
-import 'healing/pets.dart';
+import 'pages/angry.dart';
+import 'pages/mad.dart';
+import 'pages/pets.dart';
 
 void main() {
   runApp(const CrazyHubApp());
@@ -45,13 +45,10 @@ class _MainNavigationState extends State<MainNavigation> {
     final List<Widget> pages = [
       HomePage(onNavigate: (index) => setState(() => _selectedIndex = index)),
       TreeHolePage(onBack: () => setState(() => _selectedIndex = 0)),
-      HealingPage(
-        onNavigate: (index) => setState(() => _selectedIndex = index),
-      ),
       ProfilePage(),
-      HealingAngryPage(onBack: () => setState(() => _selectedIndex = 0)),
-      HealingPetsPage(onBack: () => setState(() => _selectedIndex = 0)),
-      HealingMadPage(onBack: () => setState(() => _selectedIndex = 0)),
+      ReliefPage(onBack: () => setState(() => _selectedIndex = 0)),
+      PetsPage(onBack: () => setState(() => _selectedIndex = 0)),
+      QuizPage(onBack: () => setState(() => _selectedIndex = 0)),
       FortunePage(onBack: () => setState(() => _selectedIndex = 0)),
     ];
 
@@ -67,10 +64,18 @@ class _MainNavigationState extends State<MainNavigation> {
         child: Row(
           mainAxisAlignment: MainAxisAlignment.spaceAround,
           children: [
-            _buildNavItem(Icons.home_outlined, "主页", 0),
-            _buildNavItem(Icons.chat_bubble_outline, "蛐蛐", 1),
-            _buildNavItem(Icons.sentiment_satisfied_alt, "疗愈", 2),
-            _buildNavItem(Icons.person_outline, "我的", 3),
+            _buildNavItem(Icons.home_outlined, "主页", PageIndex.home.index),
+            _buildNavItem(
+              Icons.chat_bubble_outline,
+              "蛐蛐",
+              PageIndex.chat.index,
+            ),
+            _buildNavItem(
+              Icons.sentiment_satisfied_alt,
+              "疗愈",
+              PageIndex.pets.index,
+            ),
+            _buildNavItem(Icons.person_outline, "我的", PageIndex.profile.index),
           ],
         ),
       ),
