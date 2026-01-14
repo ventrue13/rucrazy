@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 
 enum QuizType { mentalFatigue, fishAdaptability }
 
-// 题目数据模型
 class QuizQuestion {
   final String title;
   QuizQuestion({required this.title});
@@ -17,15 +16,15 @@ class TestingQuizPage extends StatefulWidget {
 }
 
 class _TestingQuizPageState extends State<TestingQuizPage> {
-  // 模拟题目数据
   final List<QuizQuestion> _questions = [
     QuizQuestion(title: "“老板经过时，你切换窗口的自然程度？”"),
     QuizQuestion(title: "“周五下午三点后，你产生‘逃离地球’念头的频率？”"),
     QuizQuestion(title: "“看到同事在群里发‘收到’，你内心翻白眼的程度？”"),
   ];
 
-  int _currentIndex = 0; // 当前题号
-  int _selectedStars = 0; // 当前选中的星级 (0-5)
+  int _currentIndex = 0;
+  int _selectedStars = 0;
+  int _totalScore = 0; // 累计分数
   late PageController _pageController;
 
   @override
@@ -40,31 +39,37 @@ class _TestingQuizPageState extends State<TestingQuizPage> {
     super.dispose();
   }
 
-  // 切换下一题的逻辑
   void _nextQuestion() {
     if (_selectedStars == 0) {
-      // 如果没作答，可以加个简单的提示
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text("请先打分再继续哦~"),
-          duration: Duration(seconds: 1),
-        ),
+        const SnackBar(content: Text("请先打分再继续哦~"), duration: Duration(seconds: 1)),
       );
       return;
     }
 
+    // 简单算分逻辑：每颗星累加
+    _totalScore += _selectedStars;
+
     if (_currentIndex < _questions.length - 1) {
       setState(() {
         _currentIndex++;
-        _selectedStars = 0; // 重置下一题的星级
+        _selectedStars = 0;
       });
       _pageController.nextPage(
         duration: const Duration(milliseconds: 300),
         curve: Curves.easeInOut,
       );
     } else {
-      // 全部答完
-      Navigator.pop(context);
+      // --- 最后一题结束，计算最终结果 ---
+      // 假设总分是 questions * 5，映射到 60-100 的疯值
+      // 简单的演示算法：基础分 60 + (得分比例 * 40)
+      double ratio = _totalScore / (_questions.length * 5);
+      int finalCrazyScore = 60 + (ratio * 40).toInt();
+      if(finalCrazyScore > 100) finalCrazyScore = 100;
+      if(finalCrazyScore < 60) finalCrazyScore = 60; // 既然是测疯值，至少60起步
+
+      // 返回计算出的分数
+      Navigator.pop(context, finalCrazyScore);
     }
   }
 
@@ -75,10 +80,7 @@ class _TestingQuizPageState extends State<TestingQuizPage> {
       body: SafeArea(
         child: Column(
           children: [
-            // 顶部导航栏
             _buildAppBar(),
-
-            // 进度和题号
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
               child: Row(
@@ -89,20 +91,16 @@ class _TestingQuizPageState extends State<TestingQuizPage> {
                 ],
               ),
             ),
-
-            // 题目内容区域 (PageView)
             Expanded(
               child: PageView.builder(
                 controller: _pageController,
-                physics: const NeverScrollableScrollPhysics(), // 禁止手动滑动
+                physics: const NeverScrollableScrollPhysics(),
                 itemCount: _questions.length,
                 itemBuilder: (context, index) {
                   return _buildQuestionContent(_questions[index]);
                 },
               ),
             ),
-
-            // 下一题按钮
             _buildNextButton(),
             const SizedBox(height: 50),
           ],
@@ -118,15 +116,11 @@ class _TestingQuizPageState extends State<TestingQuizPage> {
         children: [
           IconButton(
             icon: const Icon(Icons.chevron_left, size: 35),
-            onPressed: () => Navigator.pop(context),
+            onPressed: () => Navigator.pop(context), // 中途退出返回 null
           ),
           const Text(
             "疯值测评 📊",
-            style: TextStyle(
-              fontSize: 24,
-              fontWeight: FontWeight.w900,
-              fontStyle: FontStyle.italic,
-            ),
+            style: TextStyle(fontSize: 24, fontWeight: FontWeight.w900, fontStyle: FontStyle.italic),
           ),
         ],
       ),
@@ -142,10 +136,7 @@ class _TestingQuizPageState extends State<TestingQuizPage> {
       ),
       child: Text(
         "题目 ${_currentIndex + 1} / ${_questions.length}",
-        style: const TextStyle(
-          color: Colors.purple,
-          fontWeight: FontWeight.bold,
-        ),
+        style: const TextStyle(color: Colors.purple, fontWeight: FontWeight.bold),
       ),
     );
   }
@@ -171,14 +162,9 @@ class _TestingQuizPageState extends State<TestingQuizPage> {
           Text(
             question.title,
             textAlign: TextAlign.center,
-            style: const TextStyle(
-              fontSize: 22,
-              fontWeight: FontWeight.w900,
-              height: 1.5,
-            ),
+            style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900, height: 1.5),
           ),
           const SizedBox(height: 60),
-          // 五角星打分
           Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: List.generate(5, (index) {
@@ -189,9 +175,7 @@ class _TestingQuizPageState extends State<TestingQuizPage> {
                   child: Icon(
                     _selectedStars > index ? Icons.star : Icons.star_border,
                     size: 50,
-                    color: _selectedStars > index
-                        ? Colors.orange
-                        : Colors.grey.shade300,
+                    color: _selectedStars > index ? Colors.orange : Colors.grey.shade300,
                   ),
                 ),
               );
@@ -201,20 +185,8 @@ class _TestingQuizPageState extends State<TestingQuizPage> {
           const Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(
-                "完全没有",
-                style: TextStyle(
-                  color: Colors.grey,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-              Text(
-                "程度拉满",
-                style: TextStyle(
-                  color: Colors.grey,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
+              Text("完全没有", style: TextStyle(color: Colors.grey, fontWeight: FontWeight.bold)),
+              Text("程度拉满", style: TextStyle(color: Colors.grey, fontWeight: FontWeight.bold)),
             ],
           ),
         ],
@@ -233,9 +205,7 @@ class _TestingQuizPageState extends State<TestingQuizPage> {
           color: Colors.white,
           borderRadius: BorderRadius.circular(24),
           border: Border.all(width: 2.5, color: Colors.black),
-          boxShadow: const [
-            BoxShadow(offset: Offset(4, 4), color: Colors.black),
-          ],
+          boxShadow: const [BoxShadow(offset: Offset(4, 4), color: Colors.black)],
         ),
         alignment: Alignment.center,
         child: Text(
