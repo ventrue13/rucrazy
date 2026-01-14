@@ -1,14 +1,14 @@
 import 'package:flutter/material.dart';
-import 'package:mad/config.dart';
-import 'package:mad/pages/fortune.dart';
 
+import 'config.dart';
 import 'home.dart';
-import 'pages/chat.dart';
-import 'pages/profile.dart';
-
 import 'pages/angry.dart';
+import 'pages/chat.dart';
+import 'pages/fortune.dart';
 import 'pages/mad.dart';
 import 'pages/pets.dart';
+import 'pages/profile.dart';
+import 'pages/surprise.dart';
 
 void main() {
   runApp(const CrazyHubApp());
@@ -50,6 +50,7 @@ class _MainNavigationState extends State<MainNavigation> {
       PetsPage(onBack: () => setState(() => _selectedIndex = 0)),
       QuizPage(onBack: () => setState(() => _selectedIndex = 0)),
       FortunePage(onBack: () => setState(() => _selectedIndex = 0)),
+      SurprisePage(onBack: () => setState(() => _selectedIndex = 0)),
     ];
 
     return Scaffold(

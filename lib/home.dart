@@ -71,13 +71,13 @@ class HomePage extends StatelessWidget {
               childAspectRatio: 1.3,
               children: [
                 _buildMenuCard(
-                  title: "蛐蛐一下",
-                  sub: "TREE HOLE",
+                  title: "精神盲盒",
+                  sub: "SURPRISE",
                   bgColor: const Color(0xFFE6F4FF),
                   textColor: const Color(0xFF60A5FA),
-                  icon: Icons.chat_bubble_outline,
+                  icon: Icons.card_giftcard_rounded,
                   iconColor: Colors.blue,
-                  onTap: () => onNavigate?.call(PageIndex.chat.index),
+                  onTap: () => onNavigate?.call(PageIndex.surprise.index),
                 ),
                 _buildMenuCard(
                   title: "受气包",
