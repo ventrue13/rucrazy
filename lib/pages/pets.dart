@@ -22,8 +22,7 @@ enum PetType {
 }
 
 class PetsPage extends StatefulWidget {
-  final Function()? onBack;
-  const PetsPage({super.key, required this.onBack});
+  const PetsPage({super.key});
 
   @override
   State<PetsPage> createState() => _PetsPageState();
@@ -35,78 +34,81 @@ class _PetsPageState extends State<PetsPage> {
 
   @override
   Widget build(BuildContext context) {
-    return SafeArea(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(20, 20, 20, 100),
-        child: Column(
-          children: [
-            // 顶部导航
-            Row(
-              children: [
-                IconButton(
-                  icon: const Icon(Icons.chevron_left, size: 30),
-                  onPressed: () => widget.onBack?.call(),
-                ),
-                const SizedBox(width: 10),
-                const Text(
-                  "情绪萌宠 🐾",
-                  style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
-                ),
-              ],
-            ),
-            const SizedBox(height: 20),
-
-            // 宠物种类选择器 (使用 Enum 遍历生成)
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal, // 设置水平滑动
-              physics: const BouncingScrollPhysics(), // 添加回弹效果
-              child: Row(
-                children: PetType.values
-                    .map(
-                      (type) => Padding(
-                        padding: const EdgeInsets.only(
-                          right: 12,
-                        ), // 给每个 Tab 增加间距
-                        child: _buildPetTab(type),
-                      ),
-                    )
-                    .toList(),
+    return Scaffold(
+      backgroundColor: const Color(0xFFFDFDF0), // 设置背景色以匹配全局风格
+      body: SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(20, 20, 20, 20),
+          child: Column(
+            children: [
+              // 顶部导航
+              Row(
+                children: [
+                  IconButton(
+                    icon: const Icon(Icons.chevron_left, size: 30),
+                    onPressed: () => Navigator.pop(context),
+                  ),
+                  const SizedBox(width: 10),
+                  const Text(
+                    "情绪萌宠 🐾",
+                    style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
+                  ),
+                ],
               ),
-            ),
+              const SizedBox(height: 20),
 
-            const SizedBox(height: 20),
+              // 宠物种类选择器 (使用 Enum 遍历生成)
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal, // 设置水平滑动
+                physics: const BouncingScrollPhysics(), // 添加回弹效果
+                child: Row(
+                  children: PetType.values
+                      .map(
+                        (type) => Padding(
+                          padding: const EdgeInsets.only(
+                            right: 12,
+                          ), // 给每个 Tab 增加间距
+                          child: _buildPetTab(type),
+                        ),
+                      )
+                      .toList(),
+                ),
+              ),
 
-            // 动态显示的宠物区域
-            _buildPetDisplay(_selectedPet),
+              const SizedBox(height: 20),
 
-            const SizedBox(height: 20),
+              // 动态显示的宠物区域
+              _buildPetDisplay(_selectedPet),
 
-            // 动态显示的数值条
-            _buildStatBar(
-              "饱腹值",
-              _selectedPet.initialHunger / 100,
-              "${_selectedPet.initialHunger}/100",
-              Colors.orange,
-            ),
-            _buildStatBar(
-              "快乐值",
-              _selectedPet.initialJoy / 100,
-              "${_selectedPet.initialJoy}/100",
-              Colors.pinkAccent,
-            ),
-            _buildStatBar(
-              "默契值",
-              _selectedPet.initialBond / 100,
-              "${_selectedPet.initialBond}/100",
-              Colors.blue,
-            ),
+              const SizedBox(height: 20),
 
-            const SizedBox(height: 40),
-            const Text(
-              "“每日早起打卡可得专属谷粒。”",
-              style: TextStyle(color: Colors.grey, fontSize: 12),
-            ),
-          ],
+              // 动态显示的数值条
+              _buildStatBar(
+                "饱腹值",
+                _selectedPet.initialHunger / 100,
+                "${_selectedPet.initialHunger}/100",
+                Colors.orange,
+              ),
+              _buildStatBar(
+                "快乐值",
+                _selectedPet.initialJoy / 100,
+                "${_selectedPet.initialJoy}/100",
+                Colors.pinkAccent,
+              ),
+              _buildStatBar(
+                "默契值",
+                _selectedPet.initialBond / 100,
+                "${_selectedPet.initialBond}/100",
+                Colors.blue,
+              ),
+
+              const SizedBox(height: 40),
+              const Text(
+                "“每日早起打卡可得专属谷粒。”",
+                style: TextStyle(color: Colors.grey, fontSize: 12),
+              ),
+            ],
+          ),
         ),
       ),
     );

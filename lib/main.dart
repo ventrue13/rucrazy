@@ -1,13 +1,9 @@
 import 'package:flutter/material.dart';
 
-import 'config.dart';
 import 'home.dart';
-import 'pages/angry.dart';
-import 'pages/treehole.dart';
-import 'pages/pets.dart';
+import 'pages/chat.dart';
+import 'pages/healing.dart';
 import 'pages/profile.dart';
-import 'pages/surprise.dart';
-import 'pages/quiz.dart';
 
 void main() {
   runApp(const CrazyHubApp());
@@ -44,13 +40,9 @@ class _MainNavigationState extends State<MainNavigation> {
     // 页面列表，顺序必须与 config.dart 中的 PageIndex 严格一致
     final List<Widget> pages = [
       HomePage(onNavigate: (index) => setState(() => _selectedIndex = index)),
-      TreeHolePage(onBack: () => setState(() => _selectedIndex = 0)),
+      const ChatPage(),
+      const HealingSpacePage(),
       const ProfilePage(),
-      VentPage(onBack: () => setState(() => _selectedIndex = 0)),
-      PetsPage(onBack: () => setState(() => _selectedIndex = 0)),
-      // QuizPage (通过导航栏点击进入的默认状态)
-      const TestingQuizPage(quizType: QuizType.mentalFatigue),
-      BlindBoxPage(onBack: () => setState(() => _selectedIndex = 0)),
     ];
 
     return Scaffold(
@@ -73,22 +65,10 @@ class _MainNavigationState extends State<MainNavigation> {
         child: Row(
           mainAxisAlignment: MainAxisAlignment.spaceAround,
           children: [
-            _buildNavItem(Icons.home_rounded, "主页", PageIndex.home.index),
-            _buildNavItem(
-              Icons.chat_bubble_outline_rounded,
-              "拉呱",
-              PageIndex.chat.index,
-            ),
-            _buildNavItem(
-              Icons.sentiment_satisfied_alt_rounded,
-              "疗愈",
-              PageIndex.pets.index,
-            ),
-            _buildNavItem(
-              Icons.person_outline_rounded,
-              "我的",
-              PageIndex.profile.index,
-            ),
+            _buildNavItem(Icons.home_rounded, "主页", 0),
+            _buildNavItem(Icons.chat_bubble_outline_rounded, "拉呱", 1),
+            _buildNavItem(Icons.sentiment_satisfied_alt_rounded, "疗愈", 2),
+            _buildNavItem(Icons.person_outline_rounded, "我的", 3),
           ],
         ),
       ),

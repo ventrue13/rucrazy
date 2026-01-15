@@ -5,8 +5,7 @@ import 'post.dart';
 
 /// 蛐蛐林/树洞页面
 class TreeHolePage extends StatefulWidget {
-  final VoidCallback? onBack;
-  const TreeHolePage({super.key, this.onBack});
+  const TreeHolePage({super.key});
 
   @override
   State<TreeHolePage> createState() => _TreeHolePageState();
@@ -104,7 +103,7 @@ class _TreeHolePageState extends State<TreeHolePage> {
           // 返回按钮
           _buildSquareBtn(
             Icons.arrow_back_ios_new,
-            () => widget.onBack?.call(),
+            () => Navigator.pop(context),
           ),
           // 标题
           Column(

@@ -4,8 +4,7 @@ import 'dart:async';
 import 'package:mad/pages/calendar.dart';
 
 class BlindBoxPage extends StatefulWidget {
-  final VoidCallback? onBack;
-  const BlindBoxPage({super.key, this.onBack});
+  const BlindBoxPage({super.key});
 
   @override
   State<BlindBoxPage> createState() => _BlindBoxPageState();
@@ -71,7 +70,7 @@ class _BlindBoxPageState extends State<BlindBoxPage> {
         children: [
           _buildSquareBtn(
             Icons.arrow_back_ios_new,
-            () => widget.onBack?.call(),
+            () => Navigator.pop(context),
           ),
           const Text(
             "精神盲盒 🎁", //

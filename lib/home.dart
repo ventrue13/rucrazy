@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:mad/pages/angry.dart';
 import 'package:mad/pages/crazy_trend.dart';
-import 'config.dart';
+import 'package:mad/pages/pets.dart';
+import 'package:mad/pages/surprise.dart';
+import 'package:mad/pages/treehole.dart';
+
 import 'pages/quiz.dart';
 import 'pages/fortune.dart';
 import 'pages/crazy_state.dart';
@@ -297,7 +301,12 @@ class _HomePageState extends State<HomePage> {
           subColor: const Color(0xFF60A5FA),
           icon: Icons.chat_bubble_outline_rounded,
           iconColor: const Color(0xFF60A5FA),
-          onTap: () => widget.onNavigate?.call(PageIndex.chat.index),
+          onTap: () {
+            Navigator.push(
+              context,
+              MaterialPageRoute(builder: (context) => const TreeHolePage()),
+            );
+          },
         ),
         _buildMenuCard(
           title: "受气包",
@@ -305,7 +314,12 @@ class _HomePageState extends State<HomePage> {
           subColor: const Color(0xFFF87171),
           icon: Icons.delete_outline_rounded,
           iconColor: const Color(0xFFF87171),
-          onTap: () => widget.onNavigate?.call(PageIndex.relief.index),
+          onTap: () {
+            Navigator.push(
+              context,
+              MaterialPageRoute(builder: (context) => const VentPage()),
+            );
+          },
         ),
         _buildMenuCard(
           title: "电子宠物",
@@ -313,7 +327,12 @@ class _HomePageState extends State<HomePage> {
           subColor: const Color(0xFF4ADE80),
           icon: Icons.pets_outlined,
           iconColor: const Color(0xFF4ADE80),
-          onTap: () => widget.onNavigate?.call(PageIndex.pets.index),
+          onTap: () {
+            Navigator.push(
+              context,
+              MaterialPageRoute(builder: (context) => const PetsPage()),
+            );
+          },
         ),
         _buildMenuCard(
           title: "精神盲盒",
@@ -321,7 +340,12 @@ class _HomePageState extends State<HomePage> {
           subColor: const Color(0xFFC084FC),
           icon: Icons.card_giftcard_rounded,
           iconColor: const Color(0xFFC084FC),
-          onTap: () => widget.onNavigate?.call(PageIndex.surprise.index),
+          onTap: () {
+            Navigator.push(
+              context,
+              MaterialPageRoute(builder: (context) => const BlindBoxPage()),
+            );
+          },
         ),
       ],
     );

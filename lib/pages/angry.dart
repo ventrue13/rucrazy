@@ -1,8 +1,7 @@
 import 'package:flutter/material.dart';
 
 class VentPage extends StatefulWidget {
-  final VoidCallback? onBack;
-  const VentPage({super.key, this.onBack});
+  const VentPage({super.key});
 
   @override
   State<VentPage> createState() => _VentPageState();
@@ -50,7 +49,7 @@ class _VentPageState extends State<VentPage> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             const SizedBox(height: 20),
-            _buildBackBtn(() => widget.onBack?.call()),
+            _buildBackBtn(() => Navigator.pop(context)),
             const SizedBox(height: 40),
             // 标题带红底色装饰
             Column(
