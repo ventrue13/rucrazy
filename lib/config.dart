@@ -1,1 +1,1 @@
-enum PageIndex { home, chat, profile, relief, pets, quiz, fortune, surprise }
+enum PageIndex { home, chat, profile, relief, pets, quiz, surprise }

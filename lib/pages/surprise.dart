@@ -1,360 +1,314 @@
 import 'package:flutter/material.dart';
-import 'dart:math'; // 引入随机数库
+import 'dart:async';
 
-class SurprisePage extends StatefulWidget {
-  final VoidCallback onBack;
-  const SurprisePage({super.key, required this.onBack});
+import 'package:mad/pages/calendar.dart';
+
+class BlindBoxPage extends StatefulWidget {
+  final VoidCallback? onBack;
+  const BlindBoxPage({super.key, this.onBack});
 
   @override
-  State<SurprisePage> createState() => _SurprisePageState();
+  State<BlindBoxPage> createState() => _BlindBoxPageState();
 }
 
-class _SurprisePageState extends State<SurprisePage> {
-  // 状态控制：false 为初始状态（盒子），true 为开盒后（惊喜内容）
-  bool _isOpened = false;
-  // 状态控制：是否正在播放拆解动画
-  bool _isOpening = false;
+class _BlindBoxPageState extends State<BlindBoxPage> {
+  // 模拟盲盒状态：idle (初始), opening (拆解中), result (结果展示)
+  String status = "idle";
+  int openedCount = 0; // 当前开启次数 [cite: 71]
+  final int maxCount = 3; // 最大开启限制
 
-  // --- 新增：精神状态图标库 (模拟卡通LOGO) ---
-  final List<Map<String, dynamic>> _moodPool = [
-    {
-      'icon': Icons.sentiment_very_dissatisfied,
-      'color': Colors.red,
-      'name': '发疯',
-    },
-    {'icon': Icons.bedtime, 'color': Colors.purple, 'name': '躺平'},
-    {'icon': Icons.spa, 'color': Colors.green, 'name': '佛系'},
-    {'icon': Icons.bolt, 'color': Colors.amber, 'name': '焦虑'},
-    {'icon': Icons.favorite, 'color': Colors.pink, 'name': '恋爱脑'},
-    {'icon': Icons.psychology, 'color': Colors.blue, 'name': 'emo'},
-  ];
+  // 模拟奖励内容
+  Map<String, String> reward = {
+    "title": "神秘惊喜",
+    "content": "获得“带薪发呆”勋章，\n疯值积分 +100！", // [cite: 73, 81]
+  };
 
-  // --- 新增：底部三个插槽的状态 ---
-  // null 代表未解锁 (显示锁)，非 null 代表已解锁的图标数据
-  List<Map<String, dynamic>?> _slots = [null, null, null];
+  // 点击开箱逻辑 [cite: 72, 73]
+  void _handleOpenBox() async {
+    if (openedCount >= maxCount) return;
 
-  void _openBox() async {
-    setState(() => _isOpening = true);
-    // 模拟拆解情绪的加载时间（1.5秒）
-    await Future.delayed(const Duration(milliseconds: 1500));
-    if (mounted) {
-      setState(() {
-        _isOpening = false;
-        _isOpened = true;
-      });
-    }
-  }
+    setState(() => status = "opening");
 
-  // --- 新增：处理“收下惊喜”的逻辑 ---
-  void _handleAcceptSurprise() {
+    // 模拟 1.8秒 的“暴力拆解”动画时间 [cite: 73]
+    await Future.delayed(const Duration(milliseconds: 1800));
+
+    if (!mounted) return;
     setState(() {
-      _isOpened = false; // 关闭弹窗
-
-      // 1. 查找第一个是 null (空/锁定) 的位置
-      int emptyIndex = _slots.indexOf(null);
-
-      // 2. 如果还有空位，随机填入一个精神状态
-      if (emptyIndex != -1) {
-        final randomItem = _moodPool[Random().nextInt(_moodPool.length)];
-        _slots[emptyIndex] = randomItem;
-      } else {
-        // (可选) 如果满了，你可以决定是替换最后一个，还是重置，这里暂时演示满了就不动了
-        // 或者提示用户“收集槽已满”
-      }
+      status = "result";
+      openedCount++;
     });
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF9F9EC),
+      backgroundColor: const Color(0xFFFDFDF0), // 统一米黄色背景 [cite: 23]
       body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 20.0),
-          child: Column(
-            children: [
-              // 顶部导航
-              _buildAppBar(),
-              const SizedBox(height: 40),
-
-              // 核心展示区域
-              Expanded(
-                child: AnimatedSwitcher(
-                  duration: const Duration(milliseconds: 600),
-                  transitionBuilder:
-                      (Widget child, Animation<double> animation) {
-                        return FadeTransition(
-                          opacity: animation,
-                          child: ScaleTransition(
-                            scale: animation,
-                            child: child,
-                          ),
-                        );
-                      },
-                  child: _isOpened ? _buildSurpriseView() : _buildInitialView(),
-                ),
+        child: Column(
+          children: [
+            _buildAppBar(),
+            Expanded(
+              child: AnimatedSwitcher(
+                duration: const Duration(milliseconds: 400),
+                child: status == "result"
+                    ? _buildResultView()
+                    : _buildMainView(),
               ),
-
-              // 底部盲盒插位 (这里改成了动态构建)
-              _buildBottomSlots(),
-              const SizedBox(height: 80),
-            ],
-          ),
+            ),
+            const SizedBox(height: 20),
+          ],
         ),
       ),
     );
   }
 
+  // 1. 顶部导航栏 (带空实现的右上角按钮)
   Widget _buildAppBar() {
-    return Row(
-      children: [
-        IconButton(
-          icon: const Icon(Icons.chevron_left, size: 35),
-          onPressed: widget.onBack,
-        ),
-        const Text(
-          "精神盲盒 🎁",
-          style: TextStyle(fontSize: 26, fontWeight: FontWeight.w900),
-        ),
-      ],
-    );
-  }
-
-  // 第一张图：初始状态
-  Widget _buildInitialView() {
-    return Column(
-      key: const ValueKey(1),
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        const Opacity(
-          opacity: 0.1,
-          child: Icon(
-            Icons.inventory_2_outlined,
-            size: 240,
-            color: Colors.grey,
-          ),
-        ),
-        const SizedBox(height: 10),
-        const Text(
-          "内含：反向鸡汤、发疯表情包、神秘惊喜",
-          style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-        ),
-        const SizedBox(height: 10),
-        GestureDetector(
-          onTap: _isOpening ? null : _openBox,
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 50, vertical: 15),
-            decoration: BoxDecoration(
-              color: _isOpening
-                  ? Colors.grey.shade300
-                  : const Color(0xFF82E0AA),
-              borderRadius: BorderRadius.circular(24),
-              border: Border.all(width: 2.5, color: Colors.black),
-              boxShadow: _isOpening
-                  ? null
-                  : [
-                      const BoxShadow(
-                        offset: Offset(4, 4),
-                        color: Colors.black,
-                      ),
-                    ],
-            ),
-            child: Text(
-              _isOpening ? "拆解情绪中..." : "开启盲盒",
-              style: const TextStyle(
-                fontSize: 20,
-                fontWeight: FontWeight.w900,
-                color: Colors.white,
-              ),
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-
-  // 第二张图：开启后的惊喜内容
-  Widget _buildSurpriseView() {
-    return Container(
-      key: const ValueKey(2),
-      width: double.infinity,
-      padding: const EdgeInsets.all(30),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(40),
-        border: Border.all(width: 3, color: Colors.black),
-      ),
-      child: Stack(
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Positioned(
-            right: 0,
-            top: 0,
-            child: Text(
-              "SURPRISE",
-              style: TextStyle(
-                fontSize: 48,
-                fontWeight: FontWeight.w900,
-                color: Colors.grey.shade100,
-                fontStyle: FontStyle.italic,
-              ),
+          _buildSquareBtn(
+            Icons.arrow_back_ios_new,
+            () => widget.onBack?.call(),
+          ),
+          const Text(
+            "精神盲盒 🎁", //
+            style: TextStyle(
+              fontSize: 22,
+              fontWeight: FontWeight.w900,
+              fontStyle: FontStyle.italic,
             ),
           ),
-          Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 6,
-                ),
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(width: 2, color: Colors.black),
-                ),
-                child: const Text(
-                  "反向鸡汤",
-                  style: TextStyle(fontWeight: FontWeight.bold),
-                ),
+          // 右上角按钮空实现
+          _buildSquareBtn(Icons.calendar_month, () {
+            Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (context) => const RewardCalendarPage(),
               ),
-              const SizedBox(height: 25),
-              const Text(
-                "“只要我不努力，老板就没法过上更好的生活。”",
-                style: TextStyle(
-                  fontSize: 24,
-                  fontWeight: FontWeight.w900,
-                  height: 1.4,
-                ),
-              ),
-              const SizedBox(height: 20),
-              const Row(
-                children: [
-                  Icon(Icons.bolt, color: Colors.green, size: 28),
-                  Text(
-                    " 积分 +50",
-                    style: TextStyle(
-                      color: Colors.green,
-                      fontSize: 20,
-                      fontWeight: FontWeight.w900,
-                      fontStyle: FontStyle.italic,
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 40),
-
-              // --- 修改点：收下惊喜按钮触发 _handleAcceptSurprise ---
-              GestureDetector(
-                onTap: _handleAcceptSurprise,
-                child: Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.symmetric(vertical: 18),
-                  decoration: BoxDecoration(
-                    color: Colors.black,
-                    borderRadius: BorderRadius.circular(15),
-                  ),
-                  alignment: Alignment.center,
-                  child: const Text(
-                    "收下惊喜",
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontWeight: FontWeight.bold,
-                      fontSize: 18,
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
+            );
+          }),
         ],
       ),
     );
   }
 
-  // --- 修改点：底部的格子现在根据 _slots 状态渲染 ---
-  Widget _buildBottomSlots() {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-      children: List.generate(3, (index) {
-        final item = _slots[index];
-        final isUnlocked = item != null;
+  // 2. 主体视图 (包含箱子和开箱按钮) [cite: 75, 78]
+  Widget _buildMainView() {
+    bool isOpening = status == "opening";
+    bool isFull = openedCount >= maxCount;
 
-        return Container(
-          width: 80,
-          height: 80,
-          decoration: BoxDecoration(
-            color: isUnlocked ? Colors.white : null,
-            borderRadius: BorderRadius.circular(20), // 稍微圆一点
-            border: isUnlocked
-                ? Border.all(width: 3, color: Colors.black) // 解锁后是实线黑框
-                : Border.all(
-                    width: 2,
-                    color: Colors.transparent,
-                  ), // 锁定时由 CustomPaint 绘制虚线
-          ),
-          child: isUnlocked
-              ? _buildUnlockedItem(item!)
-              : CustomPaint(
-                  painter: DashRectPainter(),
-                  child: const Center(
-                    child: Icon(
-                      Icons.lock_outline,
-                      color: Colors.grey,
-                      size: 30,
-                    ),
-                  ),
-                ),
-        );
-      }),
-    );
-  }
-
-  // --- 新增：绘制解锁后的内容 ---
-  Widget _buildUnlockedItem(Map<String, dynamic> item) {
     return Column(
+      key: const ValueKey("main"),
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
-        Icon(item['icon'], color: item['color'], size: 35),
-        const SizedBox(height: 4),
-        Text(
-          item['name'],
-          style: TextStyle(
-            fontSize: 12,
-            fontWeight: FontWeight.bold,
-            color: Colors.black.withOpacity(0.7),
+        // 盲盒箱子图片区域 [cite: 75]
+        Stack(
+          alignment: Alignment.center,
+          children: [
+            // 这里替换为你项目中的盲盒图片 [cite: 75]
+            AnimatedContainer(
+              duration: const Duration(milliseconds: 300),
+              curve: Curves.elasticOut,
+              transformAlignment: Alignment.center,
+              transform: isOpening
+                  ? (Matrix4.identity()..scale(1.5))
+                  : Matrix4.identity(),
+              child: Text(
+                "📦",
+                style: TextStyle(
+                  fontSize: 120, // 超大尺寸 Emoji
+                  shadows: [
+                    // 硬核黑色硬阴影效果
+                    Shadow(offset: Offset(10, 10), color: Colors.black),
+                  ],
+                ),
+              ),
+            ),
+            // “今日限定”标签 [cite: 75]
+            Positioned(
+              top: 0,
+              right: 0,
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 6,
+                ),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFFDE047),
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(width: 2.5, color: Colors.black),
+                ),
+                child: const Text(
+                  "今日限定",
+                  style: TextStyle(fontWeight: FontWeight.w900, fontSize: 12),
+                ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 40),
+        // 次数统计标签
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 25, vertical: 10),
+          decoration: BoxDecoration(
+            color: Colors.black,
+            borderRadius: BorderRadius.circular(30),
           ),
+          child: Text(
+            "今日已开启：$openedCount / $maxCount",
+            style: const TextStyle(
+              color: Colors.white,
+              fontWeight: FontWeight.w900,
+            ),
+          ),
+        ),
+        const SizedBox(height: 20),
+        const Text(
+          "内含：反向鸡汤、发疯表情包、神秘惊喜", //
+          style: TextStyle(
+            color: Colors.grey,
+            fontSize: 12,
+            fontStyle: FontStyle.italic,
+          ),
+        ),
+        const SizedBox(height: 40),
+        // 开箱按钮 [cite: 78, 79, 80]
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 40),
+          child: _buildActionBtn(isOpening, isFull),
         ),
       ],
     );
   }
-}
 
-// 虚线框绘制器 (保持不变)
-class DashRectPainter extends CustomPainter {
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..color = Colors.grey.shade300
-      ..strokeWidth = 2
-      ..style = PaintingStyle.stroke;
-
-    final path = Path()
-      ..addRRect(
-        RRect.fromRectAndRadius(
-          Rect.fromLTWH(0, 0, size.width, size.height),
-          const Radius.circular(20),
+  // 3. 结果视图 (image_7c2dc2) [cite: 81, 82]
+  Widget _buildResultView() {
+    return Center(
+      key: const ValueKey("result"),
+      child: Container(
+        margin: const EdgeInsets.symmetric(horizontal: 30),
+        padding: const EdgeInsets.all(30),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(40),
+          border: Border.all(width: 4, color: Colors.black),
+          boxShadow: const [
+            BoxShadow(offset: Offset(8, 8), color: Color(0xFFA855F7)),
+          ], // 紫色硬阴影
         ),
-      );
-
-    double dashWidth = 8, dashSpace = 5, distance = 0;
-    for (var i in path.computeMetrics()) {
-      while (distance < i.length) {
-        canvas.drawPath(i.extractPath(distance, distance + dashWidth), paint);
-        distance += dashWidth + dashSpace;
-      }
-    }
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Text("✨", style: TextStyle(fontSize: 50)),
+            const SizedBox(height: 10),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 5),
+              decoration: BoxDecoration(
+                color: const Color(0xFFF3E8FF),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: const Text(
+                "神秘惊喜",
+                style: TextStyle(
+                  color: Color(0xFFA855F7),
+                  fontWeight: FontWeight.w900,
+                  fontSize: 12,
+                ),
+              ),
+            ),
+            const SizedBox(height: 25),
+            Text(
+              "“ ${reward['content']} ”", // [cite: 81]
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                fontSize: 20,
+                fontWeight: FontWeight.w900,
+                height: 1.5,
+              ),
+            ),
+            const SizedBox(height: 40),
+            _buildLargeBlackBtn(
+              "收下惊喜",
+              () => setState(() => status = "idle"),
+            ), // [cite: 82]
+          ],
+        ),
+      ),
+    );
   }
 
-  @override
-  bool shouldRepaint(CustomPainter oldDelegate) => false;
+  // 辅助组件：开箱大按钮 (处理 image_7c2da6 的变色和文字切换)
+  Widget _buildActionBtn(bool isOpening, bool isFull) {
+    Color btnColor = isFull
+        ? Colors.grey
+        : const Color(0xFFA855F7); // 满额置灰，否则紫色 [cite: 79]
+    String btnText = isOpening ? "暴力拆解中..." : (isFull ? "今日额度已满" : "立即开箱"); //
+
+    return GestureDetector(
+      onTap: (isOpening || isFull) ? null : _handleOpenBox,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 200),
+        height: 75,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: btnColor,
+          borderRadius: BorderRadius.circular(35),
+          border: Border.all(width: 4, color: Colors.black),
+          boxShadow: isOpening
+              ? null
+              : const [BoxShadow(offset: Offset(0, 6), color: Colors.black)],
+        ),
+        child: Text(
+          btnText,
+          style: const TextStyle(
+            color: Colors.white,
+            fontSize: 24,
+            fontWeight: FontWeight.w900,
+          ),
+        ),
+      ),
+    );
+  }
+
+  // 通用辅助组件
+  Widget _buildSquareBtn(IconData icon, VoidCallback? onTap) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.all(10),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(15),
+          border: Border.all(width: 2.5, color: Colors.black),
+        ),
+        child: Icon(icon, size: 20),
+      ),
+    );
+  }
+
+  Widget _buildLargeBlackBtn(String text, VoidCallback onTap) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.symmetric(vertical: 20),
+        decoration: BoxDecoration(
+          color: Colors.black,
+          borderRadius: BorderRadius.circular(30),
+        ),
+        alignment: Alignment.center,
+        child: Text(
+          text,
+          style: const TextStyle(
+            color: Colors.white,
+            fontSize: 18,
+            fontWeight: FontWeight.w900,
+          ),
+        ),
+      ),
+    );
+  }
 }

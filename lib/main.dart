@@ -3,9 +3,7 @@ import 'package:flutter/material.dart';
 import 'config.dart';
 import 'home.dart';
 import 'pages/angry.dart';
-import 'pages/chat.dart';
-import 'pages/fortune.dart';
-// import 'pages/mad.dart';
+import 'pages/treehole.dart';
 import 'pages/pets.dart';
 import 'pages/profile.dart';
 import 'pages/surprise.dart';
@@ -52,8 +50,7 @@ class _MainNavigationState extends State<MainNavigation> {
       PetsPage(onBack: () => setState(() => _selectedIndex = 0)),
       // QuizPage (通过导航栏点击进入的默认状态)
       const TestingQuizPage(quizType: QuizType.mentalFatigue),
-      FortunePage(onBack: () => setState(() => _selectedIndex = 0)),
-      SurprisePage(onBack: () => setState(() => _selectedIndex = 0)),
+      BlindBoxPage(onBack: () => setState(() => _selectedIndex = 0)),
     ];
 
     return Scaffold(

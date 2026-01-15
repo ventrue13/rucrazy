@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:mad/pages/crazy_trend.dart';
 import 'config.dart';
 import 'pages/quiz.dart';
+import 'pages/fortune.dart';
 import 'pages/crazy_state.dart';
 
 class HomePage extends StatefulWidget {
@@ -381,7 +382,10 @@ class _HomePageState extends State<HomePage> {
 
   Widget _buildFortuneCard() {
     return GestureDetector(
-      onTap: () => widget.onNavigate?.call(PageIndex.fortune.index),
+      onTap: () => Navigator.push(
+        context,
+        MaterialPageRoute(builder: (context) => FortunePage()),
+      ),
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
         decoration: BoxDecoration(
