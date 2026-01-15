@@ -48,7 +48,7 @@ class _MainNavigationState extends State<MainNavigation> {
       HomePage(onNavigate: (index) => setState(() => _selectedIndex = index)),
       TreeHolePage(onBack: () => setState(() => _selectedIndex = 0)),
       const ProfilePage(),
-      ReliefPage(onBack: () => setState(() => _selectedIndex = 0)),
+      VentPage(onBack: () => setState(() => _selectedIndex = 0)),
       PetsPage(onBack: () => setState(() => _selectedIndex = 0)),
       // QuizPage (通过导航栏点击进入的默认状态)
       const TestingQuizPage(quizType: QuizType.mentalFatigue),
@@ -79,7 +79,7 @@ class _MainNavigationState extends State<MainNavigation> {
             _buildNavItem(Icons.home_rounded, "主页", PageIndex.home.index),
             _buildNavItem(
               Icons.chat_bubble_outline_rounded,
-              "蛐蛐",
+              "拉呱",
               PageIndex.chat.index,
             ),
             _buildNavItem(

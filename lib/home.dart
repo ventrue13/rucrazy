@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:mad/pages/crazy_trend.dart';
 import 'config.dart';
 import 'pages/quiz.dart';
 import 'pages/crazy_state.dart';
@@ -18,11 +19,12 @@ class _HomePageState extends State<HomePage> {
   // --- 核心流程 ---
   void _handleCheckIn() async {
     // 1. 目测 (Bottom Sheet)
-    final checkInResult = await showModalBottomSheet<Map<String, dynamic>>(
-      context: context,
-      backgroundColor: Colors.transparent,
-      isScrollControlled: true,
-      builder: (context) => const CrazyCheckInSheet(),
+    final checkInResult = await Navigator.push<Map<String, dynamic>>(
+      context,
+      MaterialPageRoute(
+        builder: (context) => const CrazyCheckInPage(),
+        fullscreenDialog: true,
+      ),
     );
 
     if (checkInResult == null) return;
@@ -195,8 +197,9 @@ class _HomePageState extends State<HomePage> {
               // 增加了点击反馈
               GestureDetector(
                 onTap: () {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text("📈 历史发疯趋势功能正在开发中...")),
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (context) => CrazyTrendPage()),
                   );
                 },
                 child: Container(

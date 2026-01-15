@@ -21,8 +21,8 @@ String getCrazyText(int value) {
 // --- 组件部分 ---
 
 // 1. 目测状态弹窗 (Bottom Sheet)
-class CrazyCheckInSheet extends StatelessWidget {
-  const CrazyCheckInSheet({super.key});
+class CrazyCheckInPage extends StatelessWidget {
+  const CrazyCheckInPage({super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -32,78 +32,108 @@ class CrazyCheckInSheet extends StatelessWidget {
       {'val': 95, 'label': '疯了', 'desc': '“ 灵魂已升天 ”'},
     ];
 
-    return Container(
-      padding: const EdgeInsets.all(30),
-      decoration: const BoxDecoration(
-        color: Color(0xFFFDFCF0),
-        borderRadius: BorderRadius.vertical(top: Radius.circular(30)),
-        border: Border(top: BorderSide(width: 3)),
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+    return Scaffold(
+      // 背景色改为图片中的米黄色/淡绿色
+      backgroundColor: const Color(0xFFFDFDF0),
+      body: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 25),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              const SizedBox(height: 20),
+              // 1. 自定义返回按钮
+              _buildBackButton(context),
+              const SizedBox(height: 40),
+              // 2. 标题
               const Text(
-                "目测目前的精神状态：",
-                style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900),
+                "目测目前的精神/状态：",
+                style: TextStyle(
+                  fontSize: 28, // 调大字号
+                  fontWeight: FontWeight.w900,
+                  color: Color(0xFF333333),
+                ),
               ),
-              IconButton(
-                icon: const Icon(Icons.close),
-                onPressed: () => Navigator.pop(context),
+              const SizedBox(height: 40),
+              // 3. 选项列表
+              Expanded(
+                child: ListView(
+                  children: options
+                      .map((opt) => _buildOptionCard(context, opt))
+                      .toList(),
+                ),
               ),
             ],
           ),
-          const SizedBox(height: 20),
-          ...options.map((opt) {
-            return Padding(
-              padding: const EdgeInsets.only(bottom: 15),
-              child: GestureDetector(
-                // 返回选中的值和对应的默认文案
-                onTap: () => Navigator.pop(context, {
-                  'val': opt['val'],
-                  'text': (opt['label'] as String),
-                }),
-                child: Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.all(20),
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(24),
-                    border: Border.all(width: 2.5),
-                    boxShadow: const [
-                      BoxShadow(offset: Offset(4, 4), color: Colors.black),
-                    ],
-                  ),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text(
-                        opt['label'] as String,
-                        style: const TextStyle(
-                          fontSize: 20,
-                          fontWeight: FontWeight.w900,
-                        ),
-                      ),
-                      Text(
-                        opt['desc'] as String,
-                        style: TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.bold,
-                          color: Colors.grey.shade400,
-                          fontStyle: FontStyle.italic,
-                        ),
-                      ),
-                    ],
-                  ),
+        ),
+      ),
+      // 这里的 BottomNavigationBar 需要你根据项目已有的进行配置
+    );
+  }
+
+  // 构建类似图片中的大圆角黑色阴影卡片
+  Widget _buildOptionCard(BuildContext context, Map<String, dynamic> opt) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 25),
+      child: GestureDetector(
+        onTap: () =>
+            Navigator.pop(context, {'val': opt['val'], 'text': opt['label']}),
+        child: Container(
+          width: double.infinity,
+          padding: const EdgeInsets.symmetric(vertical: 30, horizontal: 25),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(40), // 极大的圆角
+            border: Border.all(width: 4, color: Colors.black), // 粗边框
+            boxShadow: const [
+              BoxShadow(
+                offset: Offset(8, 8), // 明显的黑色硬阴影
+                color: Colors.black,
+              ),
+            ],
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                opt['label'] as String,
+                style: const TextStyle(
+                  fontSize: 32,
+                  fontWeight: FontWeight.w900,
                 ),
               ),
-            );
-          }).toList(),
-          const SizedBox(height: 20),
-        ],
+              const SizedBox(height: 8),
+              Text(
+                opt['desc'] as String,
+                style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.bold,
+                  color: Colors.grey.shade400,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  // 自定义返回按钮样式
+  Widget _buildBackButton(BuildContext context) {
+    return GestureDetector(
+      onTap: () => Navigator.pop(context),
+      child: Container(
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(15),
+          border: Border.all(width: 2, color: Colors.black),
+        ),
+        child: const Icon(
+          Icons.arrow_back_ios_new,
+          size: 20,
+          color: Colors.black,
+        ),
       ),
     );
   }
