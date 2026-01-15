@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:mad/module/chat/bot.dart';
 
-import 'home.dart';
-import 'pages/chat.dart';
-import 'pages/healing.dart';
-import 'pages/profile.dart';
+import 'page/home.dart';
+import 'page/chat.dart';
+import 'page/healing.dart';
+import 'page/profile.dart';
 
 void main() {
   runApp(const CrazyHubApp());
@@ -39,7 +40,7 @@ class _MainNavigationState extends State<MainNavigation> {
   Widget build(BuildContext context) {
     // 页面列表，顺序必须与 config.dart 中的 PageIndex 严格一致
     final List<Widget> pages = [
-      HomePage(onNavigate: (index) => setState(() => _selectedIndex = index)),
+      const HomePage(),
       const ChatPage(),
       const HealingSpacePage(),
       const ProfilePage(),
@@ -48,29 +49,73 @@ class _MainNavigationState extends State<MainNavigation> {
     return Scaffold(
       // 使用 IndexedStack 保持页面状态 (这样首页的疯值在切换Tab后不会重置)
       body: IndexedStack(index: _selectedIndex, children: pages),
-      bottomNavigationBar: Container(
-        margin: const EdgeInsets.fromLTRB(20, 0, 20, 30),
-        padding: const EdgeInsets.symmetric(vertical: 12),
-        decoration: BoxDecoration(
-          color: Colors.black,
-          borderRadius: BorderRadius.circular(30),
-          boxShadow: const [
-            BoxShadow(
-              color: Colors.black26,
-              blurRadius: 10,
-              offset: Offset(0, 5),
+      bottomNavigationBar: Stack(
+        alignment: Alignment.center,
+        clipBehavior: Clip.none, // 关键：允许子组件超出父组件边界
+        children: [
+          // 1. 底层黑色导航长条
+          Container(
+            margin: const EdgeInsets.fromLTRB(20, 0, 20, 30),
+            height: 65, // 固定高度，方便圆圈超出
+            padding: const EdgeInsets.symmetric(horizontal: 10),
+            decoration: BoxDecoration(
+              color: Colors.black,
+              borderRadius: BorderRadius.circular(35),
+              boxShadow: const [
+                BoxShadow(
+                  color: Colors.black26,
+                  blurRadius: 10,
+                  offset: Offset(0, 5),
+                ),
+              ],
             ),
-          ],
-        ),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.spaceAround,
-          children: [
-            _buildNavItem(Icons.home_rounded, "主页", 0),
-            _buildNavItem(Icons.chat_bubble_outline_rounded, "拉呱", 1),
-            _buildNavItem(Icons.sentiment_satisfied_alt_rounded, "疗愈", 2),
-            _buildNavItem(Icons.person_outline_rounded, "我的", 3),
-          ],
-        ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceAround,
+              children: [
+                _buildNavItem(Icons.home_rounded, "主页", 0),
+                _buildNavItem(Icons.chat_bubble_outline_rounded, "拉呱", 1),
+                // 中间留出空位给大圆圈
+                const SizedBox(width: 60),
+                _buildNavItem(Icons.sentiment_satisfied_alt_rounded, "疗愈", 2),
+                _buildNavItem(Icons.person_outline_rounded, "我的", 3),
+              ],
+            ),
+          ),
+
+          // 2. 顶层大圆圈按钮 (比黑框高，产生凸起效果)
+          Positioned(
+            bottom: 25, // 调整这个值来控制圆圈向上凸起的程度
+            child: GestureDetector(
+              onTap: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (context) => const ChatBotPage()),
+                );
+              },
+              child: Container(
+                width: 90, // 圆圈直径大于黑框高度
+                height: 90,
+                decoration: BoxDecoration(
+                  color: Colors.black,
+                  shape: BoxShape.circle,
+                  border: Border.all(color: Colors.white, width: 4), // 加厚白边更显眼
+                  boxShadow: const [
+                    BoxShadow(
+                      color: Colors.black45,
+                      blurRadius: 15,
+                      offset: Offset(0, 8),
+                    ),
+                  ],
+                ),
+                child: const Icon(
+                  Icons.add_rounded,
+                  color: Colors.white,
+                  size: 45,
+                ),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

@@ -1,16 +1,10 @@
-# mad
+# Are You Crazy?
 
-A new Flutter project.
+Front-end UI for the "Are You Crazy?" application.
 
-## Getting Started
+## File structure
 
-This project is a starting point for a Flutter application.
+All dart files are located in the `lib` folder. We use the following terms:
 
-A few resources to get you started if this is your first Flutter project:
-
-- [Lab: Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Cookbook: Useful Flutter samples](https://docs.flutter.dev/cookbook)
-
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+- `page`: Refers to a single page when tapping on the bottom navigation bar.
+- `module`: Refers to a functional module within a page.

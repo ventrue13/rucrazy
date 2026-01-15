@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../module/chat/bot.dart';
+
 class ChatPage extends StatefulWidget {
   const ChatPage({super.key});
 
@@ -8,14 +10,15 @@ class ChatPage extends StatefulWidget {
 }
 
 class _ChatPageState extends State<ChatPage> {
-  // 模拟状态：是否是第一次进入。实际开发中可从 SharedPreferences 读取。
+  // 状态控制：是否是第一次进入
   bool _isFirstTime = true;
+  // 状态控制：当前选中的分栏 ("private" 为私聊, "group" 为群聊)
+  String _activeTab = "private";
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFFDFDF0),
-      // 使用 AnimatedSwitcher 让页面切换更平滑
+      backgroundColor: const Color(0xFFFDFDF0), // 统一米黄色背景
       body: AnimatedSwitcher(
         duration: const Duration(milliseconds: 500),
         child: _isFirstTime ? _buildWelcomeView() : _buildListView(),
@@ -23,7 +26,7 @@ class _ChatPageState extends State<ChatPage> {
     );
   }
 
-  // --- 视图 1：首次进入的欢迎页 (对应 image_86a577.png) ---
+  // --- 视图 1：首次进入的欢迎页 ---
   Widget _buildWelcomeView() {
     return SafeArea(
       key: const ValueKey("WelcomeView"),
@@ -32,11 +35,7 @@ class _ChatPageState extends State<ChatPage> {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            const Icon(
-              Icons.chat_bubble_outline,
-              size: 100,
-              color: Colors.black,
-            ),
+            const Text("💬", style: TextStyle(fontSize: 80)),
             const SizedBox(height: 30),
             const Text(
               "“俺们山东话，拉呱就是唠嗑～”",
@@ -69,13 +68,11 @@ class _ChatPageState extends State<ChatPage> {
               ),
             ),
             const SizedBox(height: 20),
-            // 选项按钮 1
             _buildSelectionBtn(
               "专业发疯",
               () => setState(() => _isFirstTime = false),
             ),
             const SizedBox(height: 15),
-            // 选项按钮 2
             _buildSelectionBtn(
               "温暖疗愈",
               () => setState(() => _isFirstTime = false),
@@ -86,13 +83,14 @@ class _ChatPageState extends State<ChatPage> {
     );
   }
 
-  // --- 视图 2：消息列表页 (对应 image_86a5ef.png) ---
+  // --- 视图 2：消息列表页 ---
   Widget _buildListView() {
     return SafeArea(
       key: const ValueKey("ListView"),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          // 标题栏
           Padding(
             padding: const EdgeInsets.all(24),
             child: Row(
@@ -110,27 +108,29 @@ class _ChatPageState extends State<ChatPage> {
               ],
             ),
           ),
-          // 顶部分栏 Tab
+          // 顶部分栏 Tab 切换
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 24),
             child: Row(
               children: [
-                _buildTabItem("私聊", true),
+                _buildTabItem("私聊", _activeTab == "private", () {
+                  setState(() => _activeTab = "private");
+                }),
                 const SizedBox(width: 20),
-                _buildTabItem("群聊", false),
+                _buildTabItem("群聊", _activeTab == "group", () {
+                  setState(() => _activeTab = "group");
+                }),
               ],
             ),
           ),
           const Divider(height: 40, thickness: 1, color: Color(0xFFEEEEEE)),
-          // 消息列表
+          // 动态列表内容
           Expanded(
-            child: ListView(
-              padding: const EdgeInsets.symmetric(horizontal: 20),
-              children: [
-                _buildChatItem("卡皮巴拉", "今天情绪也很稳定呢...", "12:00", "🐹"),
-                const SizedBox(height: 20),
-                _buildChatItem("匿名疯友A", "那个...你还在吗？", "昨天", "🎭"),
-              ],
+            child: AnimatedSwitcher(
+              duration: const Duration(milliseconds: 300),
+              child: _activeTab == "private"
+                  ? _buildPrivateList()
+                  : _buildGroupList(),
             ),
           ),
         ],
@@ -138,9 +138,58 @@ class _ChatPageState extends State<ChatPage> {
     );
   }
 
-  // --- 辅助组件库 ---
+  // --- 列表子项渲染 ---
 
-  // 风格化选择按钮 (带硬阴影)
+  Widget _buildPrivateList() {
+    return ListView(
+      key: const ValueKey("PrivateList"),
+      padding: const EdgeInsets.symmetric(horizontal: 20),
+      children: [
+        _buildChatItem("卡皮巴拉", "今天情绪也很稳定呢...", "12:00", "🐹", () {
+          Navigator.push(
+            context,
+            MaterialPageRoute(builder: (context) => const ChatBotPage()),
+          );
+        }),
+        const SizedBox(height: 20),
+        _buildChatItem("匿名疯友A", "那个...你还在吗？", "昨天", "🎭", () {
+          Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (context) =>
+                  const ChatBotPage(name: "匿名疯友A", avatar: "🎭"),
+            ),
+          );
+        }),
+      ],
+    );
+  }
+
+  Widget _buildGroupList() {
+    return ListView(
+      key: const ValueKey("GroupList"),
+      padding: const EdgeInsets.symmetric(horizontal: 20),
+      children: [
+        _buildChatItem("摸鱼小分队", "老板来了，散会！", "14:20", "🐟", () {
+          Navigator.push(
+            context,
+            MaterialPageRoute(builder: (context) => const ChatBotPage()),
+          );
+        }),
+        const SizedBox(height: 20),
+        _buildChatItem("发疯文学交流群", "这班真的非上不可吗？", "10:05", "🔥", () {
+          Navigator.push(
+            context,
+            MaterialPageRoute(builder: (context) => const ChatBotPage()),
+          );
+        }),
+      ],
+    );
+  }
+
+  // --- 基础组件封装 ---
+
+  // 1. 欢迎页风格化按钮
   Widget _buildSelectionBtn(String title, VoidCallback onTap) {
     return GestureDetector(
       onTap: onTap,
@@ -169,20 +218,18 @@ class _ChatPageState extends State<ChatPage> {
     );
   }
 
-  // 消息列表项 (image_86a5ef)
+  // 2. 聊天项组件
   Widget _buildChatItem(
     String name,
     String msg,
     String time,
-    String avatarEmoji,
+    String avatar,
+    VoidCallback onTap,
   ) {
     return GestureDetector(
-      onTap: () {
-        /* 预留空实现 */
-      },
+      onTap: onTap,
       child: Row(
         children: [
-          // 风格化头像
           Container(
             width: 60,
             height: 60,
@@ -195,10 +242,9 @@ class _ChatPageState extends State<ChatPage> {
               ],
             ),
             alignment: Alignment.center,
-            child: Text(avatarEmoji, style: const TextStyle(fontSize: 30)),
+            child: Text(avatar, style: const TextStyle(fontSize: 30)),
           ),
           const SizedBox(width: 15),
-          // 文字内容
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -231,6 +277,7 @@ class _ChatPageState extends State<ChatPage> {
                     fontWeight: FontWeight.bold,
                     fontSize: 13,
                   ),
+                  overflow: TextOverflow.ellipsis,
                 ),
               ],
             ),
@@ -240,19 +287,18 @@ class _ChatPageState extends State<ChatPage> {
     );
   }
 
-  // Tab 项
-  Widget _buildTabItem(String title, bool isActive) {
+  // 3. Tab 项组件
+  Widget _buildTabItem(String title, bool isActive, VoidCallback onTap) {
     return GestureDetector(
-      onTap: () {
-        /* 预留空实现 */
-      },
+      onTap: onTap,
+      behavior: HitTestBehavior.opaque,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
             title,
             style: TextStyle(
-              fontSize: 16,
+              fontSize: 18,
               fontWeight: FontWeight.w900,
               color: isActive ? Colors.black : Colors.grey.shade400,
             ),
@@ -261,9 +307,10 @@ class _ChatPageState extends State<ChatPage> {
             Container(
               margin: const EdgeInsets.only(top: 4),
               height: 4,
-              width: 25,
+              width: 30,
               color: Colors.black,
             ),
+          if (!isActive) const SizedBox(height: 8),
         ],
       ),
     );

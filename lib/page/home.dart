@@ -1,17 +1,16 @@
 import 'package:flutter/material.dart';
-import 'package:mad/pages/angry.dart';
-import 'package:mad/pages/crazy_trend.dart';
-import 'package:mad/pages/pets.dart';
-import 'package:mad/pages/surprise.dart';
-import 'package:mad/pages/treehole.dart';
+import 'package:mad/module/vent.dart';
+import 'package:mad/module/mental/trend.dart';
+import 'package:mad/module/pets.dart';
+import 'package:mad/module/mystery_box/mystery_box.dart';
+import 'package:mad/module/treehole/treehole.dart';
 
-import 'pages/quiz.dart';
-import 'pages/fortune.dart';
-import 'pages/crazy_state.dart';
+import '../module/quiz.dart';
+import '../module/fortune.dart';
+import '../module/mental/check.dart';
 
 class HomePage extends StatefulWidget {
-  final Function(int)? onNavigate;
-  const HomePage({super.key, this.onNavigate});
+  const HomePage({super.key});
 
   @override
   State<HomePage> createState() => _HomePageState();
@@ -27,7 +26,7 @@ class _HomePageState extends State<HomePage> {
     final checkInResult = await Navigator.push<Map<String, dynamic>>(
       context,
       MaterialPageRoute(
-        builder: (context) => const CrazyCheckInPage(),
+        builder: (context) => const MentalCheckPage(),
         fullscreenDialog: true,
       ),
     );
@@ -57,7 +56,7 @@ class _HomePageState extends State<HomePage> {
         context,
         MaterialPageRoute(
           builder: (context) =>
-              const TestingQuizPage(quizType: QuizType.mentalFatigue),
+              const QuizPage(quizType: QuizType.mentalFatigue),
         ),
       );
 
@@ -204,7 +203,7 @@ class _HomePageState extends State<HomePage> {
                 onTap: () {
                   Navigator.push(
                     context,
-                    MaterialPageRoute(builder: (context) => CrazyTrendPage()),
+                    MaterialPageRoute(builder: (context) => MentalTrendPage()),
                   );
                 },
                 child: Container(
@@ -304,7 +303,7 @@ class _HomePageState extends State<HomePage> {
           onTap: () {
             Navigator.push(
               context,
-              MaterialPageRoute(builder: (context) => const TreeHolePage()),
+              MaterialPageRoute(builder: (context) => const TreeholePage()),
             );
           },
         ),
@@ -343,7 +342,7 @@ class _HomePageState extends State<HomePage> {
           onTap: () {
             Navigator.push(
               context,
-              MaterialPageRoute(builder: (context) => const BlindBoxPage()),
+              MaterialPageRoute(builder: (context) => const MysteryBoxPage()),
             );
           },
         ),

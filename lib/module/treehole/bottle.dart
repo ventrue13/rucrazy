@@ -1,15 +1,14 @@
 import 'package:flutter/material.dart';
 import 'dart:math' as math;
 
-class CyberOceanPage extends StatefulWidget {
-  const CyberOceanPage({super.key});
+class BottlePage extends StatefulWidget {
+  const BottlePage({super.key});
 
   @override
-  State<CyberOceanPage> createState() => _CyberOceanPageState();
+  State<BottlePage> createState() => _BottlePageState();
 }
 
-class _CyberOceanPageState extends State<CyberOceanPage>
-    with TickerProviderStateMixin {
+class _BottlePageState extends State<BottlePage> with TickerProviderStateMixin {
   // 交互状态定义
   String interaction = "idle"; // idle, fishing, caught, reading, writing
   bool isHistoryView = false; // 是否处于历史记录视图

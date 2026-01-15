@@ -1,17 +1,17 @@
 import 'package:flutter/material.dart';
-import 'package:mad/pages/bottle.dart';
 
+import 'bottle.dart';
 import 'post.dart';
 
 /// 蛐蛐林/树洞页面
-class TreeHolePage extends StatefulWidget {
-  const TreeHolePage({super.key});
+class TreeholePage extends StatefulWidget {
+  const TreeholePage({super.key});
 
   @override
-  State<TreeHolePage> createState() => _TreeHolePageState();
+  State<TreeholePage> createState() => _TreeholePageState();
 }
 
-class _TreeHolePageState extends State<TreeHolePage> {
+class _TreeholePageState extends State<TreeholePage> {
   // 当前选中的筛选标签
   String selectedFilter = "全部";
   final List<String> filters = ["全部", "温和吐槽", "疯狂输出", "破防碎碎念"];
@@ -129,7 +129,7 @@ class _TreeHolePageState extends State<TreeHolePage> {
             () {
               Navigator.push(
                 context,
-                MaterialPageRoute(builder: (context) => CyberOceanPage()),
+                MaterialPageRoute(builder: (context) => BottlePage()),
               );
             },
             bgColor: const Color(0xFF3B82F6),

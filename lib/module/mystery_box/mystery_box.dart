@@ -1,16 +1,16 @@
 import 'package:flutter/material.dart';
 import 'dart:async';
 
-import 'package:mad/pages/calendar.dart';
+import 'calendar.dart';
 
-class BlindBoxPage extends StatefulWidget {
-  const BlindBoxPage({super.key});
+class MysteryBoxPage extends StatefulWidget {
+  const MysteryBoxPage({super.key});
 
   @override
-  State<BlindBoxPage> createState() => _BlindBoxPageState();
+  State<MysteryBoxPage> createState() => _MysteryBoxPageState();
 }
 
-class _BlindBoxPageState extends State<BlindBoxPage> {
+class _MysteryBoxPageState extends State<MysteryBoxPage> {
   // 模拟盲盒状态：idle (初始), opening (拆解中), result (结果展示)
   String status = "idle";
   int openedCount = 0; // 当前开启次数 [cite: 71]
@@ -84,9 +84,7 @@ class _BlindBoxPageState extends State<BlindBoxPage> {
           _buildSquareBtn(Icons.calendar_month, () {
             Navigator.push(
               context,
-              MaterialPageRoute(
-                builder: (context) => const RewardCalendarPage(),
-              ),
+              MaterialPageRoute(builder: (context) => const CalendarPage()),
             );
           }),
         ],

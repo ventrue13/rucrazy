@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
-import 'package:mad/pages/consult.dart';
-import 'package:mad/pages/relax.dart';
 
-import 'pets.dart';
+import '../module/counseling.dart';
+import '../module/meditation.dart';
+import '../module/pets.dart';
 
 class HealingSpacePage extends StatelessWidget {
   const HealingSpacePage({super.key});

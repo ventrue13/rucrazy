@@ -21,8 +21,8 @@ String getCrazyText(int value) {
 // --- 组件部分 ---
 
 // 1. 目测状态弹窗 (Bottom Sheet)
-class CrazyCheckInPage extends StatelessWidget {
-  const CrazyCheckInPage({super.key});
+class MentalCheckPage extends StatelessWidget {
+  const MentalCheckPage({super.key});
 
   @override
   Widget build(BuildContext context) {

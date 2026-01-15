@@ -7,15 +7,15 @@ class QuizQuestion {
   QuizQuestion({required this.title});
 }
 
-class TestingQuizPage extends StatefulWidget {
+class QuizPage extends StatefulWidget {
   final QuizType quizType;
-  const TestingQuizPage({super.key, required this.quizType});
+  const QuizPage({super.key, required this.quizType});
 
   @override
-  State<TestingQuizPage> createState() => _TestingQuizPageState();
+  State<QuizPage> createState() => _QuizPageState();
 }
 
-class _TestingQuizPageState extends State<TestingQuizPage> {
+class _QuizPageState extends State<QuizPage> {
   final List<QuizQuestion> _questions = [
     QuizQuestion(title: "“老板经过时，你切换窗口的自然程度？”"),
     QuizQuestion(title: "“周五下午三点后，你产生‘逃离地球’念头的频率？”"),

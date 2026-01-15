@@ -1,13 +1,13 @@
 import 'package:flutter/material.dart';
 
-class CrazyTrendPage extends StatefulWidget {
-  const CrazyTrendPage({super.key});
+class MentalTrendPage extends StatefulWidget {
+  const MentalTrendPage({super.key});
 
   @override
-  State<CrazyTrendPage> createState() => _CrazyTrendPageState();
+  State<MentalTrendPage> createState() => _MentalTrendPageState();
 }
 
-class _CrazyTrendPageState extends State<CrazyTrendPage> {
+class _MentalTrendPageState extends State<MentalTrendPage> {
   // 预设的最近7天精神状态数值 (0-100)
   final List<double> trendData = [20, 45, 10, 85, 40, 60, 95];
   final List<String> days = ["D1", "D2", "D3", "D4", "D5", "D6", "D7"];
