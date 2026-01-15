@@ -53,7 +53,7 @@ class CrazyCheckInSheet extends StatelessWidget {
               IconButton(
                 icon: const Icon(Icons.close),
                 onPressed: () => Navigator.pop(context),
-              )
+              ),
             ],
           ),
           const SizedBox(height: 20),
@@ -64,7 +64,7 @@ class CrazyCheckInSheet extends StatelessWidget {
                 // 返回选中的值和对应的默认文案
                 onTap: () => Navigator.pop(context, {
                   'val': opt['val'],
-                  'text': (opt['label'] as String)
+                  'text': (opt['label'] as String),
                 }),
                 child: Container(
                   width: double.infinity,
@@ -74,7 +74,7 @@ class CrazyCheckInSheet extends StatelessWidget {
                     borderRadius: BorderRadius.circular(24),
                     border: Border.all(width: 2.5),
                     boxShadow: const [
-                      BoxShadow(offset: Offset(4, 4), color: Colors.black)
+                      BoxShadow(offset: Offset(4, 4), color: Colors.black),
                     ],
                   ),
                   child: Row(
@@ -83,7 +83,9 @@ class CrazyCheckInSheet extends StatelessWidget {
                       Text(
                         opt['label'] as String,
                         style: const TextStyle(
-                            fontSize: 20, fontWeight: FontWeight.w900),
+                          fontSize: 20,
+                          fontWeight: FontWeight.w900,
+                        ),
                       ),
                       Text(
                         opt['desc'] as String,
@@ -121,7 +123,9 @@ class ProAssessmentDialog extends StatelessWidget {
           color: Colors.white,
           borderRadius: BorderRadius.circular(30),
           border: Border.all(width: 3),
-          boxShadow: const [BoxShadow(offset: Offset(8, 8), color: Colors.black)],
+          boxShadow: const [
+            BoxShadow(offset: Offset(8, 8), color: Colors.black),
+          ],
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -139,7 +143,11 @@ class ProAssessmentDialog extends StatelessWidget {
             const SizedBox(height: 10),
             const Text(
               "要进行更精准的专业深度测评吗？",
-              style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: Colors.grey),
+              style: TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.bold,
+                color: Colors.grey,
+              ),
             ),
             const SizedBox(height: 30),
             // 开启测评按钮
@@ -152,10 +160,15 @@ class ProAssessmentDialog extends StatelessWidget {
                   color: const Color(0xFFFDE047), // Yellow
                   borderRadius: BorderRadius.circular(16),
                   border: Border.all(width: 2.5),
-                  boxShadow: const [BoxShadow(offset: Offset(0, 3), color: Colors.black)],
+                  boxShadow: const [
+                    BoxShadow(offset: Offset(0, 3), color: Colors.black),
+                  ],
                 ),
                 alignment: Alignment.center,
-                child: const Text("开启专业测评", style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
+                child: const Text(
+                  "开启专业测评",
+                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900),
+                ),
               ),
             ),
             const SizedBox(height: 15),
@@ -171,7 +184,14 @@ class ProAssessmentDialog extends StatelessWidget {
                   border: Border.all(width: 2.5),
                 ),
                 alignment: Alignment.center,
-                child: const Text("直接查看结果", style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.grey)),
+                child: const Text(
+                  "直接查看结果",
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.bold,
+                    color: Colors.grey,
+                  ),
+                ),
               ),
             ),
           ],
@@ -200,7 +220,9 @@ class CrazyResultDialog extends StatelessWidget {
           color: Colors.white,
           borderRadius: BorderRadius.circular(30),
           border: Border.all(width: 3),
-          boxShadow: const [BoxShadow(offset: Offset(8, 8), color: Colors.black)],
+          boxShadow: const [
+            BoxShadow(offset: Offset(8, 8), color: Colors.black),
+          ],
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -222,11 +244,17 @@ class CrazyResultDialog extends StatelessWidget {
                 color: color,
                 borderRadius: BorderRadius.circular(40),
                 border: Border.all(width: 3),
-                boxShadow: const [BoxShadow(offset: Offset(2, 2), color: Colors.black)],
+                boxShadow: const [
+                  BoxShadow(offset: Offset(2, 2), color: Colors.black),
+                ],
               ),
               child: Text(
                 "疯值: $finalValue%",
-                style: const TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.w900),
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 24,
+                  fontWeight: FontWeight.w900,
+                ),
               ),
             ),
             const SizedBox(height: 30),
@@ -241,7 +269,10 @@ class CrazyResultDialog extends StatelessWidget {
                   border: Border.all(width: 2.5),
                 ),
                 alignment: Alignment.center,
-                child: const Text("朕知道了", style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
+                child: const Text(
+                  "朕知道了",
+                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900),
+                ),
               ),
             ),
           ],

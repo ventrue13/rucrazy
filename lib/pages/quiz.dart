@@ -42,7 +42,10 @@ class _TestingQuizPageState extends State<TestingQuizPage> {
   void _nextQuestion() {
     if (_selectedStars == 0) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("请先打分再继续哦~"), duration: Duration(seconds: 1)),
+        const SnackBar(
+          content: Text("请先打分再继续哦~"),
+          duration: Duration(seconds: 1),
+        ),
       );
       return;
     }
@@ -65,8 +68,8 @@ class _TestingQuizPageState extends State<TestingQuizPage> {
       // 简单的演示算法：基础分 60 + (得分比例 * 40)
       double ratio = _totalScore / (_questions.length * 5);
       int finalCrazyScore = 60 + (ratio * 40).toInt();
-      if(finalCrazyScore > 100) finalCrazyScore = 100;
-      if(finalCrazyScore < 60) finalCrazyScore = 60; // 既然是测疯值，至少60起步
+      if (finalCrazyScore > 100) finalCrazyScore = 100;
+      if (finalCrazyScore < 60) finalCrazyScore = 60; // 既然是测疯值，至少60起步
 
       // 返回计算出的分数
       Navigator.pop(context, finalCrazyScore);
@@ -120,7 +123,11 @@ class _TestingQuizPageState extends State<TestingQuizPage> {
           ),
           const Text(
             "疯值测评 📊",
-            style: TextStyle(fontSize: 24, fontWeight: FontWeight.w900, fontStyle: FontStyle.italic),
+            style: TextStyle(
+              fontSize: 24,
+              fontWeight: FontWeight.w900,
+              fontStyle: FontStyle.italic,
+            ),
           ),
         ],
       ),
@@ -136,7 +143,10 @@ class _TestingQuizPageState extends State<TestingQuizPage> {
       ),
       child: Text(
         "题目 ${_currentIndex + 1} / ${_questions.length}",
-        style: const TextStyle(color: Colors.purple, fontWeight: FontWeight.bold),
+        style: const TextStyle(
+          color: Colors.purple,
+          fontWeight: FontWeight.bold,
+        ),
       ),
     );
   }
@@ -162,7 +172,11 @@ class _TestingQuizPageState extends State<TestingQuizPage> {
           Text(
             question.title,
             textAlign: TextAlign.center,
-            style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900, height: 1.5),
+            style: const TextStyle(
+              fontSize: 22,
+              fontWeight: FontWeight.w900,
+              height: 1.5,
+            ),
           ),
           const SizedBox(height: 60),
           Row(
@@ -175,7 +189,9 @@ class _TestingQuizPageState extends State<TestingQuizPage> {
                   child: Icon(
                     _selectedStars > index ? Icons.star : Icons.star_border,
                     size: 50,
-                    color: _selectedStars > index ? Colors.orange : Colors.grey.shade300,
+                    color: _selectedStars > index
+                        ? Colors.orange
+                        : Colors.grey.shade300,
                   ),
                 ),
               );
@@ -185,8 +201,20 @@ class _TestingQuizPageState extends State<TestingQuizPage> {
           const Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text("完全没有", style: TextStyle(color: Colors.grey, fontWeight: FontWeight.bold)),
-              Text("程度拉满", style: TextStyle(color: Colors.grey, fontWeight: FontWeight.bold)),
+              Text(
+                "完全没有",
+                style: TextStyle(
+                  color: Colors.grey,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              Text(
+                "程度拉满",
+                style: TextStyle(
+                  color: Colors.grey,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
             ],
           ),
         ],
@@ -205,7 +233,9 @@ class _TestingQuizPageState extends State<TestingQuizPage> {
           color: Colors.white,
           borderRadius: BorderRadius.circular(24),
           border: Border.all(width: 2.5, color: Colors.black),
-          boxShadow: const [BoxShadow(offset: Offset(4, 4), color: Colors.black)],
+          boxShadow: const [
+            BoxShadow(offset: Offset(4, 4), color: Colors.black),
+          ],
         ),
         alignment: Alignment.center,
         child: Text(

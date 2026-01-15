@@ -17,7 +17,11 @@ class _SurprisePageState extends State<SurprisePage> {
 
   // --- 新增：精神状态图标库 (模拟卡通LOGO) ---
   final List<Map<String, dynamic>> _moodPool = [
-    {'icon': Icons.sentiment_very_dissatisfied, 'color': Colors.red, 'name': '发疯'},
+    {
+      'icon': Icons.sentiment_very_dissatisfied,
+      'color': Colors.red,
+      'name': '发疯',
+    },
     {'icon': Icons.bedtime, 'color': Colors.purple, 'name': '躺平'},
     {'icon': Icons.spa, 'color': Colors.green, 'name': '佛系'},
     {'icon': Icons.bolt, 'color': Colors.amber, 'name': '焦虑'},
@@ -77,15 +81,16 @@ class _SurprisePageState extends State<SurprisePage> {
               Expanded(
                 child: AnimatedSwitcher(
                   duration: const Duration(milliseconds: 600),
-                  transitionBuilder: (Widget child, Animation<double> animation) {
-                    return FadeTransition(
-                      opacity: animation,
-                      child: ScaleTransition(
-                        scale: animation,
-                        child: child,
-                      ),
-                    );
-                  },
+                  transitionBuilder:
+                      (Widget child, Animation<double> animation) {
+                        return FadeTransition(
+                          opacity: animation,
+                          child: ScaleTransition(
+                            scale: animation,
+                            child: child,
+                          ),
+                        );
+                      },
                   child: _isOpened ? _buildSurpriseView() : _buildInitialView(),
                 ),
               ),
@@ -140,12 +145,19 @@ class _SurprisePageState extends State<SurprisePage> {
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 50, vertical: 15),
             decoration: BoxDecoration(
-              color: _isOpening ? Colors.grey.shade300 : const Color(0xFF82E0AA),
+              color: _isOpening
+                  ? Colors.grey.shade300
+                  : const Color(0xFF82E0AA),
               borderRadius: BorderRadius.circular(24),
               border: Border.all(width: 2.5, color: Colors.black),
               boxShadow: _isOpening
                   ? null
-                  : [const BoxShadow(offset: Offset(4, 4), color: Colors.black)],
+                  : [
+                      const BoxShadow(
+                        offset: Offset(4, 4),
+                        color: Colors.black,
+                      ),
+                    ],
             ),
             child: Text(
               _isOpening ? "拆解情绪中..." : "开启盲盒",
@@ -192,17 +204,27 @@ class _SurprisePageState extends State<SurprisePage> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 6,
+                ),
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(12),
                   border: Border.all(width: 2, color: Colors.black),
                 ),
-                child: const Text("反向鸡汤", style: TextStyle(fontWeight: FontWeight.bold)),
+                child: const Text(
+                  "反向鸡汤",
+                  style: TextStyle(fontWeight: FontWeight.bold),
+                ),
               ),
               const SizedBox(height: 25),
               const Text(
                 "“只要我不努力，老板就没法过上更好的生活。”",
-                style: TextStyle(fontSize: 24, fontWeight: FontWeight.w900, height: 1.4),
+                style: TextStyle(
+                  fontSize: 24,
+                  fontWeight: FontWeight.w900,
+                  height: 1.4,
+                ),
               ),
               const SizedBox(height: 20),
               const Row(
@@ -265,16 +287,23 @@ class _SurprisePageState extends State<SurprisePage> {
             borderRadius: BorderRadius.circular(20), // 稍微圆一点
             border: isUnlocked
                 ? Border.all(width: 3, color: Colors.black) // 解锁后是实线黑框
-                : Border.all(width: 2, color: Colors.transparent), // 锁定时由 CustomPaint 绘制虚线
+                : Border.all(
+                    width: 2,
+                    color: Colors.transparent,
+                  ), // 锁定时由 CustomPaint 绘制虚线
           ),
           child: isUnlocked
               ? _buildUnlockedItem(item!)
               : CustomPaint(
-            painter: DashRectPainter(),
-            child: const Center(
-              child: Icon(Icons.lock_outline, color: Colors.grey, size: 30),
-            ),
-          ),
+                  painter: DashRectPainter(),
+                  child: const Center(
+                    child: Icon(
+                      Icons.lock_outline,
+                      color: Colors.grey,
+                      size: 30,
+                    ),
+                  ),
+                ),
         );
       }),
     );
@@ -285,20 +314,16 @@ class _SurprisePageState extends State<SurprisePage> {
     return Column(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
-        Icon(
-            item['icon'],
-            color: item['color'],
-            size: 35
-        ),
+        Icon(item['icon'], color: item['color'], size: 35),
         const SizedBox(height: 4),
         Text(
           item['name'],
           style: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.bold,
-              color: Colors.black.withOpacity(0.7)
+            fontSize: 12,
+            fontWeight: FontWeight.bold,
+            color: Colors.black.withOpacity(0.7),
           ),
-        )
+        ),
       ],
     );
   }
