@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../module/counseling.dart';
+import '../module/counseling/counseling.dart';
 import '../module/meditation.dart';
 import '../module/pets.dart';
 

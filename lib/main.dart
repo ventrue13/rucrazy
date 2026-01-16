@@ -43,7 +43,7 @@ class _MainNavigationState extends State<MainNavigation> {
       const HomePage(),
       const ChatPage(),
       const HealingSpacePage(),
-      const ProfilePage(),
+      ProfilePage(onBack: () => setState(() => _selectedIndex = 0)),
     ];
 
     return Scaffold(
