@@ -110,7 +110,7 @@ class HealingSpacePage extends StatelessWidget {
           height: 8,
           width: 160,
           decoration: BoxDecoration(
-            color: const Color(0xFF4ADE80).withOpacity(0.8),
+            color: const Color(0xFF4ADE80).withValues(alpha: 0.8),
             borderRadius: BorderRadius.circular(4),
           ),
         ),

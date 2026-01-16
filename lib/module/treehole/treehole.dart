@@ -117,7 +117,7 @@ class _TreeholePageState extends State<TreeholePage> {
                 height: 4,
                 width: 45,
                 decoration: BoxDecoration(
-                  color: Colors.blue.withOpacity(0.4),
+                  color: Colors.blue.withValues(alpha: 0.4),
                   borderRadius: BorderRadius.circular(2),
                 ),
               ),

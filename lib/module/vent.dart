@@ -66,7 +66,7 @@ class _VentPageState extends State<VentPage> {
                 Container(
                   height: 8,
                   width: 160,
-                  color: Colors.red.withOpacity(0.8),
+                  color: Colors.red.withValues(alpha: 0.8),
                 ),
               ],
             ),

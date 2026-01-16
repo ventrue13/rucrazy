@@ -185,7 +185,7 @@ class _MeditationPageState extends State<MeditationPage>
                   width: 2.5,
                   color: isSelected
                       ? Colors.black
-                      : Colors.black.withOpacity(0.5),
+                      : Colors.black.withValues(alpha: 0.5),
                 ),
                 boxShadow: isSelected
                     ? [

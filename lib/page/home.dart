@@ -9,6 +9,13 @@ import '../module/quiz.dart';
 import '../module/fortune.dart';
 import '../module/mental/check.dart';
 
+/// 首页：登入应用后的第一个界面。
+///
+/// 从上到下依次包含
+/// - 顶部标题栏
+/// - 精神状态卡片（包含按钮：我疯了吗、精神状态历史）
+/// - 功能列表（包含按钮：树洞、受气包、电子宠物、精神盲盒）
+/// - 今日运势按钮
 class HomePage extends StatefulWidget {
   const HomePage({super.key});
 
@@ -19,69 +26,6 @@ class HomePage extends StatefulWidget {
 class _HomePageState extends State<HomePage> {
   int _crazyValue = 68;
   String _statusText = "表面没疯内心已炸";
-
-  // --- 核心流程 ---
-  void _handleCheckIn() async {
-    // 1. 目测 (Bottom Sheet)
-    final checkInResult = await Navigator.push<Map<String, dynamic>>(
-      context,
-      MaterialPageRoute(
-        builder: (context) => const MentalCheckPage(),
-        fullscreenDialog: true,
-      ),
-    );
-
-    if (checkInResult == null) return;
-
-    // 2. 更新目测结果
-    setState(() {
-      _crazyValue = checkInResult['val'];
-      _statusText = checkInResult['text']; // 这里使用目测选的文案
-    });
-
-    if (!mounted) return;
-    await Future.delayed(const Duration(milliseconds: 300));
-
-    // 3. 询问是否专业测试 (Dialog)
-    final bool? wantProTest = await showDialog<bool>(
-      context: context,
-      barrierDismissible: false,
-      builder: (context) => const ProAssessmentDialog(),
-    );
-
-    if (wantProTest == true) {
-      if (!mounted) return;
-      // 4. 跳转测试页，等待返回分数
-      final proScore = await Navigator.push(
-        context,
-        MaterialPageRoute(
-          builder: (context) =>
-              const QuizPage(quizType: QuizType.mentalFatigue),
-        ),
-      );
-
-      // 如果 proScore 为 null，说明用户中途点了返回键，没有做完
-      if (proScore == null) return;
-
-      if (proScore is int) {
-        setState(() {
-          _crazyValue = proScore;
-          // ⚠️ 重点：根据算出来的分数，动态获取匹配的文案，而不是写死
-          _statusText = getCrazyText(proScore);
-        });
-      }
-    } else if (wantProTest == null) {
-      // 用户点了遮罩层取消，直接结束，不弹结果
-      return;
-    }
-
-    // 5. 只有在 (选了直接查看) OR (做完了测试) 时，才弹最终结果
-    if (!mounted) return;
-    showDialog(
-      context: context,
-      builder: (context) => CrazyResultDialog(finalValue: _crazyValue),
-    );
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -94,12 +38,16 @@ class _HomePageState extends State<HomePage> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              // 1. 顶部标题栏
               _buildHeader(),
               const SizedBox(height: 25),
+              // 2. 精神状态卡片
               _buildStatusCard(),
               const SizedBox(height: 25),
+              // 3. 功能列表
               _buildGridMenu(),
               const SizedBox(height: 20),
+              // 4. 今日运势按钮
               _buildFortuneCard(),
             ],
           ),
@@ -108,15 +56,17 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
+  /// 1. 顶部标题栏
   Widget _buildHeader() {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
+        // 1. 左上角小字
         const Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              "CRAZY HUB V3.6",
+              "CRAZY HUB",
               style: TextStyle(
                 color: Colors.grey,
                 fontWeight: FontWeight.bold,
@@ -135,6 +85,7 @@ class _HomePageState extends State<HomePage> {
             ),
           ],
         ),
+        // 2. 右上角积分显示
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
           decoration: BoxDecoration(
@@ -160,6 +111,7 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
+  /// 2. 精神状态卡片
   Widget _buildStatusCard() {
     final progressColor = getCrazyColor(_crazyValue);
 
@@ -174,9 +126,11 @@ class _HomePageState extends State<HomePage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          // 1-2. 上方栏
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
+              // 1. 左上小字: 精神状态报告; 没疯
               Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -198,7 +152,7 @@ class _HomePageState extends State<HomePage> {
                   ),
                 ],
               ),
-              // 增加了点击反馈
+              // 2. 右上图标按钮: 精神状态历史
               GestureDetector(
                 onTap: () {
                   Navigator.push(
@@ -219,6 +173,7 @@ class _HomePageState extends State<HomePage> {
             ],
           ),
           const SizedBox(height: 20),
+          // 3. 疯值指数文字
           Row(
             crossAxisAlignment: CrossAxisAlignment.baseline,
             textBaseline: TextBaseline.alphabetic,
@@ -244,6 +199,7 @@ class _HomePageState extends State<HomePage> {
             ],
           ),
           const SizedBox(height: 15),
+          // 4. 疯值指数进度条
           ClipRRect(
             borderRadius: BorderRadius.circular(10),
             child: LinearProgressIndicator(
@@ -254,6 +210,7 @@ class _HomePageState extends State<HomePage> {
             ),
           ),
           const SizedBox(height: 25),
+          // 5. 我疯了吗按钮
           GestureDetector(
             onTap: _handleCheckIn,
             child: Container(
@@ -285,6 +242,7 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
+  /// 3. 功能列表网格
   Widget _buildGridMenu() {
     return GridView.count(
       shrinkWrap: true,
@@ -403,6 +361,7 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
+  /// 4. 今日运势按钮
   Widget _buildFortuneCard() {
     return GestureDetector(
       onTap: () => Navigator.push(
@@ -424,7 +383,7 @@ class _HomePageState extends State<HomePage> {
             Container(
               padding: const EdgeInsets.all(8),
               decoration: BoxDecoration(
-                color: Colors.white.withOpacity(0.3),
+                color: Colors.white.withValues(alpha: 0.3),
                 shape: BoxShape.circle,
               ),
               child: const Text("🔮", style: TextStyle(fontSize: 24)),
@@ -455,6 +414,66 @@ class _HomePageState extends State<HomePage> {
           ],
         ),
       ),
+    );
+  }
+
+  /// 我疯了吗 按钮处理函数
+  void _handleCheckIn() async {
+    // 1. 目测 (Bottom Sheet)
+    final checkInResult = await Navigator.push<Map<String, dynamic>>(
+      context,
+      MaterialPageRoute(
+        builder: (context) => const MentalCheckPage(),
+        fullscreenDialog: true,
+      ),
+    );
+
+    // 2. 更新目测结果
+    if (checkInResult == null || !mounted) return;
+    setState(() {
+      _crazyValue = checkInResult['val'];
+      _statusText = checkInResult['text']; // 这里使用目测选的文案
+    });
+
+    if (!mounted) return;
+    await Future.delayed(const Duration(milliseconds: 300));
+
+    // 3. 询问是否专业测试 (Dialog)
+    if (!mounted) return;
+    final bool? wantProTest = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (context) => const ProAssessmentDialog(),
+    );
+
+    if (wantProTest != true) {
+      return;
+    }
+
+    // 4. 跳转测试页，等待返回分数
+    if (!mounted) return;
+    final proScore = await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => const QuizPage(quizType: QuizType.mentalFatigue),
+      ),
+    );
+
+    // 如果 proScore 为 null，说明用户中途点了返回键，没有做完
+    if (proScore == null) return;
+
+    if (proScore is int) {
+      setState(() {
+        _crazyValue = proScore;
+        _statusText = getCrazyText(proScore);
+      });
+    }
+
+    // 5. 只有在 (选了直接查看) OR (做完了测试) 时，才弹最终结果
+    if (!mounted) return;
+    showDialog(
+      context: context,
+      builder: (context) => CrazyResultDialog(finalValue: _crazyValue),
     );
   }
 }

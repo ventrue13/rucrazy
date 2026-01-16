@@ -169,7 +169,7 @@ class _BottlePageState extends State<BottlePage> with TickerProviderStateMixin {
   // 4. “勾住了”弹窗 [cite: 52, 53]
   Widget _buildCaughtDialog() {
     return Container(
-      color: Colors.black.withOpacity(0.4),
+      color: Colors.black.withValues(alpha: 0.4),
       alignment: Alignment.center,
       child: Container(
         margin: const EdgeInsets.all(40),
@@ -439,13 +439,11 @@ class _BottlePageState extends State<BottlePage> with TickerProviderStateMixin {
     return text
         .split('')
         .map((char) {
-          if (char == ' ' ||
-              char == '，' ||
-              char == '。' ||
-              char == '？' ||
-              char == '！')
-            return char;
-          return random.nextDouble() < rotProbability ? '□' : char;
+          const punctuation = ' ，。？！';
+          return (!punctuation.contains(char) &&
+                  random.nextDouble() < rotProbability)
+              ? '□'
+              : char;
         })
         .join('');
   }
@@ -536,7 +534,7 @@ class _BottlePageState extends State<BottlePage> with TickerProviderStateMixin {
                       width: 4,
                       height: 60,
                       decoration: BoxDecoration(
-                        color: Colors.blue.withOpacity(0.1),
+                        color: Colors.blue.withValues(alpha: 0.1),
                         borderRadius: BorderRadius.circular(2),
                       ),
                     ),
@@ -564,7 +562,7 @@ class _BottlePageState extends State<BottlePage> with TickerProviderStateMixin {
                       vertical: 5,
                     ),
                     decoration: BoxDecoration(
-                      color: Colors.red.withOpacity(0.05),
+                      color: Colors.red.withValues(alpha: 0.05),
                       borderRadius: BorderRadius.circular(8),
                     ),
                     child: const Row(

@@ -111,7 +111,7 @@ class _MysteryBoxPageState extends State<MysteryBoxPage> {
               curve: Curves.elasticOut,
               transformAlignment: Alignment.center,
               transform: isOpening
-                  ? (Matrix4.identity()..scale(1.5))
+                  ? (Matrix4.identity()..scaleByDouble(1.5, 1.5, 1.5, 1.0))
                   : Matrix4.identity(),
               child: Text(
                 "📦",
