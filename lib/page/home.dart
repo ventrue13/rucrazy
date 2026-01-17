@@ -1,13 +1,14 @@
 import 'package:flutter/material.dart';
-import 'package:mad/module/vent.dart';
-import 'package:mad/module/mental/trend.dart';
-import 'package:mad/module/pets.dart';
-import 'package:mad/module/mystery_box/mystery_box.dart';
-import 'package:mad/module/treehole/treehole.dart';
 
+import '../module/vent.dart';
+import '../module/mental/trend.dart';
+import '../module/pets.dart';
+import '../module/mystery_box/mystery_box.dart';
+import '../module/treehole/treehole.dart';
 import '../module/quiz.dart';
 import '../module/fortune.dart';
 import '../module/mental/check.dart';
+import '../data.dart';
 
 /// 首页：登入应用后的第一个界面。
 ///
@@ -24,8 +25,46 @@ class HomePage extends StatefulWidget {
 }
 
 class _HomePageState extends State<HomePage> {
-  int _crazyValue = 68;
-  String _statusText = "表面没疯内心已炸";
+  // 修改 1: 初始状态设为默认值或加载中状态
+  int _crazyValue = 0;
+  String _statusText = "正在读取精神状态...";
+  int _points = 0; // 对应 profiles.points [cite: 11]
+  bool _isLoading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadUserData();
+  }
+
+  Future<void> _loadUserData() async {
+    try {
+      final userId = supabase.auth.currentUser?.id;
+      if (userId == null) return;
+
+      // 从 profiles 表读取数据 [cite: 11]
+      final data = await supabase
+          .from('profiles')
+          .select('level, today_fortune')
+          .eq('id', userId)
+          .single();
+
+      if (mounted) {
+        final fortune = data['today_fortune'] as Map<String, dynamic>?;
+
+        setState(() {
+          _points = data['level'] ?? 0;
+          // 解析 JSONB 字段 [cite: 11]
+          _crazyValue = fortune?['score'] ?? 0;
+          _statusText = fortune?['text'] ?? "尚未测试";
+          _isLoading = false;
+        });
+      }
+    } catch (e) {
+      debugPrint("加载用户数据失败: $e");
+      if (mounted) setState(() => _isLoading = false);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -96,12 +135,12 @@ class _HomePageState extends State<HomePage> {
               BoxShadow(offset: Offset(2, 2), color: Colors.black),
             ],
           ),
-          child: const Row(
+          child: Row(
             children: [
               Icon(Icons.bolt, color: Colors.orange, size: 20),
               SizedBox(width: 4),
               Text(
-                "250",
+                "$_points",
                 style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16),
               ),
             ],
@@ -113,6 +152,10 @@ class _HomePageState extends State<HomePage> {
 
   /// 2. 精神状态卡片
   Widget _buildStatusCard() {
+    if (_isLoading) {
+      return const Center(child: CircularProgressIndicator());
+    }
+
     final progressColor = getCrazyColor(_crazyValue);
 
     return Container(
@@ -430,6 +473,15 @@ class _HomePageState extends State<HomePage> {
 
     // 2. 更新目测结果
     if (checkInResult == null || !mounted) return;
+    final newText = getCrazyText(checkInResult['val']);
+
+    await supabase
+        .from('profiles')
+        .update({
+          'today_fortune': {'score': checkInResult['val'], 'text': newText},
+        })
+        .eq('id', supabase.auth.currentUser!.id);
+
     setState(() {
       _crazyValue = checkInResult['val'];
       _statusText = checkInResult['text']; // 这里使用目测选的文案
@@ -462,10 +514,20 @@ class _HomePageState extends State<HomePage> {
     // 如果 proScore 为 null，说明用户中途点了返回键，没有做完
     if (proScore == null) return;
 
+    // 在 _handleCheckIn 结尾更新数据库
     if (proScore is int) {
+      final newText = getCrazyText(proScore);
+
+      await supabase
+          .from('profiles')
+          .update({
+            'today_fortune': {'score': proScore, 'text': newText},
+          })
+          .eq('id', supabase.auth.currentUser!.id);
+
       setState(() {
         _crazyValue = proScore;
-        _statusText = getCrazyText(proScore);
+        _statusText = newText;
       });
     }
 

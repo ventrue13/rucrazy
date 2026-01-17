@@ -1,178 +1,336 @@
 import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+import 'data.dart';
 
-class LoginPage extends StatelessWidget {
+class LoginPage extends StatefulWidget {
   const LoginPage({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    // Colors extracted from the second image's palette
-    const Color bgColor = Color(0xFFFCFDED); // 252, 253, 237
-    const Color primaryPurple = Color(0xFF6C63FF);
-    const Color darkText = Color(0xFF2D3436);
+  State<LoginPage> createState() => _LoginPageState();
+}
 
-    return Scaffold(
-      body: Container(
-        width: double.infinity,
-        decoration: const BoxDecoration(color: bgColor),
-        child: SafeArea(
-          child: Column(
-            children: [
-              // Top Navigation Row
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16.0),
-                child: Align(
-                  alignment: Alignment.centerLeft,
-                  child: IconButton(
-                    icon: const Icon(Icons.arrow_back_ios, color: Colors.white),
-                    onPressed: () => Navigator.pop(context),
-                  ),
-                ),
-              ),
+class _LoginPageState extends State<LoginPage> {
+  final TextEditingController _emailController = TextEditingController();
+  final TextEditingController _passwordController = TextEditingController();
+  final TextEditingController _phoneController = TextEditingController();
+  final TextEditingController _otpController = TextEditingController();
 
-              const SizedBox(height: 40),
+  bool _isLoading = false;
 
-              // Logo Section (Inspired by Layout 1)
-              Container(
-                width: 140,
-                height: 140,
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.9),
-                  borderRadius: BorderRadius.circular(24),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.1),
-                      blurRadius: 20,
-                      offset: const Offset(0, 10),
-                    ),
-                  ],
-                ),
-                child: const Center(
-                  child: Text(
-                    "HAPPY\nMENTAL\nHEALTH",
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      color: primaryPurple,
-                      fontWeight: FontWeight.bold,
-                      fontSize: 18,
-                    ),
-                  ),
-                ),
-              ),
+  // --- 通用工具：显示提示 ---
+  void _showSnackBar(String msg, Color color) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(msg),
+        backgroundColor: color,
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
+  }
 
-              const SizedBox(height: 60),
+  // ================= 逻辑层：邮箱登录/自动注册 =================
+  Future<void> _handleEmailAuth() async {
+    final email = _emailController.text.trim();
+    final password = _passwordController.text.trim();
 
-              // Phone Number Display
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  const Text(
-                    "+86 156 **** 9577",
-                    style: TextStyle(
-                      fontSize: 24,
-                      fontWeight: FontWeight.bold,
-                      color: darkText,
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Text(
-                    "更换",
-                    style: TextStyle(
-                      color: Colors.black.withValues(alpha: 0.5),
-                    ),
-                  ),
-                ],
-              ),
+    if (email.isEmpty || password.isEmpty) {
+      _showSnackBar("请输入邮箱和密码", Colors.orange);
+      return;
+    }
 
-              const SizedBox(height: 40),
+    setState(() => _isLoading = true);
+    try {
+      // 1. 尝试登录
+      debugPrint("登录中");
+      await supabase.auth.signInWithPassword(email: email, password: password);
+      debugPrint("登录成功");
+    } on AuthException catch (e) {
+      // 2. 如果登录失败（通常是账号不存在），则尝试注册
+      if (e.message.contains("Invalid login credentials")) {
+        try {
+          await supabase.auth.signUp(email: email, password: password);
+          _showSnackBar("注册成功并已登录", Colors.green);
+        } on AuthException catch (signUpError) {
+          _showSnackBar("认证失败: ${signUpError.message}", Colors.red);
+        }
+      } else {
+        _showSnackBar(e.message, Colors.red);
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _isLoading = false);
+        if (supabase.auth.currentSession != null) Navigator.pop(context);
+      }
+    }
+  }
 
-              // Login Buttons Stack
-              _buildLoginButton(
-                icon: Icons.phone_android,
-                text: "手机号一键登录",
-                color: Colors.white,
-                textColor: darkText,
-              ),
-              _buildLoginButton(
-                icon: Icons.chat_bubble,
-                text: "微信登录",
-                color: Colors.white.withValues(alpha: 0.8),
-                textColor: darkText,
-              ),
-              _buildLoginButton(
-                icon: Icons.apple,
-                text: "Apple ID 登录",
-                color: Colors.black,
-                textColor: Colors.white,
-              ),
+  // ================= 逻辑层：手机号 OTP =================
+  Future<void> _handleSendOtp() async {
+    final phone = _phoneController.text.trim();
+    if (phone.isEmpty) {
+      _showSnackBar("请输入手机号", Colors.orange);
+      return;
+    }
 
-              const Spacer(),
+    setState(() => _isLoading = true);
+    try {
+      await supabase.auth.signInWithOtp(phone: phone);
+      if (mounted) {
+        Navigator.pop(context); // 关闭手机输入底栏
+        _showVerifyDialog(phone); // 弹出验证码输入框
+      }
+    } on AuthException catch (e) {
+      _showSnackBar(e.message, Colors.red);
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
+    }
+  }
 
-              // Agreement Checkbox Section
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 40),
-                child: Row(
-                  children: [
-                    Container(
-                      width: 20,
-                      height: 20,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        border: Border.all(color: Colors.white),
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    const Expanded(
-                      child: Text(
-                        "我已阅读并同意《用户协议》《隐私政策》以及《运营商服务条款》",
-                        style: TextStyle(fontSize: 11, color: Colors.white70),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 40),
-            ],
+  Future<void> _handleVerifyOtp(String phone) async {
+    final token = _otpController.text.trim();
+    if (token.length < 4) return;
+
+    setState(() => _isLoading = true);
+    try {
+      await supabase.auth.verifyOTP(
+        type: OtpType.sms,
+        phone: phone,
+        token: token,
+      );
+      if (mounted) Navigator.pop(context);
+    } on AuthException catch (e) {
+      _showSnackBar(e.message, Colors.red);
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
+    }
+  }
+
+  // ================= UI层：弹窗交互 =================
+
+  // 手机号输入底栏
+  void _showPhoneSheet() {
+    _showAuthSheet(
+      title: "手机号登录",
+      subtitle: "验证后自动注册新账号",
+      children: [
+        TextField(
+          controller: _phoneController,
+          keyboardType: TextInputType.phone,
+          decoration: _inputDecoration("手机号 (如 +86156...)", Icons.phone_iphone),
+        ),
+        const SizedBox(height: 20),
+        _sheetButton("获取验证码", _handleSendOtp),
+      ],
+    );
+  }
+
+  // 邮箱输入底栏
+  void _showEmailSheet() {
+    _showAuthSheet(
+      title: "邮箱登录",
+      subtitle: "未注册邮箱将自动创建账号",
+      children: [
+        TextField(
+          controller: _emailController,
+          keyboardType: TextInputType.emailAddress,
+          decoration: _inputDecoration("邮箱地址", Icons.email_outlined),
+        ),
+        const SizedBox(height: 15),
+        TextField(
+          controller: _passwordController,
+          obscureText: true,
+          decoration: _inputDecoration("密码", Icons.lock_outline),
+        ),
+        const SizedBox(height: 20),
+        _sheetButton("登录 / 注册", _handleEmailAuth),
+      ],
+    );
+  }
+
+  // 验证码对话框
+  void _showVerifyDialog(String phone) {
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (context) => AlertDialog(
+        title: const Text("输入验证码"),
+        content: TextField(
+          controller: _otpController,
+          keyboardType: TextInputType.number,
+          textAlign: TextAlign.center,
+          style: const TextStyle(letterSpacing: 8, fontSize: 20),
+          decoration: const InputDecoration(hintText: "******"),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text("取消"),
           ),
+          ElevatedButton(
+            onPressed: () => _handleVerifyOtp(phone),
+            child: const Text("验证"),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // --- UI 组件封装 ---
+
+  void _showAuthSheet({
+    required String title,
+    required String subtitle,
+    required List<Widget> children,
+  }) {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(25)),
+      ),
+      builder: (context) => Padding(
+        padding: EdgeInsets.only(
+          bottom: MediaQuery.of(context).viewInsets.bottom,
+          left: 30,
+          right: 30,
+          top: 30,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              title,
+              style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              subtitle,
+              style: const TextStyle(color: Colors.grey, fontSize: 13),
+            ),
+            const SizedBox(height: 25),
+            ...children,
+            const SizedBox(height: 40),
+          ],
         ),
       ),
     );
   }
 
-  Widget _buildLoginButton({
-    required IconData icon,
-    required String text,
-    required Color color,
-    required Color textColor,
-  }) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 40, vertical: 8),
-      child: Container(
-        height: 55,
-        decoration: BoxDecoration(
-          color: color,
-          borderRadius: BorderRadius.circular(15),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.05),
-              blurRadius: 10,
-              offset: const Offset(0, 5),
-            ),
-          ],
+  InputDecoration _inputDecoration(String hint, IconData icon) {
+    return InputDecoration(
+      hintText: hint,
+      prefixIcon: Icon(icon),
+      contentPadding: const EdgeInsets.symmetric(vertical: 15),
+      border: OutlineInputBorder(borderRadius: BorderRadius.circular(15)),
+    );
+  }
+
+  Widget _sheetButton(String text, VoidCallback onPressed) {
+    return SizedBox(
+      width: double.infinity,
+      height: 50,
+      child: ElevatedButton(
+        onPressed: _isLoading ? null : onPressed,
+        style: ElevatedButton.styleFrom(
+          backgroundColor: const Color(0xFF6C63FF),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(15),
+          ),
         ),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
+        child: _isLoading
+            ? const CircularProgressIndicator(color: Colors.white)
+            : Text(
+                text,
+                style: const TextStyle(color: Colors.white, fontSize: 16),
+              ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: const Color(0xFFFCFDED),
+      body: SafeArea(
+        child: Column(
           children: [
-            Icon(icon, color: textColor),
-            const SizedBox(width: 10),
-            Text(
-              text,
+            const SizedBox(height: 80),
+            // Logo
+            const Icon(
+              Icons.favorite_rounded,
+              size: 80,
+              color: Color(0xFF6C63FF),
+            ),
+            const SizedBox(height: 20),
+            const Text(
+              "CRAZY HUB",
               style: TextStyle(
-                color: textColor,
-                fontSize: 16,
-                fontWeight: FontWeight.w600,
+                fontSize: 28,
+                fontWeight: FontWeight.bold,
+                letterSpacing: 2,
               ),
             ),
+            const SizedBox(height: 80),
+
+            _buildMainButton(
+              icon: Icons.phone_android_rounded,
+              text: "手机验证码登录",
+              onTap: _showPhoneSheet,
+            ),
+            _buildMainButton(
+              icon: Icons.email_rounded,
+              text: "邮箱密码登录",
+              onTap: _showEmailSheet,
+            ),
+
+            const Spacer(),
+            const Padding(
+              padding: EdgeInsets.symmetric(horizontal: 40),
+              child: Text(
+                "继续操作即视为同意《用户协议》与《隐私政策》",
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 12, color: Colors.grey),
+              ),
+            ),
+            const SizedBox(height: 30),
           ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildMainButton({
+    required IconData icon,
+    required String text,
+    required VoidCallback onTap,
+  }) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 40, vertical: 10),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(15),
+        child: Container(
+          height: 60,
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(15),
+            border: Border.all(color: Colors.black12),
+          ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(icon, color: const Color(0xFF6C63FF)),
+              const SizedBox(width: 15),
+              Text(
+                text,
+                style: const TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

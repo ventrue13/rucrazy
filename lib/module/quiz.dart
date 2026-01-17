@@ -1,10 +1,26 @@
 import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+import 'dart:math';
 
 enum QuizType { mentalFatigue, fishAdaptability }
 
-class QuizQuestion {
+/// 对应数据库 quiz_definitions 结构，解析整套题目的 content_json
+class QuizSet {
+  final int id;
   final String title;
-  QuizQuestion({required this.title});
+  final List<dynamic> questions; // 解析自 content_json 中的题目列表
+
+  QuizSet({required this.id, required this.title, required this.questions});
+
+  factory QuizSet.fromMap(Map<String, dynamic> map) {
+    // 假设 content_json 的格式为 {"questions": [{"text": "...", "id": 1}, ...]}
+    final jsonContent = map['content_json'] as Map<String, dynamic>?;
+    return QuizSet(
+      id: map['id'],
+      title: map['title'],
+      questions: jsonContent?['questions'] ?? [],
+    );
+  }
 }
 
 class QuizPage extends StatefulWidget {
@@ -16,27 +32,80 @@ class QuizPage extends StatefulWidget {
 }
 
 class _QuizPageState extends State<QuizPage> {
-  final List<QuizQuestion> _questions = [
-    QuizQuestion(title: "“老板经过时，你切换窗口的自然程度？”"),
-    QuizQuestion(title: "“周五下午三点后，你产生‘逃离地球’念头的频率？”"),
-    QuizQuestion(title: "“看到同事在群里发‘收到’，你内心翻白眼的程度？”"),
-  ];
+  final _supabase = Supabase.instance.client;
+  QuizSet? _quizSet;
+  bool _isLoading = true;
 
   int _currentIndex = 0;
   int _selectedStars = 0;
-  int _totalScore = 0; // 累计分数
+  int _totalScore = 0;
   late PageController _pageController;
 
   @override
   void initState() {
     super.initState();
     _pageController = PageController();
+    _fetchRandomQuizSet();
   }
 
-  @override
-  void dispose() {
-    _pageController.dispose();
-    super.dispose();
+  /// 逻辑修正：从数据库随机获取一套题目记录
+  Future<void> _fetchRandomQuizSet() async {
+    try {
+      // 获取所有激活的测评套题
+      final response = await _supabase
+          .from('quiz_definitions')
+          .select()
+          .eq('is_active', true);
+
+      final List data = response as List;
+
+      if (data.isNotEmpty) {
+        // 随机选择一套题目
+        final randomIndex = Random().nextInt(data.length);
+        setState(() {
+          _quizSet = QuizSet.fromMap(data[randomIndex]);
+          _isLoading = false;
+        });
+      } else {
+        setState(() => _isLoading = false);
+      }
+    } catch (e) {
+      debugPrint("获取测评套题失败: $e");
+      setState(() => _isLoading = false);
+    }
+  }
+
+  /// 测评结束：计算分数并写入 user_quiz_logs
+  Future<void> _finishQuiz() async {
+    if (_quizSet == null) return;
+
+    final userId = _supabase.auth.currentUser?.id;
+
+    // 计算最终分数：基于该套题目的总数映射到 60-100 分
+    double ratio = _totalScore / (_quizSet!.questions.length * 5);
+    int finalCrazyScore = 60 + (ratio * 40).toInt();
+    finalCrazyScore = finalCrazyScore.clamp(60, 100);
+
+    try {
+      await _supabase.from('user_quiz_logs').insert({
+        'user_id': userId,
+        'quiz_id': _quizSet!.id,
+        'score': finalCrazyScore,
+        'analysis_result': _getAnalysisText(finalCrazyScore),
+      });
+    } catch (e) {
+      debugPrint("保存测评结果失败: $e");
+    }
+
+    if (mounted) {
+      Navigator.pop(context, finalCrazyScore);
+    }
+  }
+
+  String _getAnalysisText(int score) {
+    if (score > 90) return "精神状态极度不稳定";
+    if (score > 75) return "表面没疯内心已炸";
+    return "尚在人类理解范围内";
   }
 
   void _nextQuestion() {
@@ -50,10 +119,9 @@ class _QuizPageState extends State<QuizPage> {
       return;
     }
 
-    // 简单算分逻辑：每颗星累加
     _totalScore += _selectedStars;
 
-    if (_currentIndex < _questions.length - 1) {
+    if (_currentIndex < _quizSet!.questions.length - 1) {
       setState(() {
         _currentIndex++;
         _selectedStars = 0;
@@ -63,17 +131,14 @@ class _QuizPageState extends State<QuizPage> {
         curve: Curves.easeInOut,
       );
     } else {
-      // --- 最后一题结束，计算最终结果 ---
-      // 假设总分是 questions * 5，映射到 60-100 的疯值
-      // 简单的演示算法：基础分 60 + (得分比例 * 40)
-      double ratio = _totalScore / (_questions.length * 5);
-      int finalCrazyScore = 60 + (ratio * 40).toInt();
-      if (finalCrazyScore > 100) finalCrazyScore = 100;
-      if (finalCrazyScore < 60) finalCrazyScore = 60; // 既然是测疯值，至少60起步
-
-      // 返回计算出的分数
-      Navigator.pop(context, finalCrazyScore);
+      _finishQuiz();
     }
+  }
+
+  @override
+  void dispose() {
+    _pageController.dispose();
+    super.dispose();
   }
 
   @override
@@ -81,52 +146,54 @@ class _QuizPageState extends State<QuizPage> {
     return Scaffold(
       backgroundColor: const Color(0xFFF9F9EC),
       body: SafeArea(
-        child: Column(
-          children: [
-            _buildAppBar(),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
-              child: Row(
+        child: _isLoading
+            ? const Center(
+                child: CircularProgressIndicator(color: Colors.purple),
+              )
+            : (_quizSet == null || _quizSet!.questions.isEmpty)
+            ? const Center(child: Text("暂无可用题目，请稍后再试"))
+            : Column(
                 children: [
-                  _buildIndexTag(),
-                  const SizedBox(width: 15),
-                  Expanded(child: _buildProgressBar()),
+                  _buildAppBar(_quizSet!.title),
+                  _buildProgressSection(),
+                  Expanded(
+                    child: PageView.builder(
+                      controller: _pageController,
+                      physics: const NeverScrollableScrollPhysics(),
+                      itemCount: _quizSet!.questions.length,
+                      itemBuilder: (context, index) {
+                        final questionData = _quizSet!.questions[index];
+                        return _buildQuestionContent(
+                          questionData['text'] ?? "题目加载出错",
+                        );
+                      },
+                    ),
+                  ),
+                  _buildNextButton(),
+                  const SizedBox(height: 50),
                 ],
               ),
-            ),
-            Expanded(
-              child: PageView.builder(
-                controller: _pageController,
-                physics: const NeverScrollableScrollPhysics(),
-                itemCount: _questions.length,
-                itemBuilder: (context, index) {
-                  return _buildQuestionContent(_questions[index]);
-                },
-              ),
-            ),
-            _buildNextButton(),
-            const SizedBox(height: 50),
-          ],
-        ),
       ),
     );
   }
 
-  Widget _buildAppBar() {
+  // --- UI 组件保持原有风格，适配动态题目数量 ---
+
+  Widget _buildAppBar(String title) {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 10),
       child: Row(
         children: [
           IconButton(
             icon: const Icon(Icons.chevron_left, size: 35),
-            onPressed: () => Navigator.pop(context), // 中途退出返回 null
+            onPressed: () => Navigator.pop(context),
           ),
-          const Text(
-            "疯值测评 📊",
-            style: TextStyle(
-              fontSize: 24,
-              fontWeight: FontWeight.w900,
-              fontStyle: FontStyle.italic,
+          Expanded(
+            child: Text(
+              title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900),
             ),
           ),
         ],
@@ -134,43 +201,50 @@ class _QuizPageState extends State<QuizPage> {
     );
   }
 
-  Widget _buildIndexTag() {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 8),
-      decoration: BoxDecoration(
-        color: const Color(0xFFF3E5F5),
-        borderRadius: BorderRadius.circular(20),
-      ),
-      child: Text(
-        "题目 ${_currentIndex + 1} / ${_questions.length}",
-        style: const TextStyle(
-          color: Colors.purple,
-          fontWeight: FontWeight.bold,
-        ),
+  Widget _buildProgressSection() {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
+      child: Row(
+        children: [
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 8),
+            decoration: BoxDecoration(
+              color: const Color(0xFFF3E5F5),
+              borderRadius: BorderRadius.circular(20),
+            ),
+            child: Text(
+              "题目 ${_currentIndex + 1} / ${_quizSet!.questions.length}",
+              style: const TextStyle(
+                color: Colors.purple,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+          ),
+          const SizedBox(width: 15),
+          Expanded(
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(10),
+              child: LinearProgressIndicator(
+                value: (_currentIndex + 1) / _quizSet!.questions.length,
+                minHeight: 8,
+                backgroundColor: Colors.grey.shade200,
+                color: Colors.purple,
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
 
-  Widget _buildProgressBar() {
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(10),
-      child: LinearProgressIndicator(
-        value: (_currentIndex + 1) / _questions.length,
-        minHeight: 8,
-        backgroundColor: Colors.grey.shade200,
-        color: Colors.purple,
-      ),
-    );
-  }
-
-  Widget _buildQuestionContent(QuizQuestion question) {
+  Widget _buildQuestionContent(String questionText) {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 30),
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           Text(
-            question.title,
+            questionText,
             textAlign: TextAlign.center,
             style: const TextStyle(
               fontSize: 22,
@@ -197,26 +271,6 @@ class _QuizPageState extends State<QuizPage> {
               );
             }),
           ),
-          const SizedBox(height: 20),
-          const Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                "完全没有",
-                style: TextStyle(
-                  color: Colors.grey,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-              Text(
-                "程度拉满",
-                style: TextStyle(
-                  color: Colors.grey,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-            ],
-          ),
         ],
       ),
     );
@@ -239,7 +293,7 @@ class _QuizPageState extends State<QuizPage> {
         ),
         alignment: Alignment.center,
         child: Text(
-          _currentIndex == _questions.length - 1 ? "完成测评" : "下一题",
+          _currentIndex == _quizSet!.questions.length - 1 ? "完成测评" : "下一题",
           style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900),
         ),
       ),

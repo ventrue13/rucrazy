@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
-
-import 'bottle.dart';
 import 'post.dart';
+import 'bottle.dart';
 
-/// 蛐蛐林/树洞页面
+import '../../data.dart';
+
 class TreeholePage extends StatefulWidget {
   const TreeholePage({super.key});
 
@@ -12,58 +12,192 @@ class TreeholePage extends StatefulWidget {
 }
 
 class _TreeholePageState extends State<TreeholePage> {
-  // 当前选中的筛选标签
   String selectedFilter = "全部";
-  final List<String> filters = ["全部", "温和吐槽", "疯狂输出", "破防碎碎念"];
+  final List<String> filters = ["全部", "温和吐槽", "疯狂输出", "破防碎碎念", "日常打卡"];
+  List<Map<String, dynamic>> _posts = [];
+  bool _isLoading = true;
 
-  // 模拟全量帖子数据
-  final List<Map<String, dynamic>> allPosts = [
-    {
-      "tag": "疯狂输出",
-      "content": "“ 领导说让我周末辛苦下，我直接回了个：有多辛苦？他沉默了。 ”",
-      "likes": 88,
-      "isLiked": false,
-      "tagColor": const Color(0xFFDBEAFE),
-      "tagTextColor": const Color(0xFF3B82F6),
-    },
-    {
-      "tag": "破防碎碎念",
-      "content": "“ 今天的咖啡没加糖，感觉比我的命还甜一点。 ”",
-      "likes": 42,
-      "isLiked": true,
-      "tagColor": const Color(0xFFFEE2E2),
-      "tagTextColor": const Color(0xFFEF4444),
-    },
-    {
-      "tag": "温和吐槽",
-      "content": "“ 只要我起得够晚，老板就不能要求我早点到公司。 ”",
-      "likes": 15,
-      "isLiked": false,
-      "tagColor": const Color(0xFFDCFCE7),
-      "tagTextColor": const Color(0xFF16A34A),
-    },
-    {
-      "tag": "疯狂输出",
-      "content": "“ 既然大家都不想干活，那我们就一起在这里耗着，看谁先疯。 ”",
-      "likes": 120,
-      "isLiked": false,
-      "tagColor": const Color(0xFFDBEAFE),
-      "tagTextColor": const Color(0xFF3B82F6),
-    },
-  ];
+  @override
+  void initState() {
+    super.initState();
+    _fetchPosts();
+  }
 
-  // 根据当前选中的 Tag 过滤列表
-  List<Map<String, dynamic>> get filteredPosts {
-    if (selectedFilter == "全部") {
-      return allPosts;
+  Future<void> _fetchPosts() async {
+    setState(() => _isLoading = true);
+    final userId = supabase.auth.currentUser?.id;
+    try {
+      var query = supabase
+          .from('ququ_posts')
+          .select(
+            '*, profiles!ququ_posts_user_id_fkey(*), post_likes(user_id)',
+          );
+      if (selectedFilter != "全部") query = query.eq('tag', selectedFilter);
+      final data = await query.order('id', ascending: false);
+      setState(() {
+        _posts = List<Map<String, dynamic>>.from(data).map((post) {
+          final List likes = post['post_likes'] ?? [];
+          final isLiked = likes.any((l) => l['user_id'] == userId);
+          return {...post, "isLiked": isLiked};
+        }).toList();
+        _isLoading = false;
+      });
+    } catch (e) {
+      debugPrint("获取蛐蛐列表失败: $e");
+      setState(() => _isLoading = false);
     }
-    return allPosts.where((post) => post['tag'] == selectedFilter).toList();
+  }
+
+  // 1. 资料弹窗逻辑
+  void _showUserProfile(Map<String, dynamic> profile) {
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        backgroundColor: const Color(0xFFFDFDF0),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(30),
+          side: const BorderSide(width: 4, color: Colors.black),
+        ),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                border: Border.all(width: 3, color: Colors.black),
+              ),
+              child: CircleAvatar(
+                radius: 40,
+                backgroundImage: profile['avatar_url'] != null
+                    ? NetworkImage(profile['avatar_url'])
+                    : null,
+                child: profile['avatar_url'] == null
+                    ? const Icon(Icons.person, size: 40)
+                    : null,
+              ),
+            ),
+            const SizedBox(height: 15),
+            Text(
+              profile['username'] ?? "神秘路人",
+              style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              profile['bio'] ?? "这个家伙很懒...",
+              style: const TextStyle(
+                color: Colors.grey,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+            const SizedBox(height: 25),
+            GestureDetector(
+              onTap: () {
+                Navigator.pop(context);
+                ScaffoldMessenger.of(
+                  context,
+                ).showSnackBar(const SnackBar(content: Text("已发送好友请求")));
+              },
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 25,
+                  vertical: 12,
+                ),
+                decoration: BoxDecoration(
+                  color: Colors.black,
+                  borderRadius: BorderRadius.circular(15),
+                  boxShadow: const [
+                    BoxShadow(offset: Offset(4, 4), color: Colors.blueAccent),
+                  ],
+                ),
+                child: const Text(
+                  "添加好友",
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w900,
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  // 2. 评论区（集成匿名逻辑）
+  void _showCommentsSheet(Map<String, dynamic> post) {
+    final TextEditingController commentController = TextEditingController();
+    final postId = post['id'];
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(30)),
+      ),
+      builder: (context) => StatefulBuilder(
+        builder: (context, setSheetState) => Container(
+          height: MediaQuery.of(context).size.height * 0.75,
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            children: [
+              const Text(
+                "评论区 💬",
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900),
+              ),
+              const Divider(height: 30),
+              Expanded(
+                child: FutureBuilder(
+                  future: supabase
+                      .from('post_comments')
+                      .select('*, profiles(*)')
+                      .eq('post_id', postId)
+                      .order('id', ascending: false),
+                  builder: (context, snapshot) {
+                    if (snapshot.connectionState == ConnectionState.waiting) {
+                      return const Center(child: CircularProgressIndicator());
+                    }
+                    final comments = snapshot.data as List<dynamic>? ?? [];
+                    return ListView.builder(
+                      itemCount: comments.length,
+                      itemBuilder: (context, index) {
+                        final comment = comments[index];
+                        final bool cAnon = comment['is_anonymous'] ?? true;
+                        final cAuthor = comment['profiles'];
+                        return ListTile(
+                          leading: GestureDetector(
+                            onTap: cAnon
+                                ? null
+                                : () => _showUserProfile(cAuthor),
+                            child: CircleAvatar(
+                              backgroundImage:
+                                  (!cAnon && cAuthor?['avatar_url'] != null)
+                                  ? NetworkImage(cAuthor['avatar_url'])
+                                  : null,
+                              child: cAnon ? const Text("👤") : null,
+                            ),
+                          ),
+                          title: Text(
+                            cAnon ? "神秘路人" : (cAuthor?['username'] ?? "路人"),
+                            style: const TextStyle(fontWeight: FontWeight.bold),
+                          ),
+                          subtitle: Text(comment['content']),
+                        );
+                      },
+                    );
+                  },
+                ),
+              ),
+              _buildCommentInput(commentController, post), // 调用原有输入逻辑
+            ],
+          ),
+        ),
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      // 使用图片中的米黄色背景
       backgroundColor: const Color(0xFFFDFDF0),
       body: SafeArea(
         child: Column(
@@ -74,62 +208,135 @@ class _TreeholePageState extends State<TreeholePage> {
             _buildFilterBar(),
             const SizedBox(height: 10),
             Expanded(
-              child: ListView.builder(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 20,
-                  vertical: 10,
-                ),
-                itemCount: filteredPosts.length,
-                itemBuilder: (context, index) {
-                  return _buildPostCard(filteredPosts[index]);
-                },
+              child: RefreshIndicator(
+                onRefresh: _fetchPosts,
+                child: _isLoading
+                    ? const Center(child: CircularProgressIndicator())
+                    : ListView.builder(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 20,
+                          vertical: 10,
+                        ),
+                        itemCount: _posts.length,
+                        itemBuilder: (context, index) =>
+                            _buildPostCard(_posts[index]),
+                      ),
               ),
             ),
           ],
         ),
       ),
-      // 右下角悬浮按钮
       floatingActionButton: _buildFab(),
     );
   }
 
-  // 1. 顶部导航栏
+  Widget _buildPostCard(Map<String, dynamic> post) {
+    final bool isAnon = post['is_anonymous'] ?? true; // [cite: 26]
+    final author = post['profiles']; // [cite: 11]
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 25),
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(30),
+        border: Border.all(width: 3.5, color: Colors.black),
+        boxShadow: const [BoxShadow(offset: Offset(8, 8), color: Colors.black)],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              GestureDetector(
+                onTap: isAnon ? null : () => _showUserProfile(author),
+                child: Container(
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    border: Border.all(width: 2, color: Colors.black),
+                  ),
+                  child: CircleAvatar(
+                    radius: 18,
+                    backgroundImage: (!isAnon && author?['avatar_url'] != null)
+                        ? NetworkImage(author['avatar_url'])
+                        : null,
+                    child: isAnon ? const Text("👤") : null,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Text(
+                isAnon ? "神秘路人" : (author?['username'] ?? "无名大侠"),
+                style: const TextStyle(
+                  fontWeight: FontWeight.w900,
+                  fontSize: 15,
+                ),
+              ),
+              const Spacer(),
+              if (post['tag'] != null)
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFDCFCE7),
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(width: 1.5, color: Colors.black),
+                  ),
+                  child: Text(
+                    post['tag'],
+                    style: const TextStyle(
+                      fontSize: 10,
+                      fontWeight: FontWeight.w900,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 15),
+          Text(
+            post['content'] ?? "",
+            style: const TextStyle(
+              fontSize: 18,
+              fontWeight: FontWeight.bold,
+              height: 1.6,
+            ),
+          ),
+          const SizedBox(height: 20),
+          _buildInteractionRow(post),
+        ],
+      ),
+    );
+  }
+
+  // --- 保留原有辅助函数 ---
   Widget _buildHeader() {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 20),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          // 返回按钮
           _buildSquareBtn(
             Icons.arrow_back_ios_new,
             () => Navigator.pop(context),
           ),
-          // 标题
-          Column(
-            mainAxisSize: MainAxisSize.min,
+          const Column(
             children: [
-              const Text(
+              Text(
                 "蛐蛐 🦗",
                 style: TextStyle(fontSize: 24, fontWeight: FontWeight.w900),
               ),
-              Container(
-                height: 4,
-                width: 45,
-                decoration: BoxDecoration(
-                  color: Colors.blue.withValues(alpha: 0.4),
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
+              SizedBox(height: 4),
+              Divider(height: 4, thickness: 4, color: Colors.blueAccent),
             ],
           ),
-          // 漂流瓶按钮
           _buildSquareBtn(
             Icons.waves,
             () {
               Navigator.push(
                 context,
-                MaterialPageRoute(builder: (context) => BottlePage()),
+                MaterialPageRoute(builder: (context) => const BottlePage()),
               );
             },
             bgColor: const Color(0xFF3B82F6),
@@ -140,7 +347,6 @@ class _TreeholePageState extends State<TreeholePage> {
     );
   }
 
-  // 2. 筛选 Tag 栏
   Widget _buildFilterBar() {
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
@@ -152,12 +358,10 @@ class _TreeholePageState extends State<TreeholePage> {
             padding: const EdgeInsets.only(right: 12),
             child: GestureDetector(
               onTap: () {
-                setState(() {
-                  selectedFilter = filter;
-                });
+                setState(() => selectedFilter = filter);
+                _fetchPosts();
               },
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 200),
+              child: Container(
                 padding: const EdgeInsets.symmetric(
                   horizontal: 20,
                   vertical: 10,
@@ -182,79 +386,27 @@ class _TreeholePageState extends State<TreeholePage> {
     );
   }
 
-  // 3. 帖子卡片
-  Widget _buildPostCard(Map<String, dynamic> post) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 25),
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(30),
-        border: Border.all(width: 3.5, color: Colors.black),
-        boxShadow: const [BoxShadow(offset: Offset(8, 8), color: Colors.black)],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // 帖子分类标签
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-            decoration: BoxDecoration(
-              color: post['tagColor'],
-              borderRadius: BorderRadius.circular(8),
-            ),
-            child: Text(
-              post['tag'],
-              style: TextStyle(
-                color: post['tagTextColor'],
-                fontSize: 12,
-                fontWeight: FontWeight.w900,
-              ),
-            ),
-          ),
-          const SizedBox(height: 15),
-          // 帖子正文
-          Text(
-            post['content'],
-            style: const TextStyle(
-              fontSize: 18,
-              fontWeight: FontWeight.bold,
-              height: 1.6,
-            ),
-          ),
-          const SizedBox(height: 20),
-          // 底部操作区
-          Row(
-            mainAxisAlignment: MainAxisAlignment.end,
-            children: [
-              _buildInteraction(
-                post['isLiked'] ? Icons.favorite : Icons.favorite_border,
-                post['likes'].toString(),
-                post['isLiked'] ? Colors.red : Colors.grey.shade400,
-                () {
-                  setState(() {
-                    post['isLiked'] = !post['isLiked'];
-                    post['isLiked'] ? post['likes']++ : post['likes']--;
-                  });
-                },
-              ),
-              const SizedBox(width: 25),
-              _buildInteraction(
-                Icons.chat_bubble_outline,
-                "评论",
-                Colors.grey.shade400,
-                () {
-                  debugPrint("点击评论");
-                },
-              ),
-            ],
-          ),
-        ],
-      ),
+  Widget _buildInteractionRow(Map<String, dynamic> post) {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.end,
+      children: [
+        _buildInteraction(
+          post['isLiked'] ? Icons.favorite : Icons.favorite_border,
+          post['like_count'].toString(),
+          post['isLiked'] ? Colors.red : Colors.grey.shade400,
+          () => _toggleLike(post),
+        ),
+        const SizedBox(width: 25),
+        _buildInteraction(
+          Icons.chat_bubble_outline,
+          post['comment_count'].toString(),
+          Colors.grey.shade400,
+          () => _showCommentsSheet(post),
+        ),
+      ],
     );
   }
 
-  // 交互按钮辅助组件
   Widget _buildInteraction(
     IconData icon,
     String label,
@@ -281,7 +433,6 @@ class _TreeholePageState extends State<TreeholePage> {
     );
   }
 
-  // 方块功能按钮（返回/漂流瓶）
   Widget _buildSquareBtn(
     IconData icon,
     VoidCallback onTap, {
@@ -303,14 +454,14 @@ class _TreeholePageState extends State<TreeholePage> {
     );
   }
 
-  // 悬浮加号按钮
   Widget _buildFab() {
     return GestureDetector(
-      onTap: () => {
-        Navigator.push(
+      onTap: () async {
+        await Navigator.push(
           context,
           MaterialPageRoute(builder: (context) => const PostPage()),
-        ),
+        );
+        _fetchPosts();
       },
       child: Container(
         width: 65,
@@ -324,6 +475,95 @@ class _TreeholePageState extends State<TreeholePage> {
           ],
         ),
         child: const Icon(Icons.add, size: 35, color: Colors.black),
+      ),
+    );
+  }
+
+  Future<void> _toggleLike(Map<String, dynamic> post) async {
+    final userId = supabase.auth.currentUser?.id;
+    if (userId == null) return;
+    final postId = post['id'];
+    final bool currentlyLiked = post['isLiked'];
+    setState(() {
+      post['isLiked'] = !currentlyLiked;
+      post['like_count'] = currentlyLiked
+          ? post['like_count'] - 1
+          : post['like_count'] + 1;
+    });
+    try {
+      if (currentlyLiked) {
+        await supabase.from('post_likes').delete().match({
+          'post_id': postId,
+          'user_id': userId,
+        });
+      } else {
+        await supabase.from('post_likes').insert({
+          'post_id': postId,
+          'user_id': userId,
+        });
+      }
+      await supabase
+          .from('ququ_posts')
+          .update({'like_count': post['like_count']})
+          .eq('id', postId);
+    } catch (e) {
+      _fetchPosts();
+    }
+  }
+
+  Widget _buildCommentInput(
+    TextEditingController controller,
+    Map<String, dynamic> post,
+  ) {
+    return Padding(
+      padding: EdgeInsets.only(
+        bottom: MediaQuery.of(context).viewInsets.bottom,
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: TextField(
+              controller: controller,
+              decoration: InputDecoration(
+                hintText: "友善蛐蛐...",
+                filled: true,
+                fillColor: Colors.grey.shade100,
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(20),
+                  borderSide: BorderSide.none,
+                ),
+              ),
+            ),
+          ),
+          IconButton(
+            icon: const Icon(Icons.send, color: Colors.blueAccent),
+            onPressed: () async {
+              debugPrint("1");
+              if (controller.text.trim().isEmpty) return;
+              debugPrint("2");
+              try {
+                await supabase.from('post_comments').insert({
+                  'post_id': post['id'],
+                  'user_id': supabase.auth.currentUser!.id,
+                  'content': controller.text.trim(),
+                  // 'is_anonymous': true,
+                });
+                debugPrint("3");
+                await supabase
+                    .from('ququ_posts')
+                    .update({'comment_count': post['comment_count'] + 1})
+                    .eq('id', post['id']);
+              } catch (e) {
+                debugPrint("Error adding comment: $e");
+              }
+              controller.clear();
+              debugPrint("4");
+              if (!mounted) return;
+              Navigator.pop(context);
+              _fetchPosts();
+            },
+          ),
+        ],
       ),
     );
   }

@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../data.dart';
+
 class PostPage extends StatefulWidget {
   const PostPage({super.key});
 
@@ -8,28 +10,94 @@ class PostPage extends StatefulWidget {
 }
 
 class _PostPageState extends State<PostPage> {
-  // 当前选中的存留时间
+  final _contentController = TextEditingController();
+
+  String selectedTag = "温和吐槽";
+  final List<String> tags = ["温和吐槽", "疯狂输出", "破防碎碎念", "日常打卡"];
+
   String selectedTime = "永久";
-  final List<String> timeOptions = ["永久", "3天", "7天", "1个月", "自定义"];
+  final List<String> timeOptions = ["永久", "3天", "7天", "1个月"];
+
+  bool isAnonymous = true; // 新增：匿名状态
+  bool _isSubmitting = false;
+
+  DateTime? _calculateExpiry(String option) {
+    final now = DateTime.now();
+    switch (option) {
+      case "3天":
+        return now.add(const Duration(days: 3));
+      case "7天":
+        return now.add(const Duration(days: 7));
+      case "1个月":
+        return now.add(const Duration(days: 30));
+      default:
+        return null;
+    }
+  }
+
+  Future<void> _handlePublish() async {
+    final content = _contentController.text.trim();
+    if (content.isEmpty || _isSubmitting) return;
+
+    setState(() => _isSubmitting = true);
+
+    try {
+      final userId = supabase.auth.currentUser?.id;
+      final expiry = _calculateExpiry(selectedTime);
+
+      debugPrint("Publishing post.");
+
+      await supabase.from('ququ_posts').insert({
+        'user_id': userId,
+        'content': content,
+        'tag': selectedTag, //
+        'expires_at': expiry?.toIso8601String(), //
+        'is_anonymous': isAnonymous, //
+        'like_count': 0, //
+        'comment_count': 0, //
+      });
+
+      if (mounted) Navigator.pop(context);
+    } catch (e) {
+      debugPrint("Error publishing post: $e");
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text("发布失败")));
+      }
+    } finally {
+      if (mounted) setState(() => _isSubmitting = false);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFFDFDF0), // 统一的背景米黄色
+      backgroundColor: const Color(0xFFFDFDF0),
       body: SafeArea(
-        child: Padding(
+        child: SingleChildScrollView(
           padding: const EdgeInsets.symmetric(horizontal: 20),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               const SizedBox(height: 10),
-              // 1. 顶部操作栏
               _buildTopBar(context),
-              const SizedBox(height: 30),
-              // 2. 输入框区域
+              const SizedBox(height: 25),
+              const Text(
+                "选择分类",
+                style: TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.bold,
+                  color: Colors.grey,
+                ),
+              ),
+              const SizedBox(height: 12),
+              _buildTagSelector(),
+              const SizedBox(height: 25),
+              _buildAnonymousToggle(), // 新增开关
+              const SizedBox(height: 25),
               _buildInputArea(),
-              const SizedBox(height: 40),
-              // 3. 发布存留时间标题
+              const SizedBox(height: 30),
               const Text(
                 "发布存留时间",
                 style: TextStyle(
@@ -38,9 +106,9 @@ class _PostPageState extends State<PostPage> {
                   color: Colors.grey,
                 ),
               ),
-              const SizedBox(height: 20),
-              // 4. 选项按钮列表
+              const SizedBox(height: 15),
               _buildTimeOptions(),
+              const SizedBox(height: 40),
             ],
           ),
         ),
@@ -48,7 +116,6 @@ class _PostPageState extends State<PostPage> {
     );
   }
 
-  // 顶部导航栏：取消、标题、发布按钮
   Widget _buildTopBar(BuildContext context) {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -67,27 +134,26 @@ class _PostPageState extends State<PostPage> {
               style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900),
             ),
             SizedBox(height: 4),
-            // 标题下方的黄色装饰条
             Container(height: 4, width: 60, color: Color(0xFFFDE047)),
           ],
         ),
         GestureDetector(
-          onTap: () {
-            // 执行发布逻辑
-            Navigator.pop(context);
-          },
+          onTap: _handlePublish,
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 25, vertical: 10),
             decoration: BoxDecoration(
-              color: Colors.black,
+              color: _isSubmitting ? Colors.grey : Colors.black,
               borderRadius: BorderRadius.circular(20),
-              boxShadow: const [
-                BoxShadow(offset: Offset(3, 3), color: Colors.grey),
+              boxShadow: [
+                BoxShadow(
+                  offset: const Offset(3, 3),
+                  color: Colors.grey.shade400,
+                ),
               ],
             ),
-            child: const Text(
-              "发布",
-              style: TextStyle(
+            child: Text(
+              _isSubmitting ? "..." : "发布",
+              style: const TextStyle(
                 color: Colors.white,
                 fontWeight: FontWeight.w900,
               ),
@@ -98,34 +164,116 @@ class _PostPageState extends State<PostPage> {
     );
   }
 
-  // 大文本输入区域
+  Widget _buildAnonymousToggle() {
+    return GestureDetector(
+      onTap: () => setState(() => isAnonymous = !isAnonymous),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 15),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(width: 3, color: Colors.black),
+          boxShadow: const [
+            BoxShadow(offset: Offset(4, 4), color: Colors.black),
+          ],
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Row(
+              children: [
+                Icon(
+                  isAnonymous ? Icons.visibility_off : Icons.visibility,
+                  color: Colors.black,
+                ),
+                const SizedBox(width: 12),
+                const Text(
+                  "匿名发布",
+                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900),
+                ),
+              ],
+            ),
+            Switch(
+              value: isAnonymous,
+              activeThumbColor: Colors.green,
+              onChanged: (val) => setState(() => isAnonymous = val),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildTagSelector() {
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      physics: const BouncingScrollPhysics(),
+      child: Row(
+        children: tags.map((tag) {
+          bool isSelected = selectedTag == tag;
+          return Padding(
+            padding: const EdgeInsets.only(right: 12),
+            child: GestureDetector(
+              onTap: () => setState(() => selectedTag = tag),
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 18,
+                  vertical: 8,
+                ),
+                decoration: BoxDecoration(
+                  color: isSelected ? const Color(0xFF3B82F6) : Colors.white,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(width: 2, color: Colors.black),
+                  boxShadow: isSelected
+                      ? null
+                      : [
+                          const BoxShadow(
+                            offset: Offset(3, 3),
+                            color: Colors.black,
+                          ),
+                        ],
+                ),
+                child: Text(
+                  tag,
+                  style: TextStyle(
+                    color: isSelected ? Colors.white : Colors.black,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ),
+            ),
+          );
+        }).toList(),
+      ),
+    );
+  }
+
   Widget _buildInputArea() {
     return Container(
-      height: 300,
+      height: 240,
       width: double.infinity,
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(40),
-        border: Border.all(width: 3.5, color: Colors.black),
+        borderRadius: BorderRadius.circular(30),
+        border: Border.all(width: 3, color: Colors.black),
       ),
-      child: const TextField(
+      child: TextField(
+        controller: _contentController,
         maxLines: null,
-        style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-        decoration: InputDecoration(
-          hintText: "吐槽工作？吐槽生活？此刻尽情输出...",
-          hintStyle: TextStyle(color: Colors.grey),
+        style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+        decoration: const InputDecoration(
+          hintText: "此刻尽情输出...",
           border: InputBorder.none,
         ),
       ),
     );
   }
 
-  // 存留时间选项按钮组
   Widget _buildTimeOptions() {
     return Wrap(
-      spacing: 12, // 水平间距
-      runSpacing: 15, // 垂直间距
+      spacing: 12,
+      runSpacing: 15,
       children: timeOptions.map((time) {
         bool isSelected = selectedTime == time;
         return GestureDetector(
