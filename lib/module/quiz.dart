@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 import 'dart:math';
+
+import '../../data.dart';
 
 enum QuizType { mentalFatigue, fishAdaptability }
 
@@ -32,7 +33,6 @@ class QuizPage extends StatefulWidget {
 }
 
 class _QuizPageState extends State<QuizPage> {
-  final _supabase = Supabase.instance.client;
   QuizSet? _quizSet;
   bool _isLoading = true;
 
@@ -52,7 +52,7 @@ class _QuizPageState extends State<QuizPage> {
   Future<void> _fetchRandomQuizSet() async {
     try {
       // 获取所有激活的测评套题
-      final response = await _supabase
+      final response = await supabase
           .from('quiz_definitions')
           .select()
           .eq('is_active', true);
@@ -79,7 +79,7 @@ class _QuizPageState extends State<QuizPage> {
   Future<void> _finishQuiz() async {
     if (_quizSet == null) return;
 
-    final userId = _supabase.auth.currentUser?.id;
+    final userId = supabase.auth.currentUser?.id;
 
     // 计算最终分数：基于该套题目的总数映射到 60-100 分
     double ratio = _totalScore / (_quizSet!.questions.length * 5);
@@ -87,7 +87,7 @@ class _QuizPageState extends State<QuizPage> {
     finalCrazyScore = finalCrazyScore.clamp(60, 100);
 
     try {
-      await _supabase.from('user_quiz_logs').insert({
+      await supabase.from('user_quiz_logs').insert({
         'user_id': userId,
         'quiz_id': _quizSet!.id,
         'score': finalCrazyScore,

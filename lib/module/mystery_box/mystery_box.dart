@@ -5,6 +5,8 @@ import 'dart:math';
 
 import 'calendar.dart';
 
+import '../../data.dart';
+
 class MysteryBoxPage extends StatefulWidget {
   const MysteryBoxPage({super.key});
 
@@ -13,8 +15,6 @@ class MysteryBoxPage extends StatefulWidget {
 }
 
 class _MysteryBoxPageState extends State<MysteryBoxPage> {
-  final _supabase = Supabase.instance.client;
-
   // 状态变量
   String status = "idle"; // idle, opening, result
   int openedCount = 0;
@@ -33,7 +33,7 @@ class _MysteryBoxPageState extends State<MysteryBoxPage> {
 
   /// 核心加载逻辑：解决 Future.wait 类型推断问题
   Future<void> _loadData() async {
-    final userId = _supabase.auth.currentUser?.id;
+    final userId = supabase.auth.currentUser?.id;
     if (userId == null) return;
 
     final today = DateTime.now();
@@ -46,13 +46,13 @@ class _MysteryBoxPageState extends State<MysteryBoxPage> {
     try {
       // 显式指定 <dynamic> 以处理 ResponsePostgrestBuilder 和 PostgrestFilterBuilder 的差异
       final List<dynamic> results = await Future.wait<dynamic>([
-        _supabase
+        supabase
             .from('user_rewards_log')
             .select('id')
             .eq('user_id', userId)
             .gte('created_at', startOfToday)
             .count(),
-        _supabase.from('blind_box_rewards').select(),
+        supabase.from('blind_box_rewards').select(),
       ]);
 
       // 结果解构与强转
@@ -94,10 +94,10 @@ class _MysteryBoxPageState extends State<MysteryBoxPage> {
     await Future.delayed(const Duration(milliseconds: 1800));
 
     try {
-      final userId = _supabase.auth.currentUser?.id;
+      final userId = supabase.auth.currentUser?.id;
 
       // 2. 写入获奖日志
-      await _supabase.from('user_rewards_log').insert({
+      await supabase.from('user_rewards_log').insert({
         'user_id': userId,
         'reward_id': selected['id'],
       });
@@ -105,13 +105,13 @@ class _MysteryBoxPageState extends State<MysteryBoxPage> {
       // 3. 如果是积分类型，更新用户表 (假设你已建立 profiles 表)
       if (selected['type'] == 'points') {
         // 这里建议使用 RPC 或先查询再更新，此处演示简单更新
-        final profile = await _supabase
+        final profile = await supabase
             .from('profiles')
             .select('points')
             .eq('id', userId!)
             .single();
         int newPoints = (profile['points'] ?? 0) + 100;
-        await _supabase
+        await supabase
             .from('profiles')
             .update({'points': newPoints})
             .eq('id', userId);

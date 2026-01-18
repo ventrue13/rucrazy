@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+
+import '../../data.dart';
 
 class CalendarPage extends StatefulWidget {
   const CalendarPage({super.key});
@@ -9,7 +10,6 @@ class CalendarPage extends StatefulWidget {
 }
 
 class _CalendarPageState extends State<CalendarPage> {
-  final _supabase = Supabase.instance.client;
   List<int> _giftDays = []; // 存储有奖品的日期（几号）
   bool _isLoading = true;
   String _latestRewardName = "暂无勋章";
@@ -21,14 +21,14 @@ class _CalendarPageState extends State<CalendarPage> {
   }
 
   Future<void> _fetchRewardHistory() async {
-    final userId = _supabase.auth.currentUser?.id;
+    final userId = supabase.auth.currentUser?.id;
     final now = DateTime.now();
     // 获取本月第一天
     final startOfMonth = DateTime(now.year, now.month, 1).toIso8601String();
 
     try {
       // 查询本月所有记录，并关联奖品名称
-      final data = await _supabase
+      final data = await supabase
           .from('user_rewards_log')
           .select('created_at, blind_box_rewards(name)')
           .eq('user_id', userId!)

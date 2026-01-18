@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+
+import '../data.dart';
 
 // --- Data Models ---
 
@@ -51,7 +52,6 @@ class PetsPage extends StatefulWidget {
 }
 
 class _PetsPageState extends State<PetsPage> {
-  final _supabase = Supabase.instance.client;
   final _nameController = TextEditingController();
   bool _isInitialLoading = true;
 
@@ -67,13 +67,13 @@ class _PetsPageState extends State<PetsPage> {
 
   /// 仅在页面进入时加载一次
   Future<void> _loadInitialData() async {
-    final userId = _supabase.auth.currentUser?.id;
+    final userId = supabase.auth.currentUser?.id;
     if (userId == null) return;
 
     try {
       final results = await Future.wait([
-        _supabase.from('pet_config').select(),
-        _supabase.from('user_pets').select().eq('user_id', userId),
+        supabase.from('pet_config').select(),
+        supabase.from('user_pets').select().eq('user_id', userId),
       ]);
 
       _configs = (results[0] as List).map((e) => PetConfig.fromMap(e)).toList();
@@ -156,10 +156,10 @@ class _PetsPageState extends State<PetsPage> {
   }
 
   Future<void> _handleAdopt(String configId) async {
-    final userId = _supabase.auth.currentUser?.id;
+    final userId = supabase.auth.currentUser?.id;
     if (userId == null) return;
     try {
-      await _supabase.from('user_pets').insert({
+      await supabase.from('user_pets').insert({
         'user_id': userId,
         'pet_type_id': configId,
         'nickname': _nameController.text.trim().isEmpty
@@ -185,7 +185,7 @@ class _PetsPageState extends State<PetsPage> {
     final newHunger = (oldHunger + 10).clamp(0, 100);
 
     try {
-      await _supabase
+      await supabase
           .from('user_pets')
           .update({'hunger': newHunger})
           .eq('id', _selectedPet!.id);
@@ -212,7 +212,7 @@ class _PetsPageState extends State<PetsPage> {
         (newHunger < 50 ? oldHappiness - 10 : oldHappiness + 10).clamp(0, 100);
 
     try {
-      await _supabase
+      await supabase
           .from('user_pets')
           .update({'hunger': newHunger, 'happiness': newHappiness})
           .eq('id', _selectedPet!.id);
