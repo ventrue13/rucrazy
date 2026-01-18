@@ -29,8 +29,8 @@ class _LoginPageState extends State<LoginPage> {
     );
   }
 
-  // ================= 逻辑层：邮箱登录/自动注册 =================
-  Future<void> _handleEmailAuth() async {
+  // ================= 逻辑层：邮箱登录 =================
+  Future<void> _handleEmailLogin() async {
     final email = _emailController.text.trim();
     final password = _passwordController.text.trim();
 
@@ -42,27 +42,50 @@ class _LoginPageState extends State<LoginPage> {
     setState(() => _isLoading = true);
     try {
       await supabase.auth.signInWithPassword(email: email, password: password);
-    } on AuthException catch (e) {
-      if (e.message.contains("Invalid login credentials")) {
-        try {
-          await supabase.auth.signUp(email: email, password: password);
-          _showSnackBar("注册成功并已登录", Colors.green);
-        } on AuthException catch (signUpError) {
-          _showSnackBar("认证失败: ${signUpError.message}", Colors.red);
-        }
-      } else {
-        _showSnackBar(e.message, Colors.red);
-      }
-    } finally {
+      // 登录成功后，Supabase 会更新 AuthState
+      // main.dart 的 StreamBuilder 会自动感知并切换到主页
+      // 这里只需要清理当前的 UI 状态（比如关闭键盘或弹窗）
       if (mounted) {
-        setState(() => _isLoading = false);
-        if (supabase.auth.currentSession != null) Navigator.of(context).pop();
+        // 如果是在弹窗里登录的，尝试关闭弹窗
+        if (Navigator.canPop(context)) Navigator.pop(context);
       }
+    } on AuthException catch (e) {
+      _showSnackBar("登录失败: ${e.message}", Colors.red);
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
+    }
+  }
+
+  // ================= 逻辑层：邮箱注册 =================
+  Future<void> _handleEmailSignUp() async {
+    final email = _emailController.text.trim();
+    final password = _passwordController.text.trim();
+
+    if (email.isEmpty || password.length < 6) {
+      _showSnackBar("邮箱不能为空且密码至少6位", Colors.orange);
+      return;
+    }
+
+    setState(() => _isLoading = true);
+    try {
+      final res = await supabase.auth.signUp(email: email, password: password);
+
+      if (mounted) {
+        if (res.user != null) {
+          _showSnackBar("注册成功！请登录以继续", Colors.green);
+          _emailController.clear();
+          _passwordController.clear();
+          Navigator.pop(context); // 关闭注册 Sheet，回到登录主界面
+        }
+      }
+    } on AuthException catch (e) {
+      _showSnackBar("注册失败: ${e.message}", Colors.red);
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
     }
   }
 
   // ================= 逻辑层：手机号 OTP =================
-
   String _formatPhone(String phone) {
     if (!phone.startsWith('+')) return '+86$phone';
     return phone;
@@ -96,32 +119,15 @@ class _LoginPageState extends State<LoginPage> {
 
     setState(() => _isLoading = true);
     try {
-      final AuthResponse res = await supabase.auth.verifyOTP(
+      await supabase.auth.verifyOTP(
         type: OtpType.sms,
         phone: phone,
         token: token,
       );
-
-      if (mounted && res.user != null) {
+      // 验证成功，AuthState 改变，自动跳转主页
+      if (mounted) {
         _otpController.clear();
-        Navigator.pop(context); // 关闭验证码对话框
-
-        // 检查用户是否需要完善资料
-        final profile = await supabase
-            .from('profiles')
-            .select('username')
-            .eq('id', res.user!.id)
-            .maybeSingle();
-
-        // 如果没有昵称，视为新用户，进入资料完善流程
-        if (profile == null || profile['username'] == null) {
-          if (mounted) {
-            Navigator.push(
-              context,
-              MaterialPageRoute(builder: (context) => const OnboardingView()),
-            );
-          }
-        }
+        Navigator.pop(context); // 关闭验证码弹窗
       }
     } on AuthException catch (e) {
       _showSnackBar(e.message, Colors.red);
@@ -130,12 +136,12 @@ class _LoginPageState extends State<LoginPage> {
     }
   }
 
-  // ================= UI层：交互组件 =================
+  // ================= UI层：各种弹窗 =================
 
   void _showPhoneSheet() {
     _showAuthSheet(
-      title: "手机号登录",
-      subtitle: "验证后自动注册新账号",
+      title: "手机号登录/注册",
+      subtitle: "验证即登录，未注册将自动创建账号",
       children: [
         TextField(
           controller: _phoneController,
@@ -148,10 +154,10 @@ class _LoginPageState extends State<LoginPage> {
     );
   }
 
-  void _showEmailSheet() {
+  void _showEmailLoginSheet() {
     _showAuthSheet(
       title: "邮箱登录",
-      subtitle: "未注册邮箱将自动创建账号",
+      subtitle: "请输入您的账号密码",
       children: [
         TextField(
           controller: _emailController,
@@ -165,7 +171,32 @@ class _LoginPageState extends State<LoginPage> {
           decoration: _inputDecoration("密码", Icons.lock_outline),
         ),
         const SizedBox(height: 20),
-        _sheetButton("登录 / 注册", _handleEmailAuth),
+        _sheetButton("立即登录", _handleEmailLogin),
+      ],
+    );
+  }
+
+  void _showEmailSignUpSheet() {
+    _showAuthSheet(
+      title: "创建新账号",
+      subtitle: "注册成功后请返回登录页登录",
+      children: [
+        TextField(
+          controller: _emailController,
+          keyboardType: TextInputType.emailAddress,
+          decoration: _inputDecoration("注册邮箱", Icons.email_outlined),
+        ),
+        const SizedBox(height: 15),
+        TextField(
+          controller: _passwordController,
+          obscureText: true,
+          decoration: _inputDecoration(
+            "设置密码 (至少6位)",
+            Icons.lock_reset_outlined,
+          ),
+        ),
+        const SizedBox(height: 20),
+        _sheetButton("完成注册", _handleEmailSignUp),
       ],
     );
   }
@@ -198,7 +229,7 @@ class _LoginPageState extends State<LoginPage> {
                 onPressed: () async {
                   setDialogState(() => _isLoading = true);
                   await _handleVerifyOtp(phone);
-                  setDialogState(() => _isLoading = false);
+                  if (mounted) setDialogState(() => _isLoading = false);
                 },
                 child: const Text("验证"),
               ),
@@ -232,14 +263,14 @@ class _LoginPageState extends State<LoginPage> {
           children: [
             Text(
               title,
-              style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
+              style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 8),
             Text(
               subtitle,
-              style: const TextStyle(color: Colors.grey, fontSize: 14),
+              style: const TextStyle(color: Colors.grey, fontSize: 13),
             ),
-            const SizedBox(height: 30),
+            const SizedBox(height: 25),
             ...children,
             const SizedBox(height: 40),
           ],
@@ -290,7 +321,7 @@ class _LoginPageState extends State<LoginPage> {
       body: SafeArea(
         child: Column(
           children: [
-            const SizedBox(height: 80),
+            const SizedBox(height: 60),
             const Icon(
               Icons.favorite_rounded,
               size: 80,
@@ -305,17 +336,25 @@ class _LoginPageState extends State<LoginPage> {
                 letterSpacing: 2,
               ),
             ),
-            const SizedBox(height: 80),
+            const SizedBox(height: 60),
+
             _buildMainButton(
               icon: Icons.phone_android_rounded,
-              text: "手机验证码登录",
+              text: "手机号登录/注册",
               onTap: _showPhoneSheet,
+              primary: true,
             ),
             _buildMainButton(
-              icon: Icons.email_rounded,
-              text: "邮箱密码登录",
-              onTap: _showEmailSheet,
+              icon: Icons.login_rounded,
+              text: "邮箱账号登录",
+              onTap: _showEmailLoginSheet,
             ),
+            _buildMainButton(
+              icon: Icons.person_add_alt_1_rounded,
+              text: "还没有账号？去注册",
+              onTap: _showEmailSignUpSheet,
+            ),
+
             const Spacer(),
             const Text(
               "继续操作即视为同意《用户协议》与《隐私政策》",
@@ -332,215 +371,40 @@ class _LoginPageState extends State<LoginPage> {
     required IconData icon,
     required String text,
     required VoidCallback onTap,
+    bool primary = false,
   }) {
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 40, vertical: 10),
+      padding: const EdgeInsets.symmetric(horizontal: 40, vertical: 8),
       child: InkWell(
         onTap: onTap,
         child: Container(
-          height: 60,
+          height: 55,
           decoration: BoxDecoration(
-            color: Colors.white,
+            color: primary
+                ? const Color(0xFF6C63FF).withOpacity(0.1)
+                : Colors.white,
             borderRadius: BorderRadius.circular(15),
-            border: Border.all(color: Colors.black12),
+            border: Border.all(
+              color: primary
+                  ? const Color(0xFF6C63FF).withOpacity(0.3)
+                  : Colors.black12,
+            ),
           ),
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(icon, color: const Color(0xFF6C63FF)),
-              const SizedBox(width: 15),
+              Icon(icon, color: const Color(0xFF6C63FF), size: 20),
+              const SizedBox(width: 12),
               Text(
                 text,
                 style: const TextStyle(
-                  fontSize: 16,
+                  fontSize: 15,
                   fontWeight: FontWeight.bold,
                 ),
               ),
             ],
           ),
         ),
-      ),
-    );
-  }
-}
-
-// ================= 新用户资料完善界面 =================
-
-class OnboardingView extends StatefulWidget {
-  const OnboardingView({super.key});
-
-  @override
-  State<OnboardingView> createState() => _OnboardingViewState();
-}
-
-class _OnboardingViewState extends State<OnboardingView> {
-  final PageController _pageController = PageController();
-  int _currentPage = 0;
-  bool _isSubmitting = false;
-
-  String _username = '';
-  String _gender = 'other';
-  String _bio = '';
-
-  Future<void> _submitProfile() async {
-    if (_username.isEmpty) return;
-    setState(() => _isSubmitting = true);
-
-    try {
-      final user = supabase.auth.currentUser;
-      if (user != null) {
-        // 更新 profiles 表项
-        await supabase
-            .from('profiles')
-            .update({
-              'username': _username,
-              'gender': _gender,
-              'bio': _bio,
-              'level': 1, // 初始等级
-              'points': 0, // 初始积分
-              'settings': {"sound": true, "theme": "light"}, // 初始配置
-            })
-            .eq('id', user.id);
-
-        if (mounted) Navigator.of(context).pop(); // 返回主页导航
-      }
-    } catch (e) {
-      debugPrint("Error updating profile: $e");
-    } finally {
-      if (mounted) setState(() => _isSubmitting = false);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: const Color(0xFFFDFDF5),
-      body: SafeArea(
-        child: Column(
-          children: [
-            Padding(
-              padding: const EdgeInsets.all(20),
-              child: LinearProgressIndicator(
-                value: (_currentPage + 1) / 3,
-                backgroundColor: Colors.black12,
-                color: const Color(0xFF6C63FF),
-              ),
-            ),
-            Expanded(
-              child: PageView(
-                controller: _pageController,
-                physics: const NeverScrollableScrollPhysics(),
-                onPageChanged: (v) => setState(() => _currentPage = v),
-                children: [
-                  _buildStep(
-                    title: "怎么称呼你？",
-                    child: TextField(
-                      onChanged: (v) => _username = v,
-                      decoration: InputDecoration(
-                        hintText: "输入昵称",
-                        filled: true,
-                        fillColor: Colors.black.withOpacity(0.05),
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(15),
-                          borderSide: BorderSide.none,
-                        ),
-                      ),
-                    ),
-                    onNext: () => _username.isNotEmpty
-                        ? _pageController.nextPage(
-                            duration: const Duration(milliseconds: 300),
-                            curve: Curves.ease,
-                          )
-                        : null,
-                  ),
-                  _buildStep(
-                    title: "你的性别是？",
-                    child: Column(
-                      children: ['male', 'female', 'other']
-                          .map(
-                            (g) => RadioListTile<String>(
-                              title: Text(
-                                g == 'male'
-                                    ? '男'
-                                    : (g == 'female' ? '女' : '不便透漏'),
-                              ),
-                              value: g,
-                              groupValue: _gender,
-                              onChanged: (v) => setState(() => _gender = v!),
-                            ),
-                          )
-                          .toList(),
-                    ),
-                    onNext: () => _pageController.nextPage(
-                      duration: const Duration(milliseconds: 300),
-                      curve: Curves.ease,
-                    ),
-                  ),
-                  _buildStep(
-                    title: "介绍一下自己吧",
-                    child: TextField(
-                      onChanged: (v) => _bio = v,
-                      maxLines: 3,
-                      decoration: InputDecoration(
-                        hintText: "个性签名...",
-                        filled: true,
-                        fillColor: Colors.black.withOpacity(0.05),
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(15),
-                          borderSide: BorderSide.none,
-                        ),
-                      ),
-                    ),
-                    onNext: _submitProfile,
-                    isLast: true,
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildStep({
-    required String title,
-    required Widget child,
-    required VoidCallback onNext,
-    bool isLast = false,
-  }) {
-    return Padding(
-      padding: const EdgeInsets.all(40),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            title,
-            style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
-          ),
-          const SizedBox(height: 30),
-          child,
-          const Spacer(),
-          SizedBox(
-            width: double.infinity,
-            height: 55,
-            child: ElevatedButton(
-              onPressed: _isSubmitting ? null : onNext,
-              style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF6C63FF),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(15),
-                ),
-              ),
-              child: _isSubmitting
-                  ? const CircularProgressIndicator(color: Colors.white)
-                  : Text(
-                      isLast ? "开启探索" : "下一步",
-                      style: const TextStyle(color: Colors.white),
-                    ),
-            ),
-          ),
-        ],
       ),
     );
   }

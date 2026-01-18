@@ -55,6 +55,40 @@ class _MainNavigationState extends State<MainNavigation> {
   int _selectedIndex = 0;
 
   @override
+  void initState() {
+    super.initState();
+    // 页面初始化时检查资料完整度
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _checkProfileCompletion();
+    });
+  }
+
+  Future<void> _checkProfileCompletion() async {
+    try {
+      final user = supabase.auth.currentUser;
+      if (user == null) return;
+
+      final profile = await supabase
+          .from('profiles')
+          .select('username')
+          .eq('id', user.id)
+          .maybeSingle();
+
+      if (!mounted) return;
+
+      // 如果资料不全（username 为空），跳转到 Onboarding 页面
+      if (profile == null || profile['username'] == null) {
+        Navigator.push(
+          context,
+          MaterialPageRoute(builder: (context) => const OnboardingView()),
+        );
+      }
+    } catch (e) {
+      debugPrint("Profile check failed: $e");
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
     final List<Widget> pages = [
       const HomePage(),
@@ -165,6 +199,202 @@ class _MainNavigationState extends State<MainNavigation> {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+// ================= 移到这里的资料完善界面 =================
+
+class OnboardingView extends StatefulWidget {
+  const OnboardingView({super.key});
+
+  @override
+  State<OnboardingView> createState() => _OnboardingViewState();
+}
+
+class _OnboardingViewState extends State<OnboardingView> {
+  final PageController _pageController = PageController();
+  int _currentPage = 0;
+  bool _isSubmitting = false;
+
+  String _username = '';
+  String _gender = 'other';
+  String _bio = '';
+
+  Future<void> _submitProfile() async {
+    if (_username.isEmpty) return;
+    setState(() => _isSubmitting = true);
+
+    try {
+      final user = supabase.auth.currentUser;
+      if (user != null) {
+        await supabase
+            .from('profiles')
+            .update({
+              'username': _username,
+              'gender': _gender,
+              'bio': _bio,
+              'level': 1,
+              'settings': {"sound": true, "theme": "light"},
+            })
+            .eq('id', user.id);
+
+        // 资料更新完毕，关闭当前页面，回到 MainNavigation
+        if (mounted) Navigator.of(context).pop();
+      }
+    } catch (e) {
+      debugPrint("Error updating profile: $e");
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text("提交失败: $e"), backgroundColor: Colors.red),
+      );
+    } finally {
+      if (mounted) setState(() => _isSubmitting = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    // 拦截返回键，强制用户完成资料
+    return PopScope(
+      canPop: false,
+      child: Scaffold(
+        backgroundColor: const Color(0xFFFDFDF5),
+        appBar: AppBar(
+          backgroundColor: Colors.transparent,
+          elevation: 0,
+          automaticallyImplyLeading: false, // 隐藏默认返回箭头
+          title: const Text("完善资料", style: TextStyle(color: Colors.black)),
+          centerTitle: true,
+        ),
+        body: SafeArea(
+          child: Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.all(20),
+                child: LinearProgressIndicator(
+                  value: (_currentPage + 1) / 3,
+                  backgroundColor: Colors.black12,
+                  color: const Color(0xFF6C63FF),
+                ),
+              ),
+              Expanded(
+                child: PageView(
+                  controller: _pageController,
+                  physics: const NeverScrollableScrollPhysics(),
+                  onPageChanged: (v) => setState(() => _currentPage = v),
+                  children: [
+                    _buildStep(
+                      title: "怎么称呼你？",
+                      child: TextField(
+                        onChanged: (v) => _username = v,
+                        decoration: InputDecoration(
+                          hintText: "输入昵称",
+                          filled: true,
+                          fillColor: Colors.black.withOpacity(0.05),
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(15),
+                            borderSide: BorderSide.none,
+                          ),
+                        ),
+                      ),
+                      onNext: () => _username.isNotEmpty
+                          ? _pageController.nextPage(
+                              duration: const Duration(milliseconds: 300),
+                              curve: Curves.ease,
+                            )
+                          : null,
+                    ),
+                    _buildStep(
+                      title: "你的性别是？",
+                      child: Column(
+                        children: ['male', 'female', 'other']
+                            .map(
+                              (g) => RadioListTile<String>(
+                                title: Text(
+                                  g == 'male'
+                                      ? '男'
+                                      : (g == 'female' ? '女' : '保密'),
+                                ),
+                                value: g,
+                                groupValue: _gender,
+                                activeColor: const Color(0xFF6C63FF),
+                                onChanged: (v) => setState(() => _gender = v!),
+                              ),
+                            )
+                            .toList(),
+                      ),
+                      onNext: () => _pageController.nextPage(
+                        duration: const Duration(milliseconds: 300),
+                        curve: Curves.ease,
+                      ),
+                    ),
+                    _buildStep(
+                      title: "介绍一下自己吧",
+                      child: TextField(
+                        onChanged: (v) => _bio = v,
+                        maxLines: 3,
+                        decoration: InputDecoration(
+                          hintText: "个性签名...",
+                          filled: true,
+                          fillColor: Colors.black.withOpacity(0.05),
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(15),
+                            borderSide: BorderSide.none,
+                          ),
+                        ),
+                      ),
+                      onNext: _submitProfile,
+                      isLast: true,
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildStep({
+    required String title,
+    required Widget child,
+    required VoidCallback onNext,
+    bool isLast = false,
+  }) {
+    return Padding(
+      padding: const EdgeInsets.all(40),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            title,
+            style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
+          ),
+          const SizedBox(height: 30),
+          child,
+          const Spacer(),
+          SizedBox(
+            width: double.infinity,
+            height: 55,
+            child: ElevatedButton(
+              onPressed: _isSubmitting ? null : onNext,
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFF6C63FF),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(15),
+                ),
+              ),
+              child: _isSubmitting
+                  ? const CircularProgressIndicator(color: Colors.white)
+                  : Text(
+                      isLast ? "开启探索" : "下一步",
+                      style: const TextStyle(color: Colors.white),
+                    ),
+            ),
+          ),
+        ],
       ),
     );
   }

@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+
 import '../../data.dart';
 import '../../model/chat_models.dart';
 
@@ -29,8 +29,6 @@ class _ChatBotPageState extends State<ChatBotPage> {
   // 核心数据源：混合了本地发送(未确认)和服务器加载(已确认)的消息
   List<ChatMessage> _displayMessages = [];
 
-  // 用于控制 Stream 订阅，退出页面时要取消
-  RealtimeChannel? _channel; // 如果用 channel 订阅
   // 或者直接保存 stream subscription
   dynamic _streamSubscription;
 
