@@ -7,12 +7,17 @@ import '../data.dart';
 class PetConfig {
   final String id;
   final String name;
+  final String? icon;
   final String? baseImage;
 
-  PetConfig({required this.id, required this.name, this.baseImage});
+  PetConfig({required this.id, required this.name, this.icon, this.baseImage});
 
-  factory PetConfig.fromMap(Map<String, dynamic> map) =>
-      PetConfig(id: map['id'], name: map['name'], baseImage: map['base_image']);
+  factory PetConfig.fromMap(Map<String, dynamic> map) => PetConfig(
+    id: map['id'],
+    name: map['name'],
+    icon: map['emoji'],
+    baseImage: map['base_image'],
+  );
 }
 
 class UserPet {
@@ -122,7 +127,12 @@ class _PetsPageState extends State<PetsPage> {
                 ),
                 items: _configs
                     .map(
-                      (c) => DropdownMenuItem(value: c.id, child: Text(c.name)),
+                      (c) => DropdownMenuItem(
+                        value: c.id,
+                        child: Text(
+                          c.icon == null ? c.name : "${c.icon} ${c.name}",
+                        ),
+                      ),
                     )
                     .toList(),
                 onChanged: (val) => setSheetState(() => selectedConfigId = val),
@@ -342,7 +352,8 @@ class _PetsPageState extends State<PetsPage> {
                 border: Border.all(width: 2, color: Colors.black),
               ),
               child: Text(
-                pet.nickname ?? config.name,
+                (config.icon == null ? "" : "${config.icon} ") +
+                    (pet.nickname ?? config.name),
                 style: TextStyle(
                   color: isSelected ? Colors.white : Colors.black,
                   fontWeight: FontWeight.bold,
@@ -374,9 +385,9 @@ class _PetsPageState extends State<PetsPage> {
                   config.baseImage!,
                   height: 120,
                   errorBuilder: (c, e, s) =>
-                      const Text("🐾", style: TextStyle(fontSize: 80)),
+                      Text(config.icon ?? "🐾", style: TextStyle(fontSize: 80)),
                 )
-              : const Text("🐾", style: TextStyle(fontSize: 80)),
+              : Text(config.icon ?? "🐾", style: TextStyle(fontSize: 80)),
           const SizedBox(height: 20),
           Row(
             mainAxisAlignment: MainAxisAlignment.center,

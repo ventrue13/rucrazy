@@ -131,9 +131,9 @@ class _HomePageState extends State<HomePage> {
             color: Colors.white,
             borderRadius: BorderRadius.circular(30),
             border: Border.all(width: 2),
-            boxShadow: const [
-              BoxShadow(offset: Offset(2, 2), color: Colors.black),
-            ],
+            // boxShadow: const [
+            //   BoxShadow(offset: Offset(2, 2), color: Colors.black),
+            // ],
           ),
           child: Row(
             children: [
@@ -164,7 +164,7 @@ class _HomePageState extends State<HomePage> {
         color: Colors.white,
         borderRadius: BorderRadius.circular(24),
         border: Border.all(width: 2.5),
-        boxShadow: const [BoxShadow(offset: Offset(6, 6), color: Colors.black)],
+        // boxShadow: const [BoxShadow(offset: Offset(6, 6), color: Colors.black)],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -263,9 +263,9 @@ class _HomePageState extends State<HomePage> {
                 color: const Color(0xFFFFD54F),
                 borderRadius: BorderRadius.circular(16),
                 border: Border.all(width: 2.5),
-                boxShadow: const [
-                  BoxShadow(offset: Offset(0, 4), color: Colors.black),
-                ],
+                // boxShadow: const [
+                //   BoxShadow(offset: Offset(0, 4), color: Colors.black),
+                // ],
               ),
               child: const Row(
                 mainAxisAlignment: MainAxisAlignment.center,
@@ -367,9 +367,9 @@ class _HomePageState extends State<HomePage> {
           color: Colors.white,
           borderRadius: BorderRadius.circular(24),
           border: Border.all(width: 2.5),
-          boxShadow: const [
-            BoxShadow(offset: Offset(4, 4), color: Colors.black),
-          ],
+          // boxShadow: const [
+          //   BoxShadow(offset: Offset(4, 4), color: Colors.black),
+          // ],
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -417,9 +417,9 @@ class _HomePageState extends State<HomePage> {
           color: const Color(0xFFFF9F43),
           borderRadius: BorderRadius.circular(24),
           border: Border.all(width: 2.5),
-          boxShadow: const [
-            BoxShadow(offset: Offset(4, 4), color: Colors.black),
-          ],
+          // boxShadow: const [
+          //   BoxShadow(offset: Offset(4, 4), color: Colors.black),
+          // ],
         ),
         child: Row(
           children: [

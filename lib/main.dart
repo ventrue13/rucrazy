@@ -110,13 +110,13 @@ class _MainNavigationState extends State<MainNavigation> {
             decoration: BoxDecoration(
               color: Colors.black,
               borderRadius: BorderRadius.circular(35),
-              boxShadow: const [
-                BoxShadow(
-                  color: Colors.black26,
-                  blurRadius: 10,
-                  offset: Offset(0, 5),
-                ),
-              ],
+              // boxShadow: const [
+              //   BoxShadow(
+              //     color: Colors.black26,
+              //     blurRadius: 10,
+              //     offset: Offset(0, 5),
+              //   ),
+              // ],
             ),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceAround,
@@ -145,13 +145,13 @@ class _MainNavigationState extends State<MainNavigation> {
                   color: Colors.black,
                   shape: BoxShape.circle,
                   border: Border.all(color: Colors.white, width: 4),
-                  boxShadow: const [
-                    BoxShadow(
-                      color: Colors.black45,
-                      blurRadius: 15,
-                      offset: Offset(0, 8),
-                    ),
-                  ],
+                  // boxShadow: const [
+                  //   BoxShadow(
+                  //     color: Colors.black45,
+                  //     blurRadius: 15,
+                  //     offset: Offset(0, 8),
+                  //   ),
+                  // ],
                 ),
                 child: const Icon(
                   Icons.add_rounded,
