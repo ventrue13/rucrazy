@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 import '../../model/chat_models.dart';
 import 'base.dart';
+import 'settings.dart'; // Import the new settings page
 
 class ConversationPage extends BaseChatPage {
   final String conversationId;
-
+  // It is recommended to pass the target user info from the list page
+  // But for now we use the base class name/avatar
   const ConversationPage({
     super.key,
     required this.conversationId,
@@ -19,9 +21,11 @@ class ConversationPage extends BaseChatPage {
 class _ConversationPageState extends BaseChatPageState<ConversationPage> {
   // 保存 Stream 订阅句柄
   dynamic _streamSubscription;
+  String? _targetUserId;
 
   @override
   void initChat() {
+    _fetchTargetUserId();
     // 订阅数据库变更
     final stream = supabase
         .from('messages')
@@ -38,6 +42,29 @@ class _ConversationPageState extends BaseChatPageState<ConversationPage> {
         scrollToBottom();
       }
     });
+  }
+
+  /// Helper to find the other person in a private chat
+  Future<void> _fetchTargetUserId() async {
+    final myId = supabase.auth.currentUser?.id;
+    if (myId == null) return;
+
+    try {
+      final data = await supabase
+          .from('conversation_participants')
+          .select('user_id')
+          .eq('conversation_id', widget.conversationId)
+          .neq('user_id', myId)
+          .maybeSingle();
+
+      if (data != null && mounted) {
+        setState(() {
+          _targetUserId = data['user_id'];
+        });
+      }
+    } catch (e) {
+      debugPrint("Could not fetch target user: $e");
+    }
   }
 
   @override
@@ -90,5 +117,30 @@ class _ConversationPageState extends BaseChatPageState<ConversationPage> {
         ).showSnackBar(const SnackBar(content: Text("发送失败，请检查网络")));
       }
     }
+  }
+
+  @override
+  void onOpenSettings() {
+    if (_targetUserId == null) {
+      // Ideally you should pass the target ID from the previous screen
+      // If fetching fails, we can't open settings properly for User Actions
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text("正在获取用户信息，请稍后...")));
+      _fetchTargetUserId(); // Retry
+      return;
+    }
+
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => ChatSettingsPage(
+          conversationId: widget.conversationId,
+          targetUserId: _targetUserId!,
+          targetName: widget.name,
+          targetAvatar: widget.avatar,
+        ),
+      ),
+    );
   }
 }

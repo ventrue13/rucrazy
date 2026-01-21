@@ -31,7 +31,7 @@ class _BottlePageState extends State<BottlePage> with TickerProviderStateMixin {
   List<Map<String, dynamic>> myPickedBottles = [];
 
   // 模拟的总数 (UI展示用)
-  int totalBottles = 12842;
+  int totalBottles = 0;
 
   @override
   void initState() {
@@ -59,10 +59,14 @@ class _BottlePageState extends State<BottlePage> with TickerProviderStateMixin {
           .eq('picked_by', userId)
           .order('picked_at', ascending: false);
 
+      // 更新总数
+      final total = await supabase.from('drift_bottles').select('id').count();
+
       if (mounted) {
         setState(() {
           myPublishedBottles = List<Map<String, dynamic>>.from(published);
           myPickedBottles = List<Map<String, dynamic>>.from(picked);
+          totalBottles = total.count;
         });
       }
     } catch (e) {
@@ -192,7 +196,7 @@ class _BottlePageState extends State<BottlePage> with TickerProviderStateMixin {
             () => Navigator.pop(context),
           ),
           const Text(
-            "赛博海洋 🌊",
+            "漂流瓶 🌊",
             style: TextStyle(
               fontSize: 20,
               fontWeight: FontWeight.w900,

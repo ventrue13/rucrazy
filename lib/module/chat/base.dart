@@ -18,7 +18,7 @@ abstract class BaseChatPageState<T extends BaseChatPage> extends State<T> {
   final TextEditingController textController = TextEditingController();
   final ScrollController scrollController = ScrollController();
 
-  // 将变量公开给子类使用 (去掉下划线)
+  // 将变量公开给子类使用
   List<ChatMessage> displayMessages = [];
 
   // 获取 Supabase 实例
@@ -48,6 +48,9 @@ abstract class BaseChatPageState<T extends BaseChatPage> extends State<T> {
 
   /// 处理发送消息的具体逻辑 (云函数 或 数据库插入)
   void onSendMessage(String text);
+
+  /// 处理打开设置页面的逻辑
+  void onOpenSettings() {}
 
   // --- 公共方法 ---
 
@@ -80,7 +83,7 @@ abstract class BaseChatPageState<T extends BaseChatPage> extends State<T> {
     }
   }
 
-  // --- UI 构建 (复用原有逻辑) ---
+  // --- UI 构建 ---
 
   @override
   Widget build(BuildContext context) {
@@ -113,16 +116,38 @@ abstract class BaseChatPageState<T extends BaseChatPage> extends State<T> {
         final msg = displayMessages[index];
 
         // 判断是否是自己
-        // 如果是 'me' (本地Bot模式) 或者 senderId == userId (Supabase模式)
         bool isMe =
             msg.senderId == 'me' || (myId != null && msg.senderId == myId);
 
-        return _buildChatBubble(
-          text: msg.content,
-          isMe: isMe,
-          avatar: isMe ? "👤" : widget.avatar,
+        return Column(
+          children: [
+            // 时间戳显示 (Add timestamp display)
+            _buildTimestamp(msg.createdAt),
+            _buildChatBubble(
+              text: msg.content,
+              isMe: isMe,
+              avatar: isMe ? "👤" : widget.avatar,
+            ),
+          ],
         );
       },
+    );
+  }
+
+  // Format and build timestamp
+  Widget _buildTimestamp(DateTime time) {
+    final hour = time.hour.toString().padLeft(2, '0');
+    final minute = time.minute.toString().padLeft(2, '0');
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8.0),
+      child: Text(
+        "$hour:$minute",
+        style: const TextStyle(
+          color: Colors.grey,
+          fontSize: 12,
+          fontWeight: FontWeight.w500,
+        ),
+      ),
     );
   }
 
@@ -163,7 +188,8 @@ abstract class BaseChatPageState<T extends BaseChatPage> extends State<T> {
       actions: [
         IconButton(
           icon: const Icon(Icons.more_horiz, color: Colors.black),
-          onPressed: () {},
+          // Trigger the abstract method
+          onPressed: onOpenSettings,
         ),
       ],
     );
