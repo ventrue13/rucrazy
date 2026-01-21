@@ -5,10 +5,11 @@ import '../module/mental/trend.dart';
 import '../module/pets.dart';
 import '../module/mystery_box/mystery_box.dart';
 import '../module/treehole/treehole.dart';
-import '../module/quiz.dart';
+import '../module/assessment/quiz.dart';
 import '../module/fortune.dart';
 import '../module/mental/check.dart';
 import '../data.dart';
+import '../model/profile.dart';
 
 /// 首页：登入应用后的第一个界面。
 ///
@@ -475,16 +476,11 @@ class _HomePageState extends State<HomePage> {
     if (checkInResult == null || !mounted) return;
     final newText = getCrazyText(checkInResult['val']);
 
-    await supabase
-        .from('profiles')
-        .update({
-          'today_fortune': {'score': checkInResult['val'], 'text': newText},
-        })
-        .eq('id', supabase.auth.currentUser!.id);
+    await updateCrazyStats(checkInResult['val'], newText); // 更新最近疯值记录
 
     setState(() {
       _crazyValue = checkInResult['val'];
-      _statusText = checkInResult['text']; // 这里使用目测选的文案
+      _statusText = newText; // 这里使用目测选的文案
     });
 
     if (!mounted) return;
@@ -518,12 +514,7 @@ class _HomePageState extends State<HomePage> {
     if (proScore is int) {
       final newText = getCrazyText(proScore);
 
-      await supabase
-          .from('profiles')
-          .update({
-            'today_fortune': {'score': proScore, 'text': newText},
-          })
-          .eq('id', supabase.auth.currentUser!.id);
+      await updateCrazyStats(proScore, newText);
 
       setState(() {
         _crazyValue = proScore;

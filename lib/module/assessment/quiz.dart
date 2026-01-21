@@ -1,28 +1,9 @@
 import 'package:flutter/material.dart';
-import 'dart:math';
 
-import '../../data.dart';
+import '../../../data.dart';
+import '../../../model/quiz.dart';
 
 enum QuizType { mentalFatigue, fishAdaptability }
-
-/// 对应数据库 quiz_definitions 结构，解析整套题目的 content_json
-class QuizSet {
-  final int id;
-  final String title;
-  final List<dynamic> questions; // 解析自 content_json 中的题目列表
-
-  QuizSet({required this.id, required this.title, required this.questions});
-
-  factory QuizSet.fromMap(Map<String, dynamic> map) {
-    // 假设 content_json 的格式为 {"questions": [{"text": "...", "id": 1}, ...]}
-    final jsonContent = map['content_json'] as Map<String, dynamic>?;
-    return QuizSet(
-      id: map['id'],
-      title: map['title'],
-      questions: jsonContent?['questions'] ?? [],
-    );
-  }
-}
 
 class QuizPage extends StatefulWidget {
   final QuizType quizType;
@@ -33,38 +14,42 @@ class QuizPage extends StatefulWidget {
 }
 
 class _QuizPageState extends State<QuizPage> {
-  QuizSet? _quizSet;
   bool _isLoading = true;
-
   int _currentIndex = 0;
   int _selectedStars = 0;
   int _totalScore = 0;
+
   late PageController _pageController;
+  QuizSet? _quizSet;
+  late List<int> _questionIds;
 
   @override
   void initState() {
     super.initState();
     _pageController = PageController();
-    _fetchRandomQuizSet();
+    _fetchAllQuizSet();
   }
 
-  /// 逻辑修正：从数据库随机获取一套题目记录
-  Future<void> _fetchRandomQuizSet() async {
+  Future<void> _fetchAllQuizSet() async {
     try {
       // 获取所有激活的测评套题
       final response = await supabase
           .from('quiz_definitions')
           .select()
-          .eq('is_active', true);
+          .eq('id', widget.quizType == QuizType.mentalFatigue ? 2 : 3)
+          .maybeSingle();
 
-      final List data = response as List;
+      debugPrint(response.toString());
 
-      if (data.isNotEmpty) {
-        // 随机选择一套题目
-        final randomIndex = Random().nextInt(data.length);
+      if (response != null) {
+        assert(response['is_active'] == true);
         setState(() {
-          _quizSet = QuizSet.fromMap(data[randomIndex]);
+          _quizSet = QuizSet.fromMap(response);
           _isLoading = false;
+          _questionIds = pickRandomK(
+            _quizSet!.questions.length,
+            _quizSet!.questionCount,
+          );
         });
       } else {
         setState(() => _isLoading = false);
@@ -77,12 +62,10 @@ class _QuizPageState extends State<QuizPage> {
 
   /// 测评结束：计算分数并写入 user_quiz_logs
   Future<void> _finishQuiz() async {
-    if (_quizSet == null) return;
-
     final userId = supabase.auth.currentUser?.id;
 
     // 计算最终分数：基于该套题目的总数映射到 60-100 分
-    double ratio = _totalScore / (_quizSet!.questions.length * 5);
+    double ratio = _totalScore / (_quizSet!.questionCount * 5);
     int finalCrazyScore = 60 + (ratio * 40).toInt();
     finalCrazyScore = finalCrazyScore.clamp(60, 100);
 
@@ -121,7 +104,7 @@ class _QuizPageState extends State<QuizPage> {
 
     _totalScore += _selectedStars;
 
-    if (_currentIndex < _quizSet!.questions.length - 1) {
+    if (_currentIndex < _quizSet!.questionCount - 1) {
       setState(() {
         _currentIndex++;
         _selectedStars = 0;
@@ -150,7 +133,7 @@ class _QuizPageState extends State<QuizPage> {
             ? const Center(
                 child: CircularProgressIndicator(color: Colors.purple),
               )
-            : (_quizSet == null || _quizSet!.questions.isEmpty)
+            : (_quizSet!.questions.isEmpty)
             ? const Center(child: Text("暂无可用题目，请稍后再试"))
             : Column(
                 children: [
@@ -160,9 +143,10 @@ class _QuizPageState extends State<QuizPage> {
                     child: PageView.builder(
                       controller: _pageController,
                       physics: const NeverScrollableScrollPhysics(),
-                      itemCount: _quizSet!.questions.length,
+                      itemCount: _quizSet!.questionCount,
                       itemBuilder: (context, index) {
-                        final questionData = _quizSet!.questions[index];
+                        final questionData =
+                            _quizSet!.questions[_questionIds[index]];
                         return _buildQuestionContent(
                           questionData['text'] ?? "题目加载出错",
                         );
@@ -177,7 +161,7 @@ class _QuizPageState extends State<QuizPage> {
     );
   }
 
-  // --- UI 组件保持原有风格，适配动态题目数量 ---
+  // UI Styles
 
   Widget _buildAppBar(String title) {
     return Padding(
@@ -213,7 +197,7 @@ class _QuizPageState extends State<QuizPage> {
               borderRadius: BorderRadius.circular(20),
             ),
             child: Text(
-              "题目 ${_currentIndex + 1} / ${_quizSet!.questions.length}",
+              "题目 ${_currentIndex + 1} / ${_quizSet!.questionCount}",
               style: const TextStyle(
                 color: Colors.purple,
                 fontWeight: FontWeight.bold,
@@ -225,7 +209,7 @@ class _QuizPageState extends State<QuizPage> {
             child: ClipRRect(
               borderRadius: BorderRadius.circular(10),
               child: LinearProgressIndicator(
-                value: (_currentIndex + 1) / _quizSet!.questions.length,
+                value: (_currentIndex + 1) / _quizSet!.questionCount,
                 minHeight: 8,
                 backgroundColor: Colors.grey.shade200,
                 color: Colors.purple,
@@ -293,10 +277,25 @@ class _QuizPageState extends State<QuizPage> {
         ),
         alignment: Alignment.center,
         child: Text(
-          _currentIndex == _quizSet!.questions.length - 1 ? "完成测评" : "下一题",
+          _currentIndex == _quizSet!.questionCount - 1 ? "完成测评" : "下一题",
           style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900),
         ),
       ),
     );
+  }
+
+  // Helper Function
+
+  List<int> pickRandomK(int n, int k) {
+    if (k > n) throw ArgumentError('k cannot be greater than n');
+
+    // Create a list from 1 to n
+    List<int> numbers = List.generate(n, (i) => i + 1);
+
+    // Shuffle the list
+    numbers.shuffle();
+
+    // Return the first k elements
+    return numbers.sublist(0, k);
   }
 }

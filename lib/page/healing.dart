@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../module/counseling/counseling.dart';
 import '../module/meditation.dart';
 import '../module/pets.dart';
+import '../module/assessment/assessment.dart';
 
 class HealingSpacePage extends StatelessWidget {
   const HealingSpacePage({super.key});
@@ -72,6 +73,20 @@ class HealingSpacePage extends StatelessWidget {
                         );
                       },
                     ),
+                    _buildHealingCard(
+                      title: "心理测评",
+                      desc: "专业测评 · 结果分析",
+                      emoji: "🧠",
+                      bgColor: const Color(0xFFFEE6E6), // 浅红色
+                      onTap: () {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (context) => const AssessmentPage(),
+                          ),
+                        );
+                      },
+                    ),
                     // 敬请期待卡片 (虚线边框效果)
                     _buildComingSoonCard(),
                   ],
@@ -92,7 +107,7 @@ class HealingSpacePage extends StatelessWidget {
         Row(
           children: [
             const Text(
-              "疗愈空间",
+              "发现",
               style: TextStyle(
                 fontSize: 36,
                 fontWeight: FontWeight.w900,

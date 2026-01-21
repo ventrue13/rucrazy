@@ -92,8 +92,8 @@ class _MainNavigationState extends State<MainNavigation> {
   Widget build(BuildContext context) {
     final List<Widget> pages = [
       const HomePage(),
-      const ChatPage(),
       const HealingSpacePage(),
+      const ChatPage(),
       ProfilePage(onBack: () => setState(() => _selectedIndex = 0)),
     ];
 
@@ -122,9 +122,9 @@ class _MainNavigationState extends State<MainNavigation> {
               mainAxisAlignment: MainAxisAlignment.spaceAround,
               children: [
                 _buildNavItem(Icons.home_rounded, "主页", 0),
-                _buildNavItem(Icons.chat_bubble_outline_rounded, "拉呱", 1),
+                _buildNavItem(Icons.sentiment_satisfied_alt_rounded, "发现", 1),
                 const SizedBox(width: 60),
-                _buildNavItem(Icons.sentiment_satisfied_alt_rounded, "疗愈", 2),
+                _buildNavItem(Icons.chat_bubble_outline_rounded, "拉呱", 2),
                 _buildNavItem(Icons.person_outline_rounded, "我的", 3),
               ],
             ),
