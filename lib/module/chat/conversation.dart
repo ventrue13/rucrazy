@@ -1,0 +1,94 @@
+import 'package:flutter/material.dart';
+import '../../model/chat_models.dart';
+import 'base.dart';
+
+class ConversationPage extends BaseChatPage {
+  final String conversationId;
+
+  const ConversationPage({
+    super.key,
+    required this.conversationId,
+    super.name = "聊天对象",
+    super.avatar = "👤",
+  });
+
+  @override
+  State<ConversationPage> createState() => _ConversationPageState();
+}
+
+class _ConversationPageState extends BaseChatPageState<ConversationPage> {
+  // 保存 Stream 订阅句柄
+  dynamic _streamSubscription;
+
+  @override
+  void initChat() {
+    // 订阅数据库变更
+    final stream = supabase
+        .from('messages')
+        .stream(primaryKey: ['id'])
+        .eq('conversation_id', widget.conversationId)
+        .order('created_at', ascending: true);
+
+    _streamSubscription = stream.listen((List<Map<String, dynamic>> data) {
+      final newMessages = data.map((e) => ChatMessage.fromJson(e)).toList();
+      if (mounted) {
+        setState(() {
+          displayMessages = newMessages;
+        });
+        scrollToBottom();
+      }
+    });
+  }
+
+  @override
+  void disposeChat() {
+    if (_streamSubscription != null) {
+      _streamSubscription.cancel();
+    }
+  }
+
+  @override
+  Future<void> onSendMessage(String text) async {
+    final myId = supabase.auth.currentUser?.id;
+    if (myId == null) return;
+
+    // 1. 乐观更新 (先上屏)
+    final tempMsg = ChatMessage(
+      id: -1,
+      conversationId: widget.conversationId,
+      senderId: myId,
+      content: text,
+      messageType: 'text',
+      createdAt: DateTime.now(),
+    );
+    addMessageToUI(tempMsg);
+
+    try {
+      // 2. 插入数据库
+      await supabase.from('messages').insert({
+        'conversation_id': widget.conversationId,
+        'sender_id': myId,
+        'content': text,
+        'message_type': 'text',
+      });
+
+      // 3. 更新会话最后一条消息
+      await supabase
+          .from('conversations')
+          .update({
+            'last_message': text,
+            'updated_at': DateTime.now().toIso8601String(),
+          })
+          .eq('id', widget.conversationId);
+
+      // 不需要手动删除 tempMsg，Stream 会自动同步最新数据覆盖列表
+    } catch (e) {
+      debugPrint("发送失败: $e");
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text("发送失败，请检查网络")));
+      }
+    }
+  }
+}

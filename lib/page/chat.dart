@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../module/chat/bot.dart';
+import '../module/chat/conversation.dart';
 import '../model/chat_models.dart';
 import '../data.dart'; // 假定此处包含全局 supabase 实例
 
@@ -197,11 +198,8 @@ class _ChatPageState extends State<ChatPage> {
             Navigator.push(
               context,
               MaterialPageRoute(
-                builder: (context) => const ChatBotPage(
-                  name: "卡皮巴拉",
-                  avatar: "🐹",
-                  isBotMode: true,
-                ),
+                builder: (context) =>
+                    const ChatBotPage(name: "卡皮巴拉", avatar: "🐹"),
               ),
             );
           },
@@ -225,11 +223,10 @@ class _ChatPageState extends State<ChatPage> {
                   Navigator.push(
                     context,
                     MaterialPageRoute(
-                      builder: (context) => ChatBotPage(
+                      builder: (context) => ConversationPage(
                         name: conv.name,
                         avatar: conv.avatarUrl ?? "👤",
                         conversationId: conv.id,
-                        isBotMode: false,
                       ),
                     ),
                   );
@@ -289,11 +286,10 @@ class _ChatPageState extends State<ChatPage> {
                 Navigator.push(
                   context,
                   MaterialPageRoute(
-                    builder: (context) => ChatBotPage(
+                    builder: (context) => ConversationPage(
                       name: conv.name,
                       avatar: conv.avatarUrl ?? "🔥",
                       conversationId: conv.id,
-                      isBotMode: false,
                     ),
                   ),
                 );
