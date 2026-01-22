@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart'; // 需要在 pubspec.yaml 中添加 intl 依赖
 import 'post.dart';
 import 'bottle.dart';
+import 'detail.dart';
 
 import '../../data.dart';
 
@@ -23,6 +25,22 @@ class _TreeholePageState extends State<TreeholePage> {
     _fetchPosts();
   }
 
+  /// 格式化时间显示
+  String _formatDateTime(String? timestamp) {
+    if (timestamp == null) return "";
+    final date = DateTime.parse(timestamp).toLocal();
+    final now = DateTime.now();
+    final diff = now.difference(date);
+
+    if (diff.inMinutes < 60) {
+      return "${diff.inMinutes}分钟前";
+    } else if (diff.inHours < 24) {
+      return "${diff.inHours}小时前";
+    } else {
+      return DateFormat('MM-dd HH:mm').format(date);
+    }
+  }
+
   Future<void> _fetchPosts() async {
     setState(() => _isLoading = true);
     final userId = supabase.auth.currentUser?.id;
@@ -33,7 +51,7 @@ class _TreeholePageState extends State<TreeholePage> {
             '*, profiles!ququ_posts_user_id_fkey(*), post_likes(user_id)',
           );
       if (selectedFilter != "全部") query = query.eq('tag', selectedFilter);
-      final data = await query.order('id', ascending: false);
+      final data = await query.order('created_at', ascending: false);
       setState(() {
         _posts = List<Map<String, dynamic>>.from(data).map((post) {
           final List likes = post['post_likes'] ?? [];
@@ -124,7 +142,7 @@ class _TreeholePageState extends State<TreeholePage> {
     );
   }
 
-  // 2. 评论区（集成匿名逻辑）
+  // 2. 评论区（显示评论时间）
   void _showCommentsSheet(Map<String, dynamic> post) {
     final TextEditingController commentController = TextEditingController();
     final postId = post['id'];
@@ -151,7 +169,7 @@ class _TreeholePageState extends State<TreeholePage> {
                       .from('post_comments')
                       .select('*, profiles(*)')
                       .eq('post_id', postId)
-                      .order('id', ascending: false),
+                      .order('created_at', ascending: false),
                   builder: (context, snapshot) {
                     if (snapshot.connectionState == ConnectionState.waiting) {
                       return const Center(child: CircularProgressIndicator());
@@ -181,13 +199,20 @@ class _TreeholePageState extends State<TreeholePage> {
                             style: const TextStyle(fontWeight: FontWeight.bold),
                           ),
                           subtitle: Text(comment['content']),
+                          trailing: Text(
+                            _formatDateTime(comment['created_at']),
+                            style: const TextStyle(
+                              fontSize: 10,
+                              color: Colors.grey,
+                            ),
+                          ),
                         );
                       },
                     );
                   },
                 ),
               ),
-              _buildCommentInput(commentController, post), // 调用原有输入逻辑
+              _buildCommentInput(commentController, post),
             ],
           ),
         ),
@@ -231,86 +256,110 @@ class _TreeholePageState extends State<TreeholePage> {
   }
 
   Widget _buildPostCard(Map<String, dynamic> post) {
-    final bool isAnon = post['is_anonymous'] ?? true; // [cite: 26]
-    final author = post['profiles']; // [cite: 11]
+    final bool isAnon = post['is_anonymous'] ?? true;
+    final author = post['profiles'];
 
-    return Container(
-      margin: const EdgeInsets.only(bottom: 25),
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(30),
-        border: Border.all(width: 3.5, color: Colors.black),
-        boxShadow: const [BoxShadow(offset: Offset(8, 8), color: Colors.black)],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              GestureDetector(
-                onTap: isAnon ? null : () => _showUserProfile(author),
-                child: Container(
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    border: Border.all(width: 2, color: Colors.black),
-                  ),
-                  child: CircleAvatar(
-                    radius: 18,
-                    backgroundImage: (!isAnon && author?['avatar_url'] != null)
-                        ? NetworkImage(author['avatar_url'])
-                        : null,
-                    child: isAnon ? const Text("👤") : null,
-                  ),
-                ),
-              ),
-              const SizedBox(width: 12),
-              Text(
-                isAnon ? "神秘路人" : (author?['username'] ?? "无名大侠"),
-                style: const TextStyle(
-                  fontWeight: FontWeight.w900,
-                  fontSize: 15,
-                ),
-              ),
-              const Spacer(),
-              if (post['tag'] != null)
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 4,
-                  ),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFDCFCE7),
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(width: 1.5, color: Colors.black),
-                  ),
-                  child: Text(
-                    post['tag'],
-                    style: const TextStyle(
-                      fontSize: 10,
-                      fontWeight: FontWeight.w900,
+    return GestureDetector(
+      onTap: () {
+        // 点击整个卡片进入帖子界面，此处可根据需要传入具体 Post 对象
+        Navigator.push(
+          context,
+          MaterialPageRoute(builder: (context) => PostDetailPage(post: post)),
+        );
+      },
+      child: Container(
+        margin: const EdgeInsets.only(bottom: 25),
+        padding: const EdgeInsets.all(20),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(30),
+          border: Border.all(width: 3.5, color: Colors.black),
+          boxShadow: const [
+            BoxShadow(offset: Offset(8, 8), color: Colors.black),
+          ],
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                GestureDetector(
+                  onTap: isAnon ? null : () => _showUserProfile(author),
+                  child: Container(
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      border: Border.all(width: 2, color: Colors.black),
+                    ),
+                    child: CircleAvatar(
+                      radius: 18,
+                      backgroundImage:
+                          (!isAnon && author?['avatar_url'] != null)
+                          ? NetworkImage(author['avatar_url'])
+                          : null,
+                      child: isAnon ? const Text("👤") : null,
                     ),
                   ),
                 ),
-            ],
-          ),
-          const SizedBox(height: 15),
-          Text(
-            post['content'] ?? "",
-            style: const TextStyle(
-              fontSize: 18,
-              fontWeight: FontWeight.bold,
-              height: 1.6,
+                const SizedBox(width: 12),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      isAnon ? "神秘路人" : (author?['username'] ?? "无名大侠"),
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w900,
+                        fontSize: 15,
+                      ),
+                    ),
+                    Text(
+                      _formatDateTime(post['created_at']),
+                      style: const TextStyle(
+                        fontSize: 11,
+                        color: Colors.grey,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ],
+                ),
+                const Spacer(),
+                if (post['tag'] != null)
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 4,
+                    ),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFDCFCE7),
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(width: 1.5, color: Colors.black),
+                    ),
+                    child: Text(
+                      post['tag'],
+                      style: const TextStyle(
+                        fontSize: 10,
+                        fontWeight: FontWeight.w900,
+                      ),
+                    ),
+                  ),
+              ],
             ),
-          ),
-          const SizedBox(height: 20),
-          _buildInteractionRow(post),
-        ],
+            const SizedBox(height: 15),
+            Text(
+              post['content'] ?? "",
+              style: const TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.bold,
+                height: 1.6,
+              ),
+            ),
+            const SizedBox(height: 20),
+            _buildInteractionRow(post),
+          ],
+        ),
       ),
     );
   }
 
-  // --- 保留原有辅助函数 ---
   Widget _buildHeader() {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 20),
@@ -538,17 +587,14 @@ class _TreeholePageState extends State<TreeholePage> {
           IconButton(
             icon: const Icon(Icons.send, color: Colors.blueAccent),
             onPressed: () async {
-              debugPrint("1");
               if (controller.text.trim().isEmpty) return;
-              debugPrint("2");
               try {
                 await supabase.from('post_comments').insert({
                   'post_id': post['id'],
                   'user_id': supabase.auth.currentUser!.id,
                   'content': controller.text.trim(),
-                  // 'is_anonymous': true,
+                  'is_anonymous': true, // 默认评论匿名
                 });
-                debugPrint("3");
                 await supabase
                     .from('ququ_posts')
                     .update({'comment_count': post['comment_count'] + 1})
@@ -557,7 +603,6 @@ class _TreeholePageState extends State<TreeholePage> {
                 debugPrint("Error adding comment: $e");
               }
               controller.clear();
-              debugPrint("4");
               if (!mounted) return;
               Navigator.pop(context);
               _fetchPosts();

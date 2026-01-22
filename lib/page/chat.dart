@@ -2,8 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../module/chat/bot.dart';
 import '../module/chat/conversation.dart';
-import '../model/chat_models.dart';
-import '../data.dart'; // 假定此处包含全局 supabase 实例
+import '../data.dart';
 
 class ChatPage extends StatefulWidget {
   const ChatPage({super.key});
@@ -13,15 +12,16 @@ class ChatPage extends StatefulWidget {
 }
 
 class _ChatPageState extends State<ChatPage> {
-  // 状态控制：是否是第一次进入
   bool _isFirstTime = true;
-  // 状态控制：当前选中的分栏 ("private", "group", "request")
   String _activeTab = "private";
+
+  // 用于手动触发刷新或本地状态暂存（针对置顶等即时操作）
+  final Map<String, bool> _localPinnedStatus = {};
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFFDFDF0), // 统一米黄色背景
+      backgroundColor: const Color(0xFFFDFDF0),
       body: AnimatedSwitcher(
         duration: const Duration(milliseconds: 500),
         child: _isFirstTime ? _buildWelcomeView() : _buildListView(),
@@ -29,7 +29,7 @@ class _ChatPageState extends State<ChatPage> {
     );
   }
 
-  // --- 视图 1：首次进入的欢迎页 ---
+  // --- 视图 1：欢迎页 ---
   Widget _buildWelcomeView() {
     return SafeArea(
       key: const ValueKey("WelcomeView"),
@@ -49,28 +49,7 @@ class _ChatPageState extends State<ChatPage> {
                 height: 1.4,
               ),
             ),
-            const SizedBox(height: 15),
-            const Text(
-              "在这里，您可以和任何有趣的灵魂开启对话。",
-              style: TextStyle(
-                color: Colors.grey,
-                fontSize: 14,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
             const SizedBox(height: 50),
-            const Align(
-              alignment: Alignment.centerLeft,
-              child: Text(
-                "选择对话风格",
-                style: TextStyle(
-                  color: Colors.grey,
-                  fontWeight: FontWeight.w900,
-                  fontSize: 12,
-                ),
-              ),
-            ),
-            const SizedBox(height: 20),
             _buildSelectionBtn(
               "专业发疯",
               () => setState(() => _isFirstTime = false),
@@ -86,21 +65,20 @@ class _ChatPageState extends State<ChatPage> {
     );
   }
 
-  // --- 视图 2：消息列表页 ---
+  // --- 视图 2：列表页 ---
   Widget _buildListView() {
     return SafeArea(
       key: const ValueKey("ListView"),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // 标题栏 + 右上角加号
           Padding(
             padding: const EdgeInsets.all(24),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Row(
-                  children: const [
+                const Row(
+                  children: [
                     Text(
                       "拉呱",
                       style: TextStyle(
@@ -113,12 +91,11 @@ class _ChatPageState extends State<ChatPage> {
                     Icon(Icons.chat_bubble_outline, size: 28),
                   ],
                 ),
-                // 新增：右上角添加按钮
                 IconButton(
                   onPressed: _showAddMenu,
                   icon: Container(
                     padding: const EdgeInsets.all(8),
-                    decoration: BoxDecoration(
+                    decoration: const BoxDecoration(
                       color: Colors.black,
                       shape: BoxShape.circle,
                     ),
@@ -128,34 +105,32 @@ class _ChatPageState extends State<ChatPage> {
               ],
             ),
           ),
-          // 顶部分栏 Tab 切换
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 24),
             child: Row(
               children: [
-                _buildTabItem("私聊", _activeTab == "private", () {
-                  setState(() => _activeTab = "private");
-                }),
+                _buildTabItem(
+                  "私聊",
+                  _activeTab == "private",
+                  () => setState(() => _activeTab = "private"),
+                ),
                 const SizedBox(width: 20),
-                _buildTabItem("群聊", _activeTab == "group", () {
-                  setState(() => _activeTab = "group");
-                }),
+                _buildTabItem(
+                  "群聊",
+                  _activeTab == "group",
+                  () => setState(() => _activeTab = "group"),
+                ),
                 const SizedBox(width: 20),
-                // 新增：好友申请 Tab
-                _buildTabItem("申请", _activeTab == "request", () {
-                  setState(() => _activeTab = "request");
-                }),
+                _buildTabItem(
+                  "申请",
+                  _activeTab == "request",
+                  () => setState(() => _activeTab = "request"),
+                ),
               ],
             ),
           ),
           const Divider(height: 40, thickness: 1, color: Color(0xFFEEEEEE)),
-          // 动态列表内容
-          Expanded(
-            child: AnimatedSwitcher(
-              duration: const Duration(milliseconds: 300),
-              child: _buildCurrentList(),
-            ),
-          ),
+          Expanded(child: _buildCurrentList()),
         ],
       ),
     );
@@ -164,97 +139,28 @@ class _ChatPageState extends State<ChatPage> {
   Widget _buildCurrentList() {
     switch (_activeTab) {
       case "private":
-        return _buildPrivateList();
+        return _buildConversationList('private');
       case "group":
-        return _buildGroupList();
+        return _buildConversationList('group');
       case "request":
-        return _buildRequestList(); // 新增
+        return _buildRequestList();
       default:
-        return _buildPrivateList();
+        return _buildConversationList('private');
     }
   }
 
-  // --- 列表子项渲染 ---
+  Widget _buildConversationList(String type) {
+    final myId = supabase.auth.currentUser?.id;
+    if (myId == null) return const SizedBox();
 
-  // 1. 私聊列表
-  Widget _buildPrivateList() {
+    // 监听参与者表，包含 is_pinned 状态
     final stream = supabase
-        .from('conversations')
-        .stream(primaryKey: ['id'])
-        .eq('type', 'private')
-        .order('updated_at', ascending: false);
+        .from('conversation_participants')
+        .stream(primaryKey: ['conversation_id', 'user_id'])
+        .eq('user_id', myId)
+        .order('is_pinned', ascending: false);
 
     return StreamBuilder<List<Map<String, dynamic>>>(
-      key: const ValueKey("PrivateList"),
-      stream: stream,
-      builder: (context, snapshot) {
-        // 固定头部：卡皮巴拉机器人
-        final botItem = _buildChatItem(
-          "卡皮巴拉",
-          "今天情绪也很稳定呢...",
-          "12:00",
-          "🐹",
-          () {
-            Navigator.push(
-              context,
-              MaterialPageRoute(
-                builder: (context) =>
-                    const ChatBotPage(name: "卡皮巴拉", avatar: "🐹"),
-              ),
-            );
-          },
-        );
-
-        List<Widget> children = [botItem, const SizedBox(height: 20)];
-
-        if (snapshot.hasData && snapshot.data != null) {
-          final conversations = snapshot.data!
-              .map((e) => Conversation.fromJson(e))
-              .toList();
-
-          for (var conv in conversations) {
-            children.add(
-              _buildChatItem(
-                conv.name,
-                conv.lastMessage ?? "暂无消息",
-                _formatTime(conv.updatedAt),
-                conv.avatarUrl ?? "👤",
-                () {
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (context) => ConversationPage(
-                        name: conv.name,
-                        avatar: conv.avatarUrl ?? "👤",
-                        conversationId: conv.id,
-                      ),
-                    ),
-                  );
-                },
-              ),
-            );
-            children.add(const SizedBox(height: 20));
-          }
-        }
-
-        return ListView(
-          padding: const EdgeInsets.symmetric(horizontal: 20),
-          children: children,
-        );
-      },
-    );
-  }
-
-  // 2. 群聊列表
-  Widget _buildGroupList() {
-    final stream = supabase
-        .from('conversations')
-        .stream(primaryKey: ['id'])
-        .eq('type', 'group')
-        .order('updated_at', ascending: false);
-
-    return StreamBuilder<List<Map<String, dynamic>>>(
-      key: const ValueKey("GroupList"),
       stream: stream,
       builder: (context, snapshot) {
         if (!snapshot.hasData) {
@@ -263,34 +169,86 @@ class _ChatPageState extends State<ChatPage> {
           );
         }
 
-        final conversations = snapshot.data!
-            .map((e) => Conversation.fromJson(e))
-            .toList();
+        // 合并本地乐观状态和远程状态
+        final List<Map<String, dynamic>> data = snapshot.data!.map((item) {
+          final convId = item['conversation_id'];
+          if (_localPinnedStatus.containsKey(convId)) {
+            return {...item, 'is_pinned': _localPinnedStatus[convId]};
+          }
+          return item;
+        }).toList();
 
-        if (conversations.isEmpty) {
-          return _buildEmptyState("暂无群聊", "点击右上角 + 号加入群聊吧！");
-        }
+        // 重新排序，确保置顶项在最前
+        data.sort((a, b) {
+          final aPinned = a['is_pinned'] == true ? 1 : 0;
+          final bPinned = b['is_pinned'] == true ? 1 : 0;
+          return bPinned.compareTo(aPinned);
+        });
 
-        return ListView.separated(
+        return ListView.builder(
           padding: const EdgeInsets.symmetric(horizontal: 20),
-          itemCount: conversations.length,
-          separatorBuilder: (_, _) => const SizedBox(height: 20),
+          itemCount: data.length + (type == 'private' ? 1 : 0),
           itemBuilder: (context, index) {
-            final conv = conversations[index];
-            return _buildChatItem(
-              conv.name,
-              conv.lastMessage ?? "...",
-              _formatTime(conv.updatedAt),
-              conv.avatarUrl ?? "🔥",
-              () {
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (context) => ConversationPage(
-                      name: conv.name,
-                      avatar: conv.avatarUrl ?? "🔥",
-                      conversationId: conv.id,
+            if (type == 'private' && index == 0) {
+              return Padding(
+                padding: const EdgeInsets.only(bottom: 20),
+                child: _buildChatItem(
+                  name: "卡皮巴拉",
+                  msg: "今天情绪也很稳定呢...",
+                  time: "12:00",
+                  avatar: "🐹",
+                  onTap: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (context) =>
+                          const ChatBotPage(name: "卡皮巴拉", avatar: "🐹"),
                     ),
+                  ),
+                  onLongPress: (_) {},
+                ),
+              );
+            }
+
+            final participantData = data[type == 'private' ? index - 1 : index];
+            final conversationId = participantData['conversation_id'];
+            final isPinned = participantData['is_pinned'] ?? false;
+
+            return FutureBuilder<Map<String, dynamic>?>(
+              future: supabase
+                  .from('conversations')
+                  .select()
+                  .eq('id', conversationId)
+                  .eq('type', type)
+                  .maybeSingle(),
+              builder: (context, convSnap) {
+                if (!convSnap.hasData || convSnap.data == null) {
+                  return const SizedBox();
+                }
+                final conv = convSnap.data!;
+
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: 20),
+                  child: _buildChatItem(
+                    name: conv['name'] ?? "未知会话",
+                    msg: conv['last_message'] ?? "暂无消息",
+                    time: _formatTime(DateTime.parse(conv['updated_at'])),
+                    avatar:
+                        conv['avatar_url'] ?? (type == 'private' ? "👤" : "🔥"),
+                    isPinned: isPinned,
+                    onTap: () => Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (context) => ConversationPage(
+                          name: conv['name'],
+                          avatar:
+                              conv['avatar_url'] ??
+                              (type == 'private' ? "👤" : "🔥"),
+                          conversationId: conv['id'],
+                        ),
+                      ),
+                    ),
+                    onLongPress: (details) =>
+                        _showActionMenu(details, conversationId, isPinned),
                   ),
                 );
               },
@@ -301,145 +259,235 @@ class _ChatPageState extends State<ChatPage> {
     );
   }
 
-  // 3. (新增) 好友申请列表
-  Widget _buildRequestList() {
-    final myId = supabase.auth.currentUser?.id;
-    if (myId == null) return const SizedBox();
+  // --- 交互菜单逻辑 (包含乐观更新) ---
 
-    // 监听好友请求表
-    // 注意：这里使用了 select 子句来关联查询 sender (profiles) 表的数据
-    // 前提：Supabase 中 friend_requests.sender_id 需要设置外键指向 profiles.id
-    final stream = supabase
-        .from('friend_requests')
-        .stream(primaryKey: ['id'])
-        .eq('receiver_id', myId)
-        .order('created_at', ascending: false)
-        .map((data) {
-          // 修改点 2: 在这里用 Dart 代码过滤出 'pending' 状态的数据
-          return data.where((item) => item['status'] == 'pending').toList();
+  void _showActionMenu(
+    LongPressStartDetails details,
+    String conversationId,
+    bool isPinned,
+  ) {
+    final myId = supabase.auth.currentUser!.id;
+    final RelativeRect position = RelativeRect.fromLTRB(
+      details.globalPosition.dx,
+      details.globalPosition.dy,
+      details.globalPosition.dx,
+      details.globalPosition.dy,
+    );
+
+    showMenu(
+      context: context,
+      position: position,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: const BorderSide(width: 2, color: Colors.black),
+      ),
+      items: [
+        PopupMenuItem(
+          value: 'pin',
+          child: Row(
+            children: [
+              Icon(
+                isPinned
+                    ? Icons.vertical_align_bottom
+                    : Icons.vertical_align_top,
+                size: 18,
+              ),
+              const SizedBox(width: 8),
+              Text(
+                isPinned ? "取消置顶" : "置顶会话",
+                style: const TextStyle(fontWeight: FontWeight.bold),
+              ),
+            ],
+          ),
+        ),
+        const PopupMenuItem(
+          value: 'delete',
+          child: Row(
+            children: [
+              Icon(Icons.delete_outline, color: Colors.red, size: 18),
+              SizedBox(width: 8),
+              Text(
+                "删除对话",
+                style: TextStyle(
+                  color: Colors.red,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    ).then((value) async {
+      if (value == 'pin') {
+        final newPinnedStatus = !isPinned;
+
+        // 1. 乐观更新本地 UI
+        setState(() {
+          _localPinnedStatus[conversationId] = newPinnedStatus;
         });
 
-    return StreamBuilder<List<Map<String, dynamic>>>(
-      key: const ValueKey("RequestList"),
-      stream: stream,
-      builder: (context, snapshot) {
-        if (!snapshot.hasData) {
-          return const Center(
-            child: CircularProgressIndicator(color: Colors.black),
-          );
+        try {
+          // 2. 更新数据库
+          await supabase
+              .from('conversation_participants')
+              .update({'is_pinned': newPinnedStatus})
+              .match({'conversation_id': conversationId, 'user_id': myId});
+
+          // 3. 成功后清除本地缓存状态（让 Stream 的真实数据接管）
+          Future.delayed(const Duration(seconds: 1), () {
+            _localPinnedStatus.remove(conversationId);
+          });
+        } catch (e) {
+          // 失败则回滚
+          setState(() {
+            _localPinnedStatus.remove(conversationId);
+          });
+          if (mounted) {
+            ScaffoldMessenger.of(
+              context,
+            ).showSnackBar(const SnackBar(content: Text("置顶失败")));
+          }
         }
-
-        // 注意：Supabase 的 realtime stream 默认不支持 deep join 数据。
-        // 如果这里 sender 数据为空，通常建议在 StreamBuilder 收到 ID 后再用 FutureBuilder 查详情，
-        // 或者直接改用 FutureBuilder 轮询。
-        // 为了演示流畅性，这里假设我们能获取 sender_id，前端再根据 sender_id 简单展示（或通过后续逻辑获取详情）。
-        // 实际上线建议：建立 Postgres View 或使用 Edge Functions。
-
-        final requests = snapshot.data!;
-
-        if (requests.isEmpty) {
-          return _buildEmptyState("没有新请求", "暂时没有人加你好友哦~");
+      } else if (value == 'delete') {
+        final confirm = await _showDeleteConfirm();
+        if (confirm == true) {
+          await supabase.from('conversation_participants').delete().match({
+            'conversation_id': conversationId,
+            'user_id': myId,
+          });
         }
+      }
+    });
+  }
 
-        return ListView.separated(
-          padding: const EdgeInsets.symmetric(horizontal: 20),
-          itemCount: requests.length,
-          separatorBuilder: (_, _) => const SizedBox(height: 20),
-          itemBuilder: (context, index) {
-            final req = requests[index];
-            final senderId = req['sender_id'];
-            // 简单起见，这里先显示 ID 或“陌生人”，实际应 Fetch Profile
-            // 为了代码简洁，这里直接构建 UI
-            return FutureBuilder<Map<String, dynamic>>(
-              future: supabase
-                  .from('profiles')
-                  .select()
-                  .eq('id', senderId)
-                  .single(),
-              builder: (context, profileSnap) {
-                final profile = profileSnap.data;
-                final name = profile?['username'] ?? "未知用户";
-                final avatar = profile?['avatar_url'] ?? "👤";
-
-                return _buildRequestItem(
-                  requestId: req['id'],
-                  name: name,
-                  msg: "请求添加你为好友",
-                  avatar: avatar,
-                  senderId: senderId,
-                );
-              },
-            );
-          },
-        );
-      },
+  Future<bool?> _showDeleteConfirm() {
+    return showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text("确认删除"),
+        content: const Text("删除后将不再接收此对话的消息，确定吗？"),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text("取消"),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text("确定", style: TextStyle(color: Colors.red)),
+          ),
+        ],
+      ),
     );
   }
 
-  // --- 交互逻辑 ---
+  // --- 基础组件 ---
 
-  // 显示添加菜单
-  void _showAddMenu() {
-    showDialog(context: context, builder: (context) => _AddDialog());
+  Widget _buildChatItem({
+    required String name,
+    required String msg,
+    required String time,
+    required String avatar,
+    bool isPinned = false,
+    required VoidCallback onTap,
+    required Function(LongPressStartDetails) onLongPress,
+  }) {
+    return GestureDetector(
+      onTap: onTap,
+      onLongPressStart: onLongPress,
+      behavior: HitTestBehavior.opaque,
+      child: Container(
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          // 置顶项增加淡背景色区别
+          color: isPinned
+              ? const Color(0xFFFDE047).withValues(alpha: 0.1)
+              : Colors.transparent,
+          borderRadius: BorderRadius.circular(18),
+          border: isPinned ? Border.all(color: Colors.black12, width: 1) : null,
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 60,
+              height: 60,
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(15),
+                border: Border.all(width: 2.5, color: Colors.black),
+                boxShadow: const [
+                  BoxShadow(offset: Offset(3, 3), color: Colors.black),
+                ],
+              ),
+              alignment: Alignment.center,
+              child: avatar.startsWith('http')
+                  ? ClipRRect(
+                      borderRadius: BorderRadius.circular(12),
+                      child: Image.network(
+                        avatar,
+                        fit: BoxFit.cover,
+                        width: 60,
+                        height: 60,
+                      ),
+                    )
+                  : Text(avatar, style: const TextStyle(fontSize: 30)),
+            ),
+            const SizedBox(width: 15),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Row(
+                        children: [
+                          Text(
+                            name,
+                            style: const TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w900,
+                            ),
+                          ),
+                          if (isPinned)
+                            const Padding(
+                              padding: EdgeInsets.only(left: 6),
+                              child: Icon(
+                                Icons.push_pin,
+                                size: 14,
+                                color: Colors.grey,
+                              ),
+                            ),
+                        ],
+                      ),
+                      Text(
+                        time,
+                        style: const TextStyle(
+                          color: Colors.grey,
+                          fontSize: 12,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 5),
+                  Text(
+                    msg,
+                    style: const TextStyle(
+                      color: Colors.grey,
+                      fontWeight: FontWeight.bold,
+                      fontSize: 13,
+                    ),
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
-  // 处理好友请求 (同意/拒绝)
-  Future<void> _handleRequest(
-    int requestId,
-    String senderId,
-    bool accept,
-  ) async {
-    final myId = supabase.auth.currentUser!.id;
-
-    try {
-      if (accept) {
-        // 1. 更新请求状态
-        await supabase
-            .from('friend_requests')
-            .update({'status': 'accepted'})
-            .eq('id', requestId);
-
-        // 2. 创建私聊会话 (检查是否已存在略)
-        // 这里只是简单演示插入逻辑
-        final convRes = await supabase
-            .from('conversations')
-            .insert({
-              'type': 'private',
-              'name': '私聊', // 私聊通常显示对方名字，这里暂存通用名
-            })
-            .select()
-            .single();
-
-        // 3. 添加双方进会话
-        await supabase.from('conversation_participants').insert([
-          {'conversation_id': convRes['id'], 'user_id': myId, 'role': 'member'},
-          {
-            'conversation_id': convRes['id'],
-            'user_id': senderId,
-            'role': 'member',
-          },
-        ]);
-
-        if (mounted) {
-          ScaffoldMessenger.of(
-            context,
-          ).showSnackBar(const SnackBar(content: Text("已添加好友并开启会话！")));
-        }
-      } else {
-        // 拒绝
-        await supabase
-            .from('friend_requests')
-            .update({'status': 'rejected'})
-            .eq('id', requestId);
-      }
-    } catch (e) {
-      debugPrint("操作失败: $e");
-    }
-  }
-
-  // --- 基础组件封装 ---
-
-  // 1. 欢迎页风格化按钮
   Widget _buildSelectionBtn(String title, VoidCallback onTap) {
     return GestureDetector(
       onTap: onTap,
@@ -468,161 +516,6 @@ class _ChatPageState extends State<ChatPage> {
     );
   }
 
-  // 2. 聊天项组件
-  Widget _buildChatItem(
-    String name,
-    String msg,
-    String time,
-    String avatar,
-    VoidCallback onTap,
-  ) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Row(
-        children: [
-          Container(
-            width: 60,
-            height: 60,
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(15),
-              border: Border.all(width: 2.5, color: Colors.black),
-              boxShadow: const [
-                BoxShadow(offset: Offset(3, 3), color: Colors.black),
-              ],
-            ),
-            alignment: Alignment.center,
-            child: avatar.startsWith('http')
-                ? ClipRRect(
-                    borderRadius: BorderRadius.circular(12),
-                    child: Image.network(
-                      avatar,
-                      fit: BoxFit.cover,
-                      width: 60,
-                      height: 60,
-                    ),
-                  )
-                : Text(avatar, style: const TextStyle(fontSize: 30)),
-          ),
-          const SizedBox(width: 15),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(
-                      name,
-                      style: const TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w900,
-                      ),
-                    ),
-                    Text(
-                      time,
-                      style: const TextStyle(
-                        color: Colors.grey,
-                        fontSize: 12,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 5),
-                Text(
-                  msg,
-                  style: const TextStyle(
-                    color: Colors.grey,
-                    fontWeight: FontWeight.bold,
-                    fontSize: 13,
-                  ),
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  // 3. 好友申请项组件 (新增)
-  Widget _buildRequestItem({
-    required int requestId,
-    required String name,
-    required String msg,
-    required String avatar,
-    required String senderId,
-  }) {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(width: 2, color: Colors.black),
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: 50,
-            height: 50,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: const Color(0xFFF0F0F0),
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(width: 1.5, color: Colors.black),
-            ),
-            child: avatar.startsWith('http')
-                ? ClipRRect(
-                    borderRadius: BorderRadius.circular(10),
-                    child: Image.network(avatar, fit: BoxFit.cover),
-                  )
-                : Text(avatar, style: const TextStyle(fontSize: 24)),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  name,
-                  style: const TextStyle(
-                    fontWeight: FontWeight.w900,
-                    fontSize: 16,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  msg,
-                  style: const TextStyle(color: Colors.grey, fontSize: 12),
-                ),
-              ],
-            ),
-          ),
-          // 拒绝按钮
-          IconButton(
-            onPressed: () => _handleRequest(requestId, senderId, false),
-            icon: const Icon(Icons.close, color: Colors.red),
-          ),
-          // 同意按钮
-          IconButton(
-            onPressed: () => _handleRequest(requestId, senderId, true),
-            icon: Container(
-              padding: const EdgeInsets.all(4),
-              decoration: const BoxDecoration(
-                color: Colors.black,
-                shape: BoxShape.circle,
-              ),
-              child: const Icon(Icons.check, color: Colors.white, size: 16),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  // 4. Tab 项组件
   Widget _buildTabItem(String title, bool isActive, VoidCallback onTap) {
     return GestureDetector(
       onTap: onTap,
@@ -642,7 +535,7 @@ class _ChatPageState extends State<ChatPage> {
             Container(
               margin: const EdgeInsets.only(top: 4),
               height: 4,
-              width: 30, // 略微加宽适配文字
+              width: 30,
               color: Colors.black,
             ),
           if (!isActive) const SizedBox(height: 8),
@@ -651,7 +544,179 @@ class _ChatPageState extends State<ChatPage> {
     );
   }
 
-  // 空状态展示
+  Widget _buildRequestList() {
+    final myId = supabase.auth.currentUser?.id;
+    if (myId == null) return const SizedBox();
+    final stream = supabase
+        .from('friend_requests')
+        .stream(primaryKey: ['id'])
+        .eq('receiver_id', myId)
+        .order('created_at', ascending: false)
+        .map(
+          (data) => data.where((item) => item['status'] == 'pending').toList(),
+        );
+
+    return StreamBuilder<List<Map<String, dynamic>>>(
+      key: const ValueKey("RequestList"),
+      stream: stream,
+      builder: (context, snapshot) {
+        if (!snapshot.hasData) {
+          return const Center(
+            child: CircularProgressIndicator(color: Colors.black),
+          );
+        }
+        if (snapshot.data!.isEmpty) {
+          return _buildEmptyState("没有新请求", "暂时没有人加你好友哦~");
+        }
+
+        return ListView.separated(
+          padding: const EdgeInsets.symmetric(horizontal: 20),
+          itemCount: snapshot.data!.length,
+          separatorBuilder: (_, _) => const SizedBox(height: 20),
+          itemBuilder: (context, index) {
+            final req = snapshot.data![index];
+            return FutureBuilder<Map<String, dynamic>?>(
+              future: supabase
+                  .from('profiles')
+                  .select()
+                  .eq('id', req['sender_id'])
+                  .maybeSingle(),
+              builder: (context, profileSnap) {
+                final profile = profileSnap.data;
+                return _buildRequestItem(
+                  requestId: req['id'],
+                  name: profile?['username'] ?? "未知用户",
+                  msg: "请求添加你为好友",
+                  avatar: profile?['avatar_url'] ?? "👤",
+                  senderId: req['sender_id'],
+                );
+              },
+            );
+          },
+        );
+      },
+    );
+  }
+
+  Widget _buildRequestItem({
+    required int requestId,
+    required String name,
+    required String msg,
+    required String avatar,
+    required String senderId,
+  }) {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(width: 2, color: Colors.black),
+      ),
+      child: Row(
+        children: [
+          _buildSmallAvatar(avatar),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  name,
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w900,
+                    fontSize: 16,
+                  ),
+                ),
+                Text(
+                  msg,
+                  style: const TextStyle(color: Colors.grey, fontSize: 12),
+                ),
+              ],
+            ),
+          ),
+          IconButton(
+            onPressed: () => _handleRequest(requestId, senderId, false),
+            icon: const Icon(Icons.close, color: Colors.red),
+          ),
+          IconButton(
+            onPressed: () => _handleRequest(requestId, senderId, true),
+            icon: Container(
+              padding: const EdgeInsets.all(4),
+              decoration: const BoxDecoration(
+                color: Colors.black,
+                shape: BoxShape.circle,
+              ),
+              child: const Icon(Icons.check, color: Colors.white, size: 16),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSmallAvatar(String avatar) {
+    return Container(
+      width: 50,
+      height: 50,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: const Color(0xFFF0F0F0),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(width: 1.5, color: Colors.black),
+      ),
+      child: avatar.startsWith('http')
+          ? ClipRRect(
+              borderRadius: BorderRadius.circular(10),
+              child: Image.network(avatar, fit: BoxFit.cover),
+            )
+          : Text(avatar, style: const TextStyle(fontSize: 24)),
+    );
+  }
+
+  void _showAddMenu() =>
+      showDialog(context: context, builder: (context) => _AddDialog());
+
+  Future<void> _handleRequest(
+    int requestId,
+    String senderId,
+    bool accept,
+  ) async {
+    final myId = supabase.auth.currentUser!.id;
+    try {
+      if (accept) {
+        await supabase
+            .from('friend_requests')
+            .update({'status': 'accepted'})
+            .eq('id', requestId);
+        final convRes = await supabase
+            .from('conversations')
+            .insert({'type': 'private', 'name': '私聊'})
+            .select()
+            .single();
+        await supabase.from('conversation_participants').insert([
+          {'conversation_id': convRes['id'], 'user_id': myId, 'role': 'member'},
+          {
+            'conversation_id': convRes['id'],
+            'user_id': senderId,
+            'role': 'member',
+          },
+        ]);
+        if (mounted) {
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(const SnackBar(content: Text("已添加好友并开启会话！")));
+        }
+      } else {
+        await supabase
+            .from('friend_requests')
+            .update({'status': 'rejected'})
+            .eq('id', requestId);
+      }
+    } catch (e) {
+      debugPrint("操作失败: $e");
+    }
+  }
+
   Widget _buildEmptyState(String title, String subtitle) {
     return Center(
       child: Column(
@@ -663,7 +728,6 @@ class _ChatPageState extends State<ChatPage> {
             title,
             style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 18),
           ),
-          const SizedBox(height: 10),
           Text(subtitle, style: const TextStyle(color: Colors.grey)),
         ],
       ),
@@ -681,7 +745,6 @@ class _ChatPageState extends State<ChatPage> {
   }
 }
 
-// 弹出的搜索/添加对话框
 class _AddDialog extends StatefulWidget {
   @override
   State<_AddDialog> createState() => _AddDialogState();
@@ -689,7 +752,7 @@ class _AddDialog extends StatefulWidget {
 
 class _AddDialogState extends State<_AddDialog> {
   final TextEditingController _searchCtrl = TextEditingController();
-  bool _isGroup = false; // false: 找人, true: 找群
+  bool _isGroup = false;
   String? _statusMsg;
 
   @override
@@ -711,7 +774,6 @@ class _AddDialogState extends State<_AddDialog> {
               style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900),
             ),
             const SizedBox(height: 20),
-            // 类型切换
             Row(
               children: [
                 _buildTypeChip(
@@ -728,7 +790,6 @@ class _AddDialogState extends State<_AddDialog> {
               ],
             ),
             const SizedBox(height: 20),
-            // 输入框
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 16),
               decoration: BoxDecoration(
@@ -753,7 +814,6 @@ class _AddDialogState extends State<_AddDialog> {
                 ),
               ),
             const SizedBox(height: 25),
-            // 按钮
             SizedBox(
               width: double.infinity,
               child: ElevatedButton(
@@ -801,18 +861,13 @@ class _AddDialogState extends State<_AddDialog> {
   Future<void> _performAction() async {
     final input = _searchCtrl.text.trim();
     if (input.isEmpty) return;
-
     final myId = supabase.auth.currentUser?.id;
     if (myId == null) return;
-
     setState(() => _statusMsg = "处理中...");
-
     try {
       if (_isGroup) {
-        // 加入群聊逻辑: 往 conversation_participants 插入记录
-        // 需先校验 conversation 是否存在且是 group (略)
         await supabase.from('conversation_participants').insert({
-          'conversation_id': input, // 假设输入的是 conversation UUID
+          'conversation_id': input,
           'user_id': myId,
           'role': 'member',
         });
@@ -823,10 +878,9 @@ class _AddDialogState extends State<_AddDialog> {
           ).showSnackBar(const SnackBar(content: Text("成功加入群聊！")));
         }
       } else {
-        // 加好友逻辑: 插入 friend_requests
         await supabase.from('friend_requests').insert({
           'sender_id': myId,
-          'receiver_id': input, // 假设输入的是用户 UUID
+          'receiver_id': input,
           'status': 'pending',
         });
         if (mounted) {
@@ -837,7 +891,6 @@ class _AddDialogState extends State<_AddDialog> {
         }
       }
     } catch (e) {
-      debugPrint("操作失败: $e");
       setState(() => _statusMsg = "操作失败: 请检查ID是否正确");
     }
   }

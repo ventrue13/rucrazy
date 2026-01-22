@@ -2,7 +2,7 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:screenshot/screenshot.dart';
-import 'package:image_gallery_saver/image_gallery_saver.dart';
+import 'package:image_gallery_saver_plus/image_gallery_saver_plus.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:intl/intl.dart' show DateFormat;
 
@@ -95,7 +95,7 @@ class _MentalTrendPageState extends State<MentalTrendPage> {
         return;
       }
 
-      final result = await ImageGallerySaver.saveImage(
+      final result = await ImageGallerySaverPlus.saveImage(
         image,
         quality: 100,
         name: "mental_trend_${DateTime.now().millisecondsSinceEpoch}",
