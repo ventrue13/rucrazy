@@ -245,9 +245,11 @@ class _OnboardingViewState extends State<OnboardingView> {
       }
     } catch (e) {
       debugPrint("Error updating profile: $e");
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text("提交失败: $e"), backgroundColor: Colors.red),
-      );
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text("提交失败: $e"), backgroundColor: Colors.red),
+        );
+      }
     } finally {
       if (mounted) setState(() => _isSubmitting = false);
     }
@@ -291,7 +293,7 @@ class _OnboardingViewState extends State<OnboardingView> {
                         decoration: InputDecoration(
                           hintText: "输入昵称",
                           filled: true,
-                          fillColor: Colors.black.withOpacity(0.05),
+                          fillColor: Colors.black.withValues(alpha: 0.05),
                           border: OutlineInputBorder(
                             borderRadius: BorderRadius.circular(15),
                             borderSide: BorderSide.none,
@@ -307,22 +309,24 @@ class _OnboardingViewState extends State<OnboardingView> {
                     ),
                     _buildStep(
                       title: "你的性别是？",
-                      child: Column(
-                        children: ['male', 'female', 'other']
-                            .map(
-                              (g) => RadioListTile<String>(
-                                title: Text(
-                                  g == 'male'
-                                      ? '男'
-                                      : (g == 'female' ? '女' : '保密'),
+                      child: RadioGroup(
+                        groupValue: _gender,
+                        onChanged: (v) => setState(() => _gender = v!),
+                        child: Column(
+                          children: ['male', 'female', 'other']
+                              .map(
+                                (g) => RadioListTile<String>(
+                                  title: Text(
+                                    g == 'male'
+                                        ? '男'
+                                        : (g == 'female' ? '女' : '保密'),
+                                  ),
+                                  value: g,
+                                  activeColor: const Color(0xFF6C63FF),
                                 ),
-                                value: g,
-                                groupValue: _gender,
-                                activeColor: const Color(0xFF6C63FF),
-                                onChanged: (v) => setState(() => _gender = v!),
-                              ),
-                            )
-                            .toList(),
+                              )
+                              .toList(),
+                        ),
                       ),
                       onNext: () => _pageController.nextPage(
                         duration: const Duration(milliseconds: 300),
@@ -337,7 +341,7 @@ class _OnboardingViewState extends State<OnboardingView> {
                         decoration: InputDecoration(
                           hintText: "个性签名...",
                           filled: true,
-                          fillColor: Colors.black.withOpacity(0.05),
+                          fillColor: Colors.black.withValues(alpha: 0.05),
                           border: OutlineInputBorder(
                             borderRadius: BorderRadius.circular(15),
                             borderSide: BorderSide.none,

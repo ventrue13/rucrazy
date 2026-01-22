@@ -84,12 +84,10 @@ class _MentalTrendPageState extends State<MentalTrendPage> {
   /// Saves the chart as an image to Mobile Gallery
   Future<void> _generatePoster() async {
     try {
-      final Uint8List? image = await _screenshotController.captureFromWidget(
+      final Uint8List image = await _screenshotController.captureFromWidget(
         _buildMainCard(),
         delay: const Duration(milliseconds: 10),
       );
-
-      if (image == null) return;
 
       final status = await Permission.storage.request();
       if (!status.isGranted) {
@@ -213,9 +211,9 @@ class _MentalTrendPageState extends State<MentalTrendPage> {
           Container(
             padding: const EdgeInsets.all(15),
             decoration: BoxDecoration(
-              color: Colors.grey.withOpacity(0.05),
+              color: Colors.grey.withValues(alpha: 0.05),
               borderRadius: BorderRadius.circular(15),
-              border: Border.all(color: Colors.grey.withOpacity(0.1)),
+              border: Border.all(color: Colors.grey.withValues(alpha: 0.1)),
             ),
             child: const Text(
               "“ 这条不规则的曲线，是你在这个内卷世界里，努力维持自我的最佳证明。 ”",

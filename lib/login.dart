@@ -381,12 +381,12 @@ class _LoginPageState extends State<LoginPage> {
           height: 55,
           decoration: BoxDecoration(
             color: primary
-                ? const Color(0xFF6C63FF).withOpacity(0.1)
+                ? const Color(0xFF6C63FF).withValues(alpha: 0.1)
                 : Colors.white,
             borderRadius: BorderRadius.circular(15),
             border: Border.all(
               color: primary
-                  ? const Color(0xFF6C63FF).withOpacity(0.3)
+                  ? const Color(0xFF6C63FF).withValues(alpha: 0.3)
                   : Colors.black12,
             ),
           ),

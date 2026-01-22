@@ -148,9 +148,7 @@ class _ProfilePageState extends State<ProfilePage> {
                           "编辑资料",
                           "修改昵称、头像与签名",
                           const Color(0xFFF3E8FF),
-                          onTap: () {
-                            // TODO: 跳转到编辑页
-                          },
+                          onTap: () {},
                         ),
                         const SizedBox(height: 20),
                         _buildListTile(

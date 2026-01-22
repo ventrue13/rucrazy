@@ -271,7 +271,7 @@ class _ChatSettingsPageState extends State<ChatSettingsPage> {
                     label: "消息免打扰",
                     trailing: Switch(
                       value: _isMuted,
-                      activeColor: Colors.white,
+                      activeThumbColor: Colors.white,
                       activeTrackColor: Colors.black,
                       onChanged: _toggleMute,
                     ),
@@ -408,7 +408,7 @@ class _ChatSettingsPageState extends State<ChatSettingsPage> {
           boxShadow: [
             BoxShadow(
               offset: const Offset(4, 4),
-              color: color.withOpacity(0.2),
+              color: color.withValues(alpha: 0.2),
             ),
           ],
         ),
