@@ -97,6 +97,7 @@ class _PostDetailPageState extends State<PostDetailPage> {
       });
 
       _commentController.clear();
+      if (!mounted) return;
       FocusScope.of(context).unfocus();
 
       // Update comment count in UI and DB
@@ -112,6 +113,7 @@ class _PostDetailPageState extends State<PostDetailPage> {
 
       _fetchComments(); // Refresh list
     } catch (e) {
+      if (!mounted) return;
       ScaffoldMessenger.of(
         context,
       ).showSnackBar(const SnackBar(content: Text("评论失败")));

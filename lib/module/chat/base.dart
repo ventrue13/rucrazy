@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-import '../../model/chat_models.dart';
+import '../../model/chat.dart';
 
 /// 抽象基类 Widget
 abstract class BaseChatPage extends StatefulWidget {

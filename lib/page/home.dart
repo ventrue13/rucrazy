@@ -5,7 +5,7 @@ import '../module/mental/trend.dart';
 import '../module/pets.dart';
 import '../module/mystery_box/mystery_box.dart';
 import '../module/treehole/treehole.dart';
-import '../module/assessment/quiz.dart';
+import '../module/mental/quiz.dart';
 import '../module/fortune.dart';
 import '../module/mental/check.dart';
 import '../data.dart';

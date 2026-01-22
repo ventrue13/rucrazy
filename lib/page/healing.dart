@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import '../module/counseling/counseling.dart';
 import '../module/meditation.dart';
 import '../module/pets.dart';
-import '../module/assessment/assessment.dart';
+import '../module/mental/assessment.dart';
 
 class HealingSpacePage extends StatelessWidget {
   const HealingSpacePage({super.key});

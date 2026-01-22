@@ -1,4 +1,4 @@
-/// Corresponding to: [quiz_definitions].
+/// Supabase Table: [quiz_definitions]
 ///
 /// Defines a set of quiz questions for assessments.
 class QuizSet {

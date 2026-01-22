@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import '../../model/chat_models.dart';
+import '../../model/chat.dart';
 import 'base.dart';
 import 'settings.dart'; // Import the new settings page
 

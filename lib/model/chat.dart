@@ -1,5 +1,4 @@
-// lib/model/chat_models.dart
-
+/// Supabase Table: [conversations]
 class Conversation {
   final String id;
   final String type; // 'private' or 'group'
@@ -31,6 +30,7 @@ class Conversation {
   }
 }
 
+/// Supabase Table: [messages]
 class ChatMessage {
   final int id;
   final String conversationId;

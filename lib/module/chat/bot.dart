@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import '../../model/chat_models.dart';
+import '../../model/chat.dart';
 import 'base.dart';
 
 class ChatBotPage extends BaseChatPage {

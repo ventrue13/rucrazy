@@ -287,66 +287,173 @@ class _MentalTrendPageState extends State<MentalTrendPage> {
 class TrendLinePainter extends CustomPainter {
   final List<double> data;
   final List<String> labels;
+
   TrendLinePainter({required this.data, required this.labels});
 
   @override
   void paint(Canvas canvas, Size size) {
     if (data.isEmpty) return;
 
-    final paintLine = Paint()
-      ..color = Colors.black
-      ..strokeWidth = 4
-      ..style = PaintingStyle.stroke
-      ..strokeCap = StrokeCap.round;
+    final double paddingRight = 10.0;
+    final double paddingLeft = 30.0; // Space for Y-axis labels
+    final double paddingTop = 10.0;
+    final double paddingBottom = 20.0;
 
-    final paintAxis = Paint()
-      ..color = Colors.black
-      ..strokeWidth = 3;
+    final double chartWidth = size.width - paddingLeft - paddingRight;
+    final double chartHeight = size.height - paddingTop - paddingBottom;
 
-    canvas.drawLine(const Offset(0, 0), Offset(0, size.height), paintAxis);
-    canvas.drawLine(
-      Offset(0, size.height),
-      Offset(size.width, size.height),
-      paintAxis,
-    );
+    // 1. Draw Grid Lines (Horizontal)
+    final gridPaint = Paint()
+      ..color = Colors.black12
+      ..strokeWidth = 1
+      ..style = PaintingStyle.stroke;
 
-    double spacing = data.length > 1
-        ? size.width / (data.length - 1)
-        : size.width;
-    Path path = Path();
+    final List<int> yLevels = [0, 25, 50, 75, 100];
+    for (var level in yLevels) {
+      double y = paddingTop + chartHeight - (level / 100 * chartHeight);
 
-    for (int i = 0; i < data.length; i++) {
-      double x = i * spacing;
-      double y = size.height - (data[i].clamp(0, 100) / 100 * size.height);
+      // Draw dashed-like lines using small segments if needed, or simple line
+      canvas.drawLine(
+        Offset(paddingLeft, y),
+        Offset(paddingLeft + chartWidth, y),
+        gridPaint,
+      );
 
-      if (i == 0) {
-        path.moveTo(x, y);
-      } else {
-        path.lineTo(x, y);
-      }
-
-      _drawText(canvas, labels[i], Offset(x - 10, size.height + 10));
+      // Draw Y-axis labels
+      _drawText(
+        canvas,
+        level.toString(),
+        Offset(5, y - 6),
+        color: Colors.grey,
+        fontSize: 10,
+      );
     }
 
-    canvas.drawPath(path, paintLine);
+    // 2. Prepare Path
+    double spacing = data.length > 1
+        ? chartWidth / (data.length - 1)
+        : chartWidth;
+    Path linePath = Path();
+    Path areaPath = Path();
+
+    List<Offset> points = [];
+    for (int i = 0; i < data.length; i++) {
+      double x = paddingLeft + (i * spacing);
+      double y =
+          paddingTop +
+          chartHeight -
+          (data[i].clamp(0, 100) / 100 * chartHeight);
+      points.add(Offset(x, y));
+    }
+
+    // 3. Draw Area under the line
+    areaPath.moveTo(points.first.dx, paddingTop + chartHeight);
+    for (var p in points) {
+      areaPath.lineTo(p.dx, p.dy);
+    }
+    areaPath.lineTo(points.last.dx, paddingTop + chartHeight);
+    areaPath.close();
+
+    final areaGradient =
+        LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [
+            const Color(0xFF60A5FA).withValues(alpha: 0.3),
+            Colors.white.withValues(alpha: 0.01),
+          ],
+        ).createShader(
+          Rect.fromLTWH(paddingLeft, paddingTop, chartWidth, chartHeight),
+        );
+
+    canvas.drawPath(areaPath, Paint()..shader = areaGradient);
+
+    // 4. Draw Main Line
+    final linePaint = Paint()
+      ..color =
+          const Color(0xFF3B82F6) // Thinner, blue primary line
+      ..strokeWidth = 2.5
+      ..style = PaintingStyle.stroke
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+
+    linePath.moveTo(points.first.dx, points.first.dy);
+    for (int i = 1; i < points.length; i++) {
+      linePath.lineTo(points[i].dx, points[i].dy);
+    }
+    canvas.drawPath(linePath, linePaint);
+
+    // 5. Draw Points and Labels
+    final pointPaint = Paint()
+      ..color = Colors.black
+      ..strokeWidth = 2
+      ..style = PaintingStyle.fill;
+
+    final pointStroke = Paint()
+      ..color = Colors.white
+      ..strokeWidth = 2
+      ..style = PaintingStyle.stroke;
+
+    for (int i = 0; i < points.length; i++) {
+      // Draw point
+      canvas.drawCircle(points[i], 4, pointPaint);
+      canvas.drawCircle(points[i], 4, pointStroke);
+
+      // Draw X-axis labels
+      _drawText(
+        canvas,
+        labels[i],
+        Offset(points[i].dx - 12, paddingTop + chartHeight + 8),
+        color: Colors.black54,
+        fontSize: 10,
+        fontWeight: FontWeight.w900,
+      );
+    }
+
+    // 6. Draw Axes
+    final axisPaint = Paint()
+      ..color = Colors.black
+      ..strokeWidth = 2;
+
+    // Y axis
+    canvas.drawLine(
+      Offset(paddingLeft, paddingTop),
+      Offset(paddingLeft, paddingTop + chartHeight),
+      axisPaint,
+    );
+    // X axis
+    canvas.drawLine(
+      Offset(paddingLeft, paddingTop + chartHeight),
+      Offset(paddingLeft + chartWidth, paddingTop + chartHeight),
+      axisPaint,
+    );
   }
 
-  void _drawText(Canvas canvas, String text, Offset offset) {
-    TextPainter(
-        text: TextSpan(
-          text: text,
-          style: const TextStyle(
-            color: Colors.grey,
-            fontSize: 10,
-            fontWeight: FontWeight.bold,
-          ),
+  void _drawText(
+    Canvas canvas,
+    String text,
+    Offset offset, {
+    Color color = Colors.grey,
+    double fontSize = 10,
+    FontWeight fontWeight = FontWeight.normal,
+  }) {
+    final textPainter = TextPainter(
+      text: TextSpan(
+        text: text,
+        style: TextStyle(
+          color: color,
+          fontSize: fontSize,
+          fontWeight: fontWeight,
+          fontFamily: 'monospace',
         ),
-        textDirection: TextDirection.ltr,
-      )
-      ..layout()
-      ..paint(canvas, offset);
+      ),
+      textDirection: TextDirection.ltr,
+    );
+    textPainter.layout();
+    textPainter.paint(canvas, offset);
   }
 
   @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => true;
+  bool shouldRepaint(covariant TrendLinePainter oldDelegate) =>
+      oldDelegate.data != data || oldDelegate.labels != labels;
 }
