@@ -20,6 +20,7 @@ class _MentalTrendPageState extends State<MentalTrendPage> {
   List<double> trendData = [];
   List<String> days = [];
   bool _isLoading = true;
+  int? _selectedIndex; // Track the tapped point for interaction
 
   @override
   void initState() {
@@ -39,7 +40,7 @@ class _MentalTrendPageState extends State<MentalTrendPage> {
           .eq('id', userId)
           .single();
 
-      // Convention: Map<String, int> where key is 'YYYY-MM-DD'
+      // Convention: Map<String, int> where key is 'YYYY-MM-DD' [cite: 11]
       final Map<String, dynamic> statsMap =
           response['recent_crazy_stats'] ?? {};
 
@@ -196,16 +197,32 @@ class _MentalTrendPageState extends State<MentalTrendPage> {
             ),
           ),
           const SizedBox(height: 30),
-          SizedBox(
-            height: 200,
-            width: double.infinity,
-            child: trendData.isEmpty
-                ? const Center(
-                    child: Text("暂无数据", style: TextStyle(color: Colors.grey)),
-                  )
-                : CustomPaint(
-                    painter: TrendLinePainter(data: trendData, labels: days),
-                  ),
+          // Added LayoutBuilder and GestureDetector for interactive chart
+          LayoutBuilder(
+            builder: (context, constraints) {
+              return GestureDetector(
+                onTapDown: (details) =>
+                    _handleChartTap(details.localPosition, constraints.biggest),
+                child: SizedBox(
+                  height: 200,
+                  width: double.infinity,
+                  child: trendData.isEmpty
+                      ? const Center(
+                          child: Text(
+                            "暂无数据",
+                            style: TextStyle(color: Colors.grey),
+                          ),
+                        )
+                      : CustomPaint(
+                          painter: TrendLinePainter(
+                            data: trendData,
+                            labels: days,
+                            selectedIndex: _selectedIndex,
+                          ),
+                        ),
+                ),
+              );
+            },
           ),
           const SizedBox(height: 40),
           Container(
@@ -228,6 +245,28 @@ class _MentalTrendPageState extends State<MentalTrendPage> {
         ],
       ),
     );
+  }
+
+  /// Calculates which data point was tapped
+  void _handleChartTap(Offset localPosition, Size size) {
+    if (trendData.isEmpty) return;
+
+    const double paddingLeft = 40.0;
+    const double paddingRight = 10.0;
+    final double chartWidth = size.width - paddingLeft - paddingRight;
+
+    double spacing = trendData.length > 1
+        ? chartWidth / (trendData.length - 1)
+        : chartWidth;
+
+    // Find the closest point index based on X coordinate
+    int index = ((localPosition.dx - paddingLeft) / spacing).round();
+
+    if (index >= 0 && index < trendData.length) {
+      setState(() {
+        _selectedIndex = index;
+      });
+    }
   }
 
   Widget _buildActionButton(
@@ -287,24 +326,29 @@ class _MentalTrendPageState extends State<MentalTrendPage> {
 class TrendLinePainter extends CustomPainter {
   final List<double> data;
   final List<String> labels;
+  final int? selectedIndex;
 
-  TrendLinePainter({required this.data, required this.labels});
+  TrendLinePainter({
+    required this.data,
+    required this.labels,
+    this.selectedIndex,
+  });
 
   @override
   void paint(Canvas canvas, Size size) {
     if (data.isEmpty) return;
 
-    final double paddingRight = 10.0;
-    final double paddingLeft = 30.0; // Space for Y-axis labels
-    final double paddingTop = 10.0;
-    final double paddingBottom = 20.0;
+    const double paddingRight = 10.0;
+    const double paddingLeft = 40.0; // Space for Y-axis labels
+    const double paddingTop = 30.0; // Space for tooltip
+    const double paddingBottom = 20.0;
 
     final double chartWidth = size.width - paddingLeft - paddingRight;
     final double chartHeight = size.height - paddingTop - paddingBottom;
 
-    // 1. Draw Grid Lines (Horizontal)
+    // 1. Draw Grid Lines and Y-axis Labels
     final gridPaint = Paint()
-      ..color = Colors.black12
+      ..color = Colors.black.withValues(alpha: 0.05)
       ..strokeWidth = 1
       ..style = PaintingStyle.stroke;
 
@@ -312,29 +356,26 @@ class TrendLinePainter extends CustomPainter {
     for (var level in yLevels) {
       double y = paddingTop + chartHeight - (level / 100 * chartHeight);
 
-      // Draw dashed-like lines using small segments if needed, or simple line
       canvas.drawLine(
         Offset(paddingLeft, y),
         Offset(paddingLeft + chartWidth, y),
         gridPaint,
       );
 
-      // Draw Y-axis labels
       _drawText(
         canvas,
-        level.toString(),
-        Offset(5, y - 6),
-        color: Colors.grey,
+        "$level%",
+        Offset(5, y - 7),
+        color: Colors.black45,
         fontSize: 10,
+        fontWeight: FontWeight.bold,
       );
     }
 
-    // 2. Prepare Path
+    // 2. Prepare Points
     double spacing = data.length > 1
         ? chartWidth / (data.length - 1)
         : chartWidth;
-    Path linePath = Path();
-    Path areaPath = Path();
 
     List<Offset> points = [];
     for (int i = 0; i < data.length; i++) {
@@ -346,7 +387,8 @@ class TrendLinePainter extends CustomPainter {
       points.add(Offset(x, y));
     }
 
-    // 3. Draw Area under the line
+    // 3. Draw Area Gradient
+    Path areaPath = Path();
     areaPath.moveTo(points.first.dx, paddingTop + chartHeight);
     for (var p in points) {
       areaPath.lineTo(p.dx, p.dy);
@@ -370,43 +412,49 @@ class TrendLinePainter extends CustomPainter {
 
     // 4. Draw Main Line
     final linePaint = Paint()
-      ..color =
-          const Color(0xFF3B82F6) // Thinner, blue primary line
-      ..strokeWidth = 2.5
+      ..color = const Color(0xFF3B82F6)
+      ..strokeWidth = 3
       ..style = PaintingStyle.stroke
       ..strokeCap = StrokeCap.round
       ..strokeJoin = StrokeJoin.round;
 
+    Path linePath = Path();
     linePath.moveTo(points.first.dx, points.first.dy);
     for (int i = 1; i < points.length; i++) {
       linePath.lineTo(points[i].dx, points[i].dy);
     }
     canvas.drawPath(linePath, linePaint);
 
-    // 5. Draw Points and Labels
-    final pointPaint = Paint()
-      ..color = Colors.black
-      ..strokeWidth = 2
-      ..style = PaintingStyle.fill;
-
-    final pointStroke = Paint()
-      ..color = Colors.white
-      ..strokeWidth = 2
-      ..style = PaintingStyle.stroke;
-
+    // 5. Draw Points, Tooltips, and X-axis Labels
     for (int i = 0; i < points.length; i++) {
-      // Draw point
-      canvas.drawCircle(points[i], 4, pointPaint);
-      canvas.drawCircle(points[i], 4, pointStroke);
+      final bool isSelected = i == selectedIndex;
 
-      // Draw X-axis labels
+      final pointPaint = Paint()
+        ..color = isSelected ? const Color(0xFFF87171) : Colors.black
+        ..style = PaintingStyle.fill;
+
+      final pointStroke = Paint()
+        ..color = Colors.white
+        ..strokeWidth = 2
+        ..style = PaintingStyle.stroke;
+
+      // Draw point
+      canvas.drawCircle(points[i], isSelected ? 6 : 4, pointPaint);
+      canvas.drawCircle(points[i], isSelected ? 6 : 4, pointStroke);
+
+      // Draw Tooltip if selected
+      if (isSelected) {
+        _drawTooltip(canvas, points[i], data[i].toInt().toString());
+      }
+
+      // Draw X-axis label
       _drawText(
         canvas,
         labels[i],
         Offset(points[i].dx - 12, paddingTop + chartHeight + 8),
-        color: Colors.black54,
+        color: isSelected ? Colors.black : Colors.black54,
         fontSize: 10,
-        fontWeight: FontWeight.w900,
+        fontWeight: isSelected ? FontWeight.w900 : FontWeight.bold,
       );
     }
 
@@ -415,18 +463,53 @@ class TrendLinePainter extends CustomPainter {
       ..color = Colors.black
       ..strokeWidth = 2;
 
-    // Y axis
     canvas.drawLine(
       Offset(paddingLeft, paddingTop),
       Offset(paddingLeft, paddingTop + chartHeight),
       axisPaint,
     );
-    // X axis
     canvas.drawLine(
       Offset(paddingLeft, paddingTop + chartHeight),
       Offset(paddingLeft + chartWidth, paddingTop + chartHeight),
       axisPaint,
     );
+  }
+
+  void _drawTooltip(Canvas canvas, Offset point, String text) {
+    final textPainter = TextPainter(
+      text: TextSpan(
+        text: "$text%",
+        style: const TextStyle(
+          color: Colors.white,
+          fontSize: 12,
+          fontWeight: FontWeight.bold,
+        ),
+      ),
+      textDirection: TextDirection.ltr,
+    );
+    textPainter.layout();
+
+    final double rectWidth = textPainter.width + 12;
+    final double rectHeight = textPainter.height + 8;
+    final Rect rect = Rect.fromCenter(
+      center: Offset(point.dx, point.dy - 22),
+      width: rectWidth,
+      height: rectHeight,
+    );
+
+    final RRect rrect = RRect.fromRectAndRadius(rect, const Radius.circular(8));
+    final bubblePaint = Paint()..color = Colors.black;
+
+    canvas.drawRRect(rrect, bubblePaint);
+
+    final path = Path()
+      ..moveTo(point.dx - 5, point.dy - 14)
+      ..lineTo(point.dx + 5, point.dy - 14)
+      ..lineTo(point.dx, point.dy - 8)
+      ..close();
+    canvas.drawPath(path, bubblePaint);
+
+    textPainter.paint(canvas, Offset(rect.left + 6, rect.top + 4));
   }
 
   void _drawText(
@@ -455,5 +538,7 @@ class TrendLinePainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant TrendLinePainter oldDelegate) =>
-      oldDelegate.data != data || oldDelegate.labels != labels;
+      oldDelegate.data != data ||
+      oldDelegate.labels != labels ||
+      oldDelegate.selectedIndex != selectedIndex;
 }

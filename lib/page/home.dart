@@ -11,13 +11,13 @@ import '../module/mental/check.dart';
 import '../data.dart';
 import '../model/profile.dart';
 
-/// 首页：登入应用后的第一个界面。
+/// HomePage: The first interface after logging into the application.
 ///
-/// 从上到下依次包含
-/// - 顶部标题栏
-/// - 精神状态卡片（包含按钮：我疯了吗、精神状态历史）
-/// - 功能列表（包含按钮：树洞、受气包、电子宠物、精神盲盒）
-/// - 今日运势按钮
+/// From top to bottom it contains:
+/// - Header with title and points
+/// - Mental status card (Am I Crazy? button, Mental history)
+/// - Grid menu (Tree hole, Vent, Pets, Mystery box)
+/// - Daily fortune button
 class HomePage extends StatefulWidget {
   const HomePage({super.key});
 
@@ -26,10 +26,9 @@ class HomePage extends StatefulWidget {
 }
 
 class _HomePageState extends State<HomePage> {
-  // 修改 1: 初始状态设为默认值或加载中状态
   int _crazyValue = 0;
   String _statusText = "正在读取精神状态...";
-  int _points = 0; // 对应 profiles.points [cite: 11]
+  int _points = 0; // Corresponds to profiles.points [cite: 11]
   bool _isLoading = true;
 
   @override
@@ -43,10 +42,10 @@ class _HomePageState extends State<HomePage> {
       final userId = supabase.auth.currentUser?.id;
       if (userId == null) return;
 
-      // 从 profiles 表读取数据 [cite: 11]
+      // Read data from profiles table [cite: 11]
       final data = await supabase
           .from('profiles')
-          .select('level, today_fortune')
+          .select('points, today_fortune')
           .eq('id', userId)
           .single();
 
@@ -54,15 +53,15 @@ class _HomePageState extends State<HomePage> {
         final fortune = data['today_fortune'] as Map<String, dynamic>?;
 
         setState(() {
-          _points = data['level'] ?? 0;
-          // 解析 JSONB 字段 [cite: 11]
+          _points = data['points'] ?? 0;
+          // Parse JSONB field [cite: 11]
           _crazyValue = fortune?['score'] ?? 0;
           _statusText = fortune?['text'] ?? "尚未测试";
           _isLoading = false;
         });
       }
     } catch (e) {
-      debugPrint("加载用户数据失败: $e");
+      debugPrint("Failed to load user data: $e");
       if (mounted) setState(() => _isLoading = false);
     }
   }
@@ -78,16 +77,12 @@ class _HomePageState extends State<HomePage> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // 1. 顶部标题栏
               _buildHeader(),
               const SizedBox(height: 25),
-              // 2. 精神状态卡片
               _buildStatusCard(),
               const SizedBox(height: 25),
-              // 3. 功能列表
               _buildGridMenu(),
               const SizedBox(height: 20),
-              // 4. 今日运势按钮
               _buildFortuneCard(),
             ],
           ),
@@ -96,12 +91,11 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
-  /// 1. 顶部标题栏
+  /// 1. Top Header
   Widget _buildHeader() {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        // 1. 左上角小字
         const Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -125,24 +119,23 @@ class _HomePageState extends State<HomePage> {
             ),
           ],
         ),
-        // 2. 右上角积分显示
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
           decoration: BoxDecoration(
             color: Colors.white,
             borderRadius: BorderRadius.circular(30),
             border: Border.all(width: 2),
-            // boxShadow: const [
-            //   BoxShadow(offset: Offset(2, 2), color: Colors.black),
-            // ],
           ),
           child: Row(
             children: [
-              Icon(Icons.bolt, color: Colors.orange, size: 20),
-              SizedBox(width: 4),
+              const Icon(Icons.bolt, color: Colors.orange, size: 20),
+              const SizedBox(width: 4),
               Text(
                 "$_points",
-                style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16),
+                style: const TextStyle(
+                  fontWeight: FontWeight.w900,
+                  fontSize: 16,
+                ),
               ),
             ],
           ),
@@ -151,7 +144,7 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
-  /// 2. 精神状态卡片
+  /// 2. Mental Status Card
   Widget _buildStatusCard() {
     if (_isLoading) {
       return const Center(child: CircularProgressIndicator());
@@ -165,16 +158,13 @@ class _HomePageState extends State<HomePage> {
         color: Colors.white,
         borderRadius: BorderRadius.circular(24),
         border: Border.all(width: 2.5),
-        // boxShadow: const [BoxShadow(offset: Offset(6, 6), color: Colors.black)],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // 1-2. 上方栏
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              // 1. 左上小字: 精神状态报告; 没疯
               Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -196,12 +186,13 @@ class _HomePageState extends State<HomePage> {
                   ),
                 ],
               ),
-              // 2. 右上图标按钮: 精神状态历史
               GestureDetector(
                 onTap: () {
                   Navigator.push(
                     context,
-                    MaterialPageRoute(builder: (context) => MentalTrendPage()),
+                    MaterialPageRoute(
+                      builder: (context) => const MentalTrendPage(),
+                    ),
                   );
                 },
                 child: Container(
@@ -217,7 +208,6 @@ class _HomePageState extends State<HomePage> {
             ],
           ),
           const SizedBox(height: 20),
-          // 3. 疯值指数文字
           Row(
             crossAxisAlignment: CrossAxisAlignment.baseline,
             textBaseline: TextBaseline.alphabetic,
@@ -243,7 +233,6 @@ class _HomePageState extends State<HomePage> {
             ],
           ),
           const SizedBox(height: 15),
-          // 4. 疯值指数进度条
           ClipRRect(
             borderRadius: BorderRadius.circular(10),
             child: LinearProgressIndicator(
@@ -254,7 +243,6 @@ class _HomePageState extends State<HomePage> {
             ),
           ),
           const SizedBox(height: 25),
-          // 5. 我疯了吗按钮
           GestureDetector(
             onTap: _handleCheckIn,
             child: Container(
@@ -264,9 +252,6 @@ class _HomePageState extends State<HomePage> {
                 color: const Color(0xFFFFD54F),
                 borderRadius: BorderRadius.circular(16),
                 border: Border.all(width: 2.5),
-                // boxShadow: const [
-                //   BoxShadow(offset: Offset(0, 4), color: Colors.black),
-                // ],
               ),
               child: const Row(
                 mainAxisAlignment: MainAxisAlignment.center,
@@ -286,7 +271,7 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
-  /// 3. 功能列表网格
+  /// 3. Grid Menu
   Widget _buildGridMenu() {
     return GridView.count(
       shrinkWrap: true,
@@ -368,9 +353,6 @@ class _HomePageState extends State<HomePage> {
           color: Colors.white,
           borderRadius: BorderRadius.circular(24),
           border: Border.all(width: 2.5),
-          // boxShadow: const [
-          //   BoxShadow(offset: Offset(4, 4), color: Colors.black),
-          // ],
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -405,12 +387,12 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
-  /// 4. 今日运势按钮
+  /// 4. Daily Fortune Button
   Widget _buildFortuneCard() {
     return GestureDetector(
       onTap: () => Navigator.push(
         context,
-        MaterialPageRoute(builder: (context) => FortunePage()),
+        MaterialPageRoute(builder: (context) => const FortunePage()),
       ),
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
@@ -418,9 +400,6 @@ class _HomePageState extends State<HomePage> {
           color: const Color(0xFFFF9F43),
           borderRadius: BorderRadius.circular(24),
           border: Border.all(width: 2.5),
-          // boxShadow: const [
-          //   BoxShadow(offset: Offset(4, 4), color: Colors.black),
-          // ],
         ),
         child: Row(
           children: [
@@ -463,8 +442,54 @@ class _HomePageState extends State<HomePage> {
 
   /// Handler for the "Am I Crazy?" button
   void _handleCheckIn() async {
-    // 1. Enter preliminary assessment (Navigates to MentalCheckPage)
-    // The dialog asking for professional assessment now pops up inside MentalCheckPage
+    final userId = supabase.auth.currentUser?.id;
+    if (userId == null) return;
+
+    // Check if the user has already tested today
+    try {
+      final data = await supabase
+          .from('profiles')
+          .select('last_consult_at') // Assume this column exists to record time
+          .eq('id', userId)
+          .single();
+
+      if (data['last_consult_at'] != null) {
+        DateTime lastDate = DateTime.parse(data['last_consult_at']);
+        DateTime now = DateTime.now();
+
+        // If it's the same day, show dialog and return
+        if (lastDate.year == now.year &&
+            lastDate.month == now.month &&
+            lastDate.day == now.day) {
+          if (!mounted) return;
+          showDialog(
+            context: context,
+            builder: (context) => AlertDialog(
+              title: const Text(
+                "今日已达上限",
+                style: TextStyle(fontWeight: FontWeight.bold),
+              ),
+              content: const Text("你今天已经疯过了，明天再来检测吧！"),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(context),
+                  child: const Text(
+                    "好的",
+                    style: TextStyle(color: Colors.black),
+                  ),
+                ),
+              ],
+            ),
+          );
+          return;
+        }
+      }
+    } catch (e) {
+      debugPrint("Check-in validation failed: $e");
+    }
+
+    // 1. Enter preliminary assessment
+    if (!mounted) return;
     final checkInResult = await Navigator.push<Map<String, dynamic>>(
       context,
       MaterialPageRoute(
@@ -473,16 +498,14 @@ class _HomePageState extends State<HomePage> {
       ),
     );
 
-    // 2. Handle the result from the assessment page
     if (checkInResult == null || !mounted) return;
 
-    // Extract preliminary value and user's choice for professional test
     final int preVal = checkInResult['val'];
     final bool wantProTest = checkInResult['wantProTest'] ?? false;
+    int finalValue = preVal;
 
-    // 3. If user wants professional test, jump to QuizPage
+    // 2. Handle Professional Test if requested
     if (wantProTest) {
-      if (!mounted) return;
       final proScore = await Navigator.push(
         context,
         MaterialPageRoute(
@@ -491,32 +514,24 @@ class _HomePageState extends State<HomePage> {
         ),
       );
 
-      // If user finished the quiz, update with the professional score
       if (proScore != null && proScore is int) {
-        final newText = getCrazyText(proScore);
-        await updateCrazyStats(proScore, newText);
-
-        setState(() {
-          _crazyValue = proScore;
-          _statusText = newText;
-        });
-
-        if (!mounted) return;
-        showDialog(
-          context: context,
-          builder: (context) => CrazyResultDialog(finalValue: _crazyValue),
-        );
-        return; // Exit after pro assessment
+        finalValue = proScore;
       }
     }
 
-    // 4. If user chose "Direct View" or cancelled pro test, use preliminary result
-    final preText = getCrazyText(preVal);
-    await updateCrazyStats(preVal, preText);
+    // 3. Update stats and last_consult_at time
+    final newText = getCrazyText(finalValue);
+    final String nowIso = DateTime.now().toIso8601String();
+
+    await updateCrazyStats(finalValue, newText);
+    await supabase
+        .from('profiles')
+        .update({'last_consult_at': nowIso})
+        .eq('id', userId);
 
     setState(() {
-      _crazyValue = preVal;
-      _statusText = preText;
+      _crazyValue = finalValue;
+      _statusText = newText;
     });
 
     if (!mounted) return;
