@@ -37,6 +37,7 @@ class ChatMessage {
   final String senderId;
   final String content;
   final String messageType; // 'text', 'image', etc.
+  final Map<String, dynamic>? metadata;
   final DateTime createdAt;
 
   ChatMessage({
@@ -46,6 +47,7 @@ class ChatMessage {
     required this.content,
     required this.messageType,
     required this.createdAt,
+    this.metadata,
   });
 
   factory ChatMessage.fromJson(Map<String, dynamic> json) {
@@ -58,6 +60,9 @@ class ChatMessage {
       createdAt: json['created_at'] != null
           ? DateTime.parse(json['created_at']).toLocal()
           : DateTime.now(),
+      metadata: json['metadata'] != null
+          ? Map<String, dynamic>.from(json['metadata'])
+          : null,
     );
   }
 }

@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../../data.dart';
+// 引入 base 以便获取 context 或其他工具，如无特殊依赖可保持现状
+// 关键：需要引入 conversation 相关模型或直接操作数据库
 
 class PostDetailPage extends StatefulWidget {
   final Map<String, dynamic> post;
@@ -93,14 +95,13 @@ class _PostDetailPageState extends State<PostDetailPage> {
         'post_id': _currentPost['id'],
         'user_id': supabase.auth.currentUser!.id,
         'content': text,
-        'is_anonymous': true, // Default to anonymous as per treehole logic
+        'is_anonymous': true,
       });
 
       _commentController.clear();
       if (!mounted) return;
       FocusScope.of(context).unfocus();
 
-      // Update comment count in UI and DB
       final newCommentCount = (_currentPost['comment_count'] ?? 0) + 1;
       await supabase
           .from('ququ_posts')
@@ -111,13 +112,23 @@ class _PostDetailPageState extends State<PostDetailPage> {
         _currentPost['comment_count'] = newCommentCount;
       });
 
-      _fetchComments(); // Refresh list
+      _fetchComments();
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(
         context,
       ).showSnackBar(const SnackBar(content: Text("评论失败")));
     }
+  }
+
+  // --- 新增：分享弹窗逻辑 ---
+  void _showShareModal() {
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.transparent,
+      isScrollControlled: true,
+      builder: (context) => _ShareBottomSheet(post: _currentPost),
+    );
   }
 
   @override
@@ -163,8 +174,7 @@ class _PostDetailPageState extends State<PostDetailPage> {
           color: Colors.black,
           size: 20,
         ),
-        onPressed: () =>
-            Navigator.pop(context, _currentPost), // Return updated post state
+        onPressed: () => Navigator.pop(context, _currentPost),
       ),
       title: const Text(
         "蛐蛐详情",
@@ -172,6 +182,14 @@ class _PostDetailPageState extends State<PostDetailPage> {
       ),
       centerTitle: true,
       shape: const Border(bottom: BorderSide(color: Colors.black, width: 2)),
+      // 新增：右侧更多按钮
+      actions: [
+        IconButton(
+          icon: const Icon(Icons.more_horiz, color: Colors.black),
+          onPressed: _showShareModal,
+        ),
+        const SizedBox(width: 8),
+      ],
     );
   }
 
@@ -374,7 +392,6 @@ class _PostDetailPageState extends State<PostDetailPage> {
     );
   }
 
-  // Helper UI Widgets
   Widget _buildAvatar(bool isAnon, String? url, {double size = 18}) {
     return Container(
       decoration: BoxDecoration(
@@ -420,6 +437,216 @@ class _PostDetailPageState extends State<PostDetailPage> {
           Text(
             count,
             style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 14),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// --- 新增：底部分享弹窗组件 ---
+class _ShareBottomSheet extends StatefulWidget {
+  final Map<String, dynamic> post;
+
+  const _ShareBottomSheet({required this.post});
+
+  @override
+  State<_ShareBottomSheet> createState() => _ShareBottomSheetState();
+}
+
+class _ShareBottomSheetState extends State<_ShareBottomSheet> {
+  List<Map<String, dynamic>> _recentConversations = [];
+  bool _isLoading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _fetchRecentConversations();
+  }
+
+  Future<void> _fetchRecentConversations() async {
+    final myId = supabase.auth.currentUser?.id;
+    if (myId == null) return;
+
+    // 获取最近参与的 5 个对话
+    try {
+      final data = await supabase
+          .from('conversation_participants')
+          .select('conversation:conversations(*)')
+          .eq('user_id', myId)
+          .order(
+            'last_read_at',
+            ascending: false,
+          ) // 假设有字段记录活跃度，或用 conversations.updated_at 排序
+          .limit(5);
+
+      // 注意：这里 Supabase 关联查询返回的结构可能需要适配
+      // 假设 data = [{ 'conversation': { 'id': ..., 'name': ..., 'avatar_url': ... } }, ...]
+
+      setState(() {
+        _recentConversations = List<Map<String, dynamic>>.from(data);
+        _isLoading = false;
+      });
+    } catch (e) {
+      debugPrint("Load conversations failed: $e");
+      setState(() => _isLoading = false);
+    }
+  }
+
+  Future<void> _shareToConversation(Map<String, dynamic> conversation) async {
+    final myId = supabase.auth.currentUser?.id;
+    final convId = conversation['id'];
+
+    try {
+      // 1. 发送特殊类型的消息 post_share
+      await supabase.from('messages').insert({
+        'conversation_id': convId,
+        'sender_id': myId,
+        'message_type': 'post_share',
+        'content': '[分享] ${widget.post['content'] ?? '一段蛐蛐'}',
+        'metadata': widget.post, // 将帖子完整数据存入 metadata，便于展示和跳转
+      });
+
+      // 2. 更新会话最后一条消息
+      await supabase
+          .from('conversations')
+          .update({
+            'last_message': '[分享] 蛐蛐帖子',
+            'updated_at': DateTime.now().toIso8601String(),
+          })
+          .eq('id', convId);
+
+      if (mounted) {
+        Navigator.pop(context);
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text("已分享给 ${conversation['name']}")));
+      }
+    } catch (e) {
+      debugPrint("Share failed: $e");
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: const BoxDecoration(
+        color: Color(0xFFFDFDF0),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(30)),
+        border: Border(top: BorderSide(width: 3, color: Colors.black)),
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Center(
+            child: Container(
+              width: 40,
+              height: 4,
+              decoration: BoxDecoration(
+                color: Colors.grey.shade300,
+                borderRadius: BorderRadius.circular(2),
+              ),
+            ),
+          ),
+          const SizedBox(height: 20),
+          const Text(
+            "分享至",
+            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900),
+          ),
+          const SizedBox(height: 15),
+          // Row 1: Conversations
+          SizedBox(
+            height: 90,
+            child: _isLoading
+                ? const Center(child: CircularProgressIndicator())
+                : ListView.separated(
+                    scrollDirection: Axis.horizontal,
+                    itemCount: _recentConversations.length,
+                    separatorBuilder: (_, __) => const SizedBox(width: 15),
+                    itemBuilder: (context, index) {
+                      final item = _recentConversations[index];
+                      final conv = item['conversation'] as Map<String, dynamic>;
+                      return _buildShareAvatar(
+                        conv['name'] ?? '未知',
+                        conv['avatar_url'] ?? '💬',
+                        () => _shareToConversation(conv),
+                      );
+                    },
+                  ),
+          ),
+          const Divider(height: 30, thickness: 1),
+          // Row 2: Actions
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceAround,
+            children: [
+              _buildActionBtn(Icons.flag_outlined, "举报", () {}),
+              _buildActionBtn(Icons.thumb_down_off_alt_outlined, "不喜欢", () {}),
+              _buildActionBtn(Icons.link, "复制链接", () {}),
+              _buildActionBtn(Icons.download_outlined, "保存图片", () {}),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildShareAvatar(String name, String avatar, VoidCallback onTap) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Column(
+        children: [
+          Container(
+            width: 55,
+            height: 55,
+            decoration: BoxDecoration(
+              color: Colors.white,
+              shape: BoxShape.circle,
+              border: Border.all(width: 2, color: Colors.black),
+            ),
+            alignment: Alignment.center,
+            child: avatar.startsWith('http')
+                ? CircleAvatar(
+                    backgroundImage: NetworkImage(avatar),
+                    radius: 24,
+                  )
+                : Text(avatar, style: const TextStyle(fontSize: 24)),
+          ),
+          const SizedBox(height: 6),
+          SizedBox(
+            width: 60,
+            child: Text(
+              name,
+              textAlign: TextAlign.center,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildActionBtn(IconData icon, String label, VoidCallback onTap) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Column(
+        children: [
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(width: 2, color: Colors.black),
+            ),
+            child: Icon(icon, size: 24),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            label,
+            style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold),
           ),
         ],
       ),

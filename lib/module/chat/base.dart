@@ -3,6 +3,8 @@ import 'package:flutter/scheduler.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../model/chat.dart';
+// 引入 DetailPage 以便点击跳转
+import '../treehole/detail.dart';
 
 /// 抽象基类 Widget
 abstract class BaseChatPage extends StatefulWidget {
@@ -13,15 +15,11 @@ abstract class BaseChatPage extends StatefulWidget {
 }
 
 /// 抽象基类 State
-/// 使用泛型 T 继承 BaseChatPage，以便子类 State 可以访问子类 Widget 的属性
 abstract class BaseChatPageState<T extends BaseChatPage> extends State<T> {
   final TextEditingController textController = TextEditingController();
   final ScrollController scrollController = ScrollController();
 
-  // 将变量公开给子类使用
   List<ChatMessage> displayMessages = [];
-
-  // 获取 Supabase 实例
   final SupabaseClient supabase = Supabase.instance.client;
 
   @override
@@ -38,21 +36,10 @@ abstract class BaseChatPageState<T extends BaseChatPage> extends State<T> {
     super.dispose();
   }
 
-  // --- 抽象方法：由子类实现具体业务逻辑 ---
-
-  /// 初始化逻辑 (例如：订阅流 或 添加欢迎语)
   void initChat();
-
-  /// 销毁逻辑 (例如：取消订阅)
   void disposeChat();
-
-  /// 处理发送消息的具体逻辑 (云函数 或 数据库插入)
   void onSendMessage(String text);
-
-  /// 处理打开设置页面的逻辑
   void onOpenSettings() {}
-
-  // --- 公共方法 ---
 
   void scrollToBottom() {
     SchedulerBinding.instance.addPostFrameCallback((_) {
@@ -73,7 +60,6 @@ abstract class BaseChatPageState<T extends BaseChatPage> extends State<T> {
     onSendMessage(text);
   }
 
-  // 辅助方法：添加消息并刷新 UI
   void addMessageToUI(ChatMessage msg) {
     if (mounted) {
       setState(() {
@@ -82,8 +68,6 @@ abstract class BaseChatPageState<T extends BaseChatPage> extends State<T> {
       scrollToBottom();
     }
   }
-
-  // --- UI 构建 ---
 
   @override
   Widget build(BuildContext context) {
@@ -114,27 +98,146 @@ abstract class BaseChatPageState<T extends BaseChatPage> extends State<T> {
       itemCount: displayMessages.length,
       itemBuilder: (context, index) {
         final msg = displayMessages[index];
-
-        // 判断是否是自己
         bool isMe =
             msg.senderId == 'me' || (myId != null && msg.senderId == myId);
 
+        // --- 修改点：根据消息类型渲染不同卡片 ---
+        Widget contentBubble;
+        if (msg.messageType == 'post_share') {
+          contentBubble = _buildShareCard(msg, isMe);
+        } else {
+          // 默认文本
+          contentBubble = _buildChatBubble(
+            text: msg.content,
+            isMe: isMe,
+            avatar: isMe ? "👤" : widget.avatar,
+          );
+        }
+
         return Column(
-          children: [
-            // 时间戳显示 (Add timestamp display)
-            _buildTimestamp(msg.createdAt),
-            _buildChatBubble(
-              text: msg.content,
-              isMe: isMe,
-              avatar: isMe ? "👤" : widget.avatar,
-            ),
-          ],
+          children: [_buildTimestamp(msg.createdAt), contentBubble],
         );
       },
     );
   }
 
-  // Format and build timestamp
+  // --- 新增：分享卡片 UI ---
+  Widget _buildShareCard(ChatMessage msg, bool isMe) {
+    // 假设 msg.metadata 包含 post 数据，如果没有则使用 content 做保底
+    // 注意：ChatMessage 模型需要支持 metadata 字段解析，如果未在模型中定义，
+    // 这里可能需要调整或直接从 json 转换。
+    // 假定 ChatMessage 已有 dynamic metadata 字段。
+    final post = msg.metadata ?? {};
+    final String postContent = post['content'] ?? msg.content;
+    final bool isAnon = post['is_anonymous'] ?? true;
+    final String authorName = isAnon
+        ? "神秘路人"
+        : (post['profiles']?['username'] ?? "路人");
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 25),
+      child: Row(
+        mainAxisAlignment: isMe
+            ? MainAxisAlignment.end
+            : MainAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (!isMe) _buildAvatar(widget.avatar),
+          const SizedBox(width: 12),
+          GestureDetector(
+            onTap: () {
+              // 跳转回详情页
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (context) => PostDetailPage(post: post),
+                ),
+              );
+            },
+            child: Container(
+              width: 240,
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(width: 2.5, color: Colors.black),
+                boxShadow: const [
+                  BoxShadow(offset: Offset(4, 4), color: Colors.black),
+                ],
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(6),
+                        decoration: const BoxDecoration(
+                          color: Color(0xFFE0F2FE), // Light Blue
+                          shape: BoxShape.circle,
+                        ),
+                        child: const Icon(
+                          Icons.share,
+                          size: 14,
+                          color: Colors.blue,
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      const Text(
+                        "蛐蛐分享",
+                        style: TextStyle(
+                          color: Colors.grey,
+                          fontSize: 12,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const Divider(
+                    height: 20,
+                    thickness: 1.5,
+                    color: Colors.black12,
+                  ),
+                  Text(
+                    "“ $postContent ”",
+                    maxLines: 3,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w900,
+                      fontStyle: FontStyle.italic,
+                      height: 1.4,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      Text(
+                        "来自: $authorName",
+                        style: const TextStyle(
+                          fontSize: 10,
+                          color: Colors.grey,
+                        ),
+                      ),
+                      const Spacer(),
+                      const Icon(
+                        Icons.arrow_forward_ios,
+                        size: 10,
+                        color: Colors.grey,
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(width: 12),
+          if (isMe) _buildAvatar("👤"),
+        ],
+      ),
+    );
+  }
+
   Widget _buildTimestamp(DateTime time) {
     final hour = time.hour.toString().padLeft(2, '0');
     final minute = time.minute.toString().padLeft(2, '0');
@@ -188,7 +291,6 @@ abstract class BaseChatPageState<T extends BaseChatPage> extends State<T> {
       actions: [
         IconButton(
           icon: const Icon(Icons.more_horiz, color: Colors.black),
-          // Trigger the abstract method
           onPressed: onOpenSettings,
         ),
       ],

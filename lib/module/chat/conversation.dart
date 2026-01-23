@@ -49,6 +49,12 @@ class _ConversationPageState extends BaseChatPageState<ConversationPage> {
     final myId = supabase.auth.currentUser?.id;
     if (myId == null) return;
 
+    await supabase
+        .from('conversation_participants')
+        .update({'last_read_at': DateTime.now().toIso8601String()})
+        .eq('conversation_id', widget.conversationId)
+        .eq('user_id', myId);
+
     try {
       final data = await supabase
           .from('conversation_participants')
