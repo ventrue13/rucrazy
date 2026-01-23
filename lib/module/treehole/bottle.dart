@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'dart:math' as math;
 
 import '../../data.dart'; // 确保路径正确
+import 'bottle_detail.dart'; // 确保路径正确
 
 /// 漂流瓶交互状态枚举
 enum BottleInteraction {
@@ -30,13 +31,28 @@ class _BottlePageState extends State<BottlePage> with TickerProviderStateMixin {
   List<Map<String, dynamic>> myPublishedBottles = [];
   List<Map<String, dynamic>> myPickedBottles = [];
 
-  // 模拟的总数 (UI展示用)
   int totalBottles = 0;
+
+  // 1. 新增：动画控制器
+  late AnimationController _fishingController;
 
   @override
   void initState() {
     super.initState();
+    // 2. 修改：初始化动画控制器 (周期 1.5秒)
+    _fishingController = AnimationController(
+      duration: const Duration(milliseconds: 1500),
+      vsync: this,
+    );
     _fetchHistory();
+  }
+
+  @override
+  void dispose() {
+    // 3. 修改：销毁控制器
+    _fishingController.dispose();
+    _contentController.dispose();
+    super.dispose();
   }
 
   /// 获取历史记录 (新功能逻辑)
@@ -74,9 +90,11 @@ class _BottlePageState extends State<BottlePage> with TickerProviderStateMixin {
     }
   }
 
-  /// 打捞逻辑 (新功能逻辑)
+  /// 4. 修改：打捞逻辑 (增加动画控制 start/stop)
   void _handleFish() async {
     setState(() => _currentStatus = BottleInteraction.fishing);
+    _fishingController.repeat(); // 开始播放扩散动画循环
+
     final userId = supabase.auth.currentUser?.id;
 
     try {
@@ -91,6 +109,11 @@ class _BottlePageState extends State<BottlePage> with TickerProviderStateMixin {
           .limit(15);
 
       final List bottles = response;
+
+      // 停止并重置动画
+      _fishingController.stop();
+      _fishingController.reset();
+
       if (bottles.isNotEmpty) {
         final selected = bottles[math.Random().nextInt(bottles.length)];
 
@@ -108,7 +131,6 @@ class _BottlePageState extends State<BottlePage> with TickerProviderStateMixin {
           currentBottle = selected;
           _currentStatus = BottleInteraction.caught;
         });
-        // 刷新一下捡到的列表
         _fetchHistory();
       } else {
         setState(() => _currentStatus = BottleInteraction.idle);
@@ -119,6 +141,9 @@ class _BottlePageState extends State<BottlePage> with TickerProviderStateMixin {
         }
       }
     } catch (e) {
+      // 出错时也要停止动画
+      _fishingController.stop();
+      _fishingController.reset();
       setState(() => _currentStatus = BottleInteraction.idle);
       debugPrint("打捞错误: $e");
     }
@@ -455,7 +480,10 @@ class _BottlePageState extends State<BottlePage> with TickerProviderStateMixin {
   }
 
   Widget _buildHistoryList() {
-    // 使用 myPickedBottles 数据
+    // 决定显示哪种列表 (如果是"我的发布"，则不显示腐烂效果，且逻辑略有不同)
+    // 这里为了简化，我们假设历史视图主要展示"捡到的瓶子"，
+    // 或者你可以加个 Tab 切换 "我捡到的" 和 "我扔出的"。
+    // 基于上下文，myPickedBottles 是主要展示对象。
     final bottles = myPickedBottles;
 
     return ListView(
@@ -476,7 +504,7 @@ class _BottlePageState extends State<BottlePage> with TickerProviderStateMixin {
             border: Border.all(color: Colors.black, width: 1.5),
           ),
           child: const Text(
-            "提示：瓶中的字迹会随收集的时间增多而腐烂呢...",
+            "提示：点击卡片可查看详情。瓶中的字迹会随收集的时间增多而腐烂呢...",
             style: TextStyle(
               fontSize: 12,
               fontWeight: FontWeight.bold,
@@ -504,105 +532,121 @@ class _BottlePageState extends State<BottlePage> with TickerProviderStateMixin {
 
           bool isRotten = age > 30; // 超过30天显示腐烂警告
 
-          return Container(
-            margin: const EdgeInsets.only(bottom: 25),
-            padding: const EdgeInsets.all(20),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(30),
-              border: Border.all(width: 3, color: Colors.black),
-              boxShadow: const [
-                BoxShadow(offset: Offset(6, 6), color: Colors.black),
-              ],
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                // 头部：日期和保存天数
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(
-                      "捡到日期: ${pickedAt.toString().split(' ')[0]}",
-                      style: const TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.bold,
-                        color: Colors.black26,
-                      ),
-                    ),
-                    Text(
-                      "已保存 $age 天",
-                      style: const TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w900,
-                        color: Colors.orange,
-                      ),
-                    ),
-                  ],
+          return GestureDetector(
+            // --- 修改点：添加点击跳转 ---
+            onTap: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (context) => BottleDetailPage(
+                    bottle: b,
+                    isMine: false, // 既然是 picked list，就不是我写的
+                  ),
                 ),
-                const SizedBox(height: 15),
-
-                // 正文内容：带左侧蓝色装饰条和腐烂文字
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Container(
-                      width: 4,
-                      height: 60,
-                      decoration: BoxDecoration(
-                        color: Colors.blue.withValues(alpha: 0.1),
-                        borderRadius: BorderRadius.circular(2),
-                      ),
-                    ),
-                    const SizedBox(width: 15),
-                    Expanded(
-                      child: Text(
-                        "“ ${_applyRotText(b['content'] ?? '', age)} ”",
+              );
+            },
+            child: Container(
+              margin: const EdgeInsets.only(bottom: 25),
+              padding: const EdgeInsets.all(20),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(30),
+                border: Border.all(width: 3, color: Colors.black),
+                boxShadow: const [
+                  BoxShadow(offset: Offset(6, 6), color: Colors.black),
+                ],
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  // 头部：日期和保存天数
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        "捡到日期: ${pickedAt.toString().split(' ')[0]}",
                         style: const TextStyle(
-                          fontSize: 18,
+                          fontSize: 12,
                           fontWeight: FontWeight.bold,
-                          color: Color(0xFF4B5563),
-                          height: 1.5,
+                          color: Colors.black26,
                         ),
                       ),
-                    ),
-                  ],
-                ),
-
-                // 腐烂警告标识
-                if (isRotten) ...[
-                  const SizedBox(height: 15),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 5,
-                    ),
-                    decoration: BoxDecoration(
-                      color: Colors.red.withValues(alpha: 0.05),
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: const Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          Icons.warning_amber_rounded,
-                          size: 14,
-                          color: Colors.redAccent,
+                      Text(
+                        "已保存 $age 天",
+                        style: const TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w900,
+                          color: Colors.orange,
                         ),
-                        SizedBox(width: 5),
-                        Text(
-                          "内容已被腐烂了呢",
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w900,
-                            color: Colors.redAccent,
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 15),
+
+                  // 正文内容：带左侧蓝色装饰条和腐烂文字
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Container(
+                        width: 4,
+                        height: 60,
+                        decoration: BoxDecoration(
+                          color: Colors.blue.withValues(alpha: 0.1),
+                          borderRadius: BorderRadius.circular(2),
+                        ),
+                      ),
+                      const SizedBox(width: 15),
+                      Expanded(
+                        child: Text(
+                          "“ ${_applyRotText(b['content'] ?? '', age)} ”",
+                          maxLines: 2, // 列表页限制行数
+                          overflow: TextOverflow.ellipsis, // 超出省略
+                          style: const TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.bold,
+                            color: Color(0xFF4B5563),
+                            height: 1.5,
                           ),
                         ),
-                      ],
-                    ),
+                      ),
+                    ],
                   ),
+
+                  // 腐烂警告标识
+                  if (isRotten) ...[
+                    const SizedBox(height: 15),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 5,
+                      ),
+                      decoration: BoxDecoration(
+                        color: Colors.red.withValues(alpha: 0.05),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: const Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.warning_amber_rounded,
+                            size: 14,
+                            color: Colors.redAccent,
+                          ),
+                          SizedBox(width: 5),
+                          Text(
+                            "内容已被腐烂了呢",
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w900,
+                              color: Colors.redAccent,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
                 ],
-              ],
+              ),
             ),
           );
         }),
@@ -620,14 +664,25 @@ class _BottlePageState extends State<BottlePage> with TickerProviderStateMixin {
     );
   }
 
+  // 5. 修改：钓鱼图标构建函数 (实现放大+透明度渐变效果)
   Widget _buildFishingIcon() {
-    return const Column(
-      key: ValueKey("fishing"),
-      children: [
-        Text("🎣", style: TextStyle(fontSize: 120)),
-        SizedBox(height: 10),
-        CircularProgressIndicator(color: Colors.black, strokeWidth: 6),
-      ],
+    return AnimatedBuilder(
+      animation: _fishingController,
+      builder: (context, child) {
+        // value: 0.0 -> 1.0
+        return Opacity(
+          opacity: 1.0 - _fishingController.value, // 透明度：1 -> 0 (逐渐消失)
+          child: Transform.scale(
+            scale:
+                1.0 + (_fishingController.value * 0.8), // 大小：1.0 -> 1.8 (逐渐放大)
+            child: const Text(
+              "🎣",
+              key: ValueKey("fishing"),
+              style: TextStyle(fontSize: 120),
+            ),
+          ),
+        );
+      },
     );
   }
 
