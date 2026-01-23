@@ -90,11 +90,14 @@ class _MentalTrendPageState extends State<MentalTrendPage> {
         delay: const Duration(milliseconds: 10),
       );
 
-      final status = await Permission.storage.request();
-      if (!status.isGranted) {
-        _showSnackBar("Permission denied");
-        return;
+      void requestPermission() async {
+        Map<Permission, PermissionStatus> statuses = await [
+          Permission.photos,
+        ].request();
+        debugPrint("Permission statuses: $statuses");
       }
+
+      requestPermission();
 
       final result = await ImageGallerySaverPlus.saveImage(
         image,
@@ -102,7 +105,7 @@ class _MentalTrendPageState extends State<MentalTrendPage> {
         name: "mental_trend_${DateTime.now().millisecondsSinceEpoch}",
       );
 
-      _showSnackBar(result['isSuccess'] ? "Saved to gallery!" : "Save failed");
+      _showSnackBar(result['isSuccess'] ? "已保存到相册!" : "保存失败!");
     } catch (e) {
       debugPrint("Error generating poster: $e");
     }
