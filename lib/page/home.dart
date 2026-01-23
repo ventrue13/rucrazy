@@ -461,9 +461,10 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
-  /// 我疯了吗 按钮处理函数
+  /// Handler for the "Am I Crazy?" button
   void _handleCheckIn() async {
-    // 1. 目测 (Bottom Sheet)
+    // 1. Enter preliminary assessment (Navigates to MentalCheckPage)
+    // The dialog asking for professional assessment now pops up inside MentalCheckPage
     final checkInResult = await Navigator.push<Map<String, dynamic>>(
       context,
       MaterialPageRoute(
@@ -472,57 +473,52 @@ class _HomePageState extends State<HomePage> {
       ),
     );
 
-    // 2. 更新目测结果
+    // 2. Handle the result from the assessment page
     if (checkInResult == null || !mounted) return;
-    final newText = getCrazyText(checkInResult['val']);
 
-    await updateCrazyStats(checkInResult['val'], newText); // 更新最近疯值记录
+    // Extract preliminary value and user's choice for professional test
+    final int preVal = checkInResult['val'];
+    final bool wantProTest = checkInResult['wantProTest'] ?? false;
+
+    // 3. If user wants professional test, jump to QuizPage
+    if (wantProTest) {
+      if (!mounted) return;
+      final proScore = await Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (context) =>
+              const QuizPage(quizType: QuizType.mentalFatigue),
+        ),
+      );
+
+      // If user finished the quiz, update with the professional score
+      if (proScore != null && proScore is int) {
+        final newText = getCrazyText(proScore);
+        await updateCrazyStats(proScore, newText);
+
+        setState(() {
+          _crazyValue = proScore;
+          _statusText = newText;
+        });
+
+        if (!mounted) return;
+        showDialog(
+          context: context,
+          builder: (context) => CrazyResultDialog(finalValue: _crazyValue),
+        );
+        return; // Exit after pro assessment
+      }
+    }
+
+    // 4. If user chose "Direct View" or cancelled pro test, use preliminary result
+    final preText = getCrazyText(preVal);
+    await updateCrazyStats(preVal, preText);
 
     setState(() {
-      _crazyValue = checkInResult['val'];
-      _statusText = newText; // 这里使用目测选的文案
+      _crazyValue = preVal;
+      _statusText = preText;
     });
 
-    if (!mounted) return;
-    await Future.delayed(const Duration(milliseconds: 300));
-
-    // 3. 询问是否专业测试 (Dialog)
-    if (!mounted) return;
-    final bool? wantProTest = await showDialog<bool>(
-      context: context,
-      barrierDismissible: false,
-      builder: (context) => const ProAssessmentDialog(),
-    );
-
-    if (wantProTest != true) {
-      return;
-    }
-
-    // 4. 跳转测试页，等待返回分数
-    if (!mounted) return;
-    final proScore = await Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (context) => const QuizPage(quizType: QuizType.mentalFatigue),
-      ),
-    );
-
-    // 如果 proScore 为 null，说明用户中途点了返回键，没有做完
-    if (proScore == null) return;
-
-    // 在 _handleCheckIn 结尾更新数据库
-    if (proScore is int) {
-      final newText = getCrazyText(proScore);
-
-      await updateCrazyStats(proScore, newText);
-
-      setState(() {
-        _crazyValue = proScore;
-        _statusText = newText;
-      });
-    }
-
-    // 5. 只有在 (选了直接查看) OR (做完了测试) 时，才弹最终结果
     if (!mounted) return;
     showDialog(
       context: context,
