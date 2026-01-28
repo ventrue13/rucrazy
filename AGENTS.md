@@ -1,225 +1,125 @@
-# AGENTS.md
+# Agent Guidelines for this Repository
 
-This file contains guidelines and commands for agentic coding agents working on this Flutter project.
+This document orients agentic coding agents (and human contributors) to the mad Flutter app repository. It contains run/build/test commands, conventions, style rules, and practical guidance so agents can make safe, consistent edits.
 
-## Project Overview
+--
 
-**Project Name:** mad (CRAZY HUB)
-**Description:** A mental health and wellness app with features including mood tracking, chat, tree hole (anonymous posting), virtual pets, and daily fortune.
-**Framework:** Flutter with Dart SDK ^3.10.7
-**Backend:** Supabase
-**Main Package Dependencies:**
-- supabase_flutter: ^2.12.0
-- screenshot: ^3.0.0
-- image_gallery_saver_plus: ^4.0.1
-- permission_handler: ^12.0.1
-- intl: ^0.20.2
+1) Quick commands
 
-## Development Commands
+- Install dependencies: `flutter pub get`
+- Run app (debug): `flutter run` (specify device with `-d` if needed)
+- Run analyzer: `flutter analyze`
+- Run all tests: `flutter test`
+- Run a single test file: `flutter test test/path/to/file_test.dart`
+- Run a single test case (by name): `flutter test --name "partial test name"`
+- Format code: `dart format .` (run before committing)
+- Check outdated deps: `flutter pub outdated`
+- Upgrade deps: `flutter pub upgrade`
 
-### Build and Test Commands
-```bash
-# Install dependencies
-flutter pub get
+2) Recommended build/test flow for agents
 
-# Run the app in debug mode
-flutter run
+- Pull latest main branch and run `flutter pub get`.
+- Run `dart format .` and `flutter analyze`; fix warnings marked as errors.
+- Run `flutter test` or a targeted `flutter test test/..._test.dart` for the area you modified.
+- Commit with a clear message and the repo prefix convention (see commit rules below).
 
-# Build for production
-flutter build apk
-flutter build ios
+3) Commit & branch rules
 
-# Run tests
-flutter test
+- Branches: create feature branches for larger changes. Use `feature/` or `fix/` prefixes.
+- Commit message prefix: every automated-agent commit must start with the release tag provided by the maintainer. For this project use: `[v0.3.1/oc] ` then a short type(scope): description. Example:
+  - `[v0.3.1/oc] feat(onboarding): add profile onboarding UI`
+- Avoid amending commits unless explicitly requested.
 
-# Run a specific test file
-flutter test test/widget_test.dart
+4) File layout and import conventions
 
-# Analyze code for issues
-flutter analyze
+- Top-level layout:
+  - `lib/main.dart` — app entry and routing
+  - `lib/page/` — full-screen app pages
+  - `lib/module/` — feature modules and sub-pages
+  - `lib/model/` — data models mapping DB rows
+  - `lib/utils/` — pure helpers (e.g., `zodiac.dart`)
+  - `assets/` — static JSON, images, etc.
 
-# Check for outdated dependencies
-flutter pub outdated
+- Import ordering (three groups):
+  1. Dart SDK imports (e.g., `dart:async`, `dart:convert`)
+  2. Pub package imports (e.g., `package:flutter/...`) sorted alphabetically
+  3. Local relative imports (e.g., `../model/profile.dart`) sorted alphabetically
 
-# Upgrade dependencies
-flutter pub upgrade
-```
+- Use relative imports within `lib/` (not `package:`) for internal modules to keep editors fast.
 
-## Code Style Guidelines
+5) Formatting, types and null-safety
 
-### File Organization
-- **Main app entry:** `lib/main.dart`
-- **Pages:** `lib/page/` - Full-screen pages accessible via bottom navigation
-- **Modules:** `lib/module/` - Reusable components and feature modules
-- **Models:** `lib/model/` - Data models for Supabase tables and local data
-- **Utilities:** `lib/data.dart` - Global functions and Supabase client
+- Run `dart format .` for all code before committing.
+- Prefer immutable `final` fields where possible; use `const` for widgets and constructors.
+- Type annotations: prefer explicit types on public APIs and model fields. Use `Future<void>` for async functions without return.
+- Null safety: use nullable types `T?` for optional fields and guard with `if (value == null)` or `if (mounted)` before state updates.
 
-### Naming Conventions
-- **Files:** snake_case (e.g., `home_page.dart`, `chat_message.dart`)
-- **Classes:** PascalCase (e.g., `HomePage`, `ChatMessage`, `Conversation`)
-- **Variables/Functions:** camelCase (e.g., `userName`, `fetchUserData()`)
-- **Constants:** SCREAMING_SNAKE_CASE (e.g., `API_BASE_URL`)
-- **Private members:** Prefix with underscore (e.g., `_loadUserData()`, `_selectedIndex`)
+6) Naming conventions
 
-### Import Organization
-```dart
-// Flutter/Dart core imports
-import 'package:flutter/material.dart';
-import 'dart:async';
+- Files: snake_case (e.g., `profile_onboarding.dart`).
+- Classes: PascalCase (e.g., `ProfileOnboardingPage`).
+- Private members: prefix with underscore (e.g., `_loadData`).
+- Constants: SCREAMING_SNAKE_CASE or top-level `const kPrimaryColor` style.
 
-// Package imports
-import 'package:supabase_flutter/supabase_flutter.dart';
+7) Widgets and state
 
-// Local imports (relative)
-import '../page/home.dart';
-import '../model/chat.dart';
-import 'data.dart';
-```
+- Stateful widgets: expose `const` constructor and `createState()` pattern. Keep UI code readable by splitting into private helper widgets (`_buildHeader()`).
+- Always `dispose()` controllers (TextEditingController, AnimationController) in `dispose()`.
+- Check `mounted` before calling `setState()` in async callbacks.
 
-### Widget Structure
-```dart
-class MyWidget extends StatefulWidget {
-  const MyWidget({super.key}); // Always include super.key
+8) Error handling and logging
 
-  @override
-  State<MyWidget> createState() => _MyWidgetState();
-}
+- Use try/catch around async calls to Supabase and I/O. Log errors with `debugPrint("context: $e")`.
+- For user-facing errors show `ScaffoldMessenger.of(context).showSnackBar(...)` but avoid exposing raw exception text in production.
 
-class _MyWidgetState extends State<MyWidget> {
-  // State variables first
-  bool _isLoading = false;
-  String _data = '';
+9) Supabase usage patterns
 
-  @override
-  void initState() {
-    super.initState();
-    _loadData();
-  }
+- Use global `supabase` object from `lib/data.dart` for DB/storage/auth operations.
+- For optional single-row queries use `.maybeSingle()`; for expected single row use `.single()`.
+- Storage: store avatar URLs in `avatar_url` column and keep bucket name configurable. If bucket is private, use signed URLs via `createSignedUrl`.
 
-  // Private methods
-  Future<void> _loadData() async {
-    // Implementation
-  }
+10) Tests
 
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      body: SafeArea(
-        child: _buildBody(),
-      ),
-    );
-  }
+- Unit tests: put under `test/` with `_test.dart` suffix.
+- Use `flutter_test` and `testWidgets` for widget tests. Use `expect` and descriptive messages.
+- Run a single test file: `flutter test test/zodiac_test.dart`.
 
-  Widget _buildBody() {
-    // Build widget tree
-  }
-}
-```
+11) Linting and static analysis
 
-### Error Handling
-```dart
-try {
-  final result = await supabase.from('profiles').select().single();
-  setState(() => _data = result);
-} catch (e) {
-  debugPrint("Operation failed: $e"); // Use debugPrint for debug logs
-  if (mounted) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text("Error: $e")),
-    );
-  }
-}
-```
+- The repo includes `flutter_lints`. Run `flutter analyze` and fix issues before committing.
+- Treat `info` rules as guidance but fix `warning` and `error` level issues.
 
-### Asynchronous Patterns
-- Always check `if (mounted)` before calling `setState()` after async operations
-- Use `Future<void>` for async functions that don't return data
-- Handle null safety properly with nullable types and null checks
+12) Assets and localization
 
-### Supabase Integration
-- Use the global `supabase` instance from `data.dart`
-- Follow the existing table structure for consistency
-- Always handle authentication state changes properly
-- Use `.maybeSingle()` for optional queries, `.single()` for required queries
+- Register assets in `pubspec.yaml` under `flutter.assets`.
+- For region lists or large JSON, store under `assets/` and load with `rootBundle.loadString(...)`.
 
-### Styling Guidelines
-- Use consistent color palette: primary black/white theme with accent colors
-- Border radius: 24px for cards, 15-16px for buttons, 12px for small containers
-- Font weights: `FontWeight.w900` for titles, `FontWeight.bold` for emphasis
-- Standard padding: 20px for page padding, 24px for card padding
+13) Platform quirks
 
-### Database Models
-```dart
-class TableName {
-  final Type field;
-  final Type? nullableField;
+- Web: some native plugins (e.g., old image_cropper web versions) can cause build failures. Guard platform-specific code with kIsWeb checks and conditional imports when necessary.
+- Desktop: ensure Developer Mode / symlink support on Windows for plugin builds.
 
-  TableName({
-    required this.field,
-    this.nullableField,
-  });
+14) Cursor/Copilot rules
 
-  factory TableName.fromJson(Map<String, dynamic> json) {
-    return TableName(
-      field: json['field'],
-      nullableField: json['nullable_field'],
-    );
-  }
-}
-```
+- If `.cursor/rules/` or `.cursorrules` exist, follow them. No such rules were found in this repo.
+- If `.github/copilot-instructions.md` exists, follow its guidance; none found in this repository.
 
-### Navigation Patterns
-```dart
-// Page navigation
-Navigator.push(
-  context,
-  MaterialPageRoute(builder: (context) => const TargetPage()),
-);
+15) Security and privacy
 
-// Full-screen dialog
-Navigator.push(
-  context,
-  MaterialPageRoute(
-    builder: (context) => const DialogPage(),
-    fullscreenDialog: true,
-  ),
-);
+- Do not commit secrets (env files, keys). Use environment variables or CI secrets for publishing keys.
+- Verify bucket privacy rules for avatar storage.
 
-// Return data
-Navigator.of(context).pop(returnData);
-```
+16) Agent-specific safety
 
-## Testing
-- Use `flutter_test` package for widget and unit tests
-- Name test files with `_test.dart` suffix
-- Use descriptive test names following the pattern "what it does when condition"
-- Test widgets using `WidgetTester` and `testWidgets`
+- Agents must not run destructive git commands (no `git reset --hard`, no force pushes) unless explicitly authorized.
+- If making DB schema changes, prefer additive migrations (ADD COLUMN) and include rollback SQL.
 
-## Linting
-- Uses `flutter_lints` package for code quality
-- Configuration in `analysis_options.yaml`
-- Run `flutter analyze` before committing changes
-- Fix any lint warnings/errors before submitting PRs
+17) Example commit flow (for agents)
 
-## Specific Patterns Used
-- **Bottom Navigation:** Uses custom styled navigation with centered action button
-- **Authentication Flow:** Stream-based auth state management with onboarding flow
-- **Data Loading:** Async data fetching with loading states and error handling
-- **Modal Bottom Sheets:** For additional actions and forms
-- **Custom Dialogs:** Themed dialog boxes for user interactions
+- Make changes on a feature branch: `git checkout -b feature/onboarding`.
+- Run tests: `flutter test` and `dart format .`.
+- Stage files: `git add .` and commit with prefix: `git commit -m "[v0.3.1/oc] feat(onboarding): ..."`.
 
-## Key Features Implementation
-- **Points System:** User points stored in profiles table
-- **Mental Health Tracking:** Daily mood assessment with history
-- **Chat System:** Real-time messaging with Supabase realtime subscriptions
-- **Anonymous Posts:** Tree hole feature for anonymous sharing
-- **Gamification:** Virtual pets, mystery boxes, and daily fortune
+--
 
-## Best Practices
-- Always dispose controllers and listeners properly
-- Use `const` constructors where possible for performance
-- Implement proper null safety throughout the codebase
-- Use semantic widget names and proper accessibility features
-- Follow Material Design 3 guidelines for UI components
-- Implement proper error boundaries and user feedback
-- Use `debugPrint` instead of `print` for logging
+If you need this converted into a PR template, or want me to generate a CI workflow (GitHub Actions) that runs analyzer and tests on PRs, tell me and I will add it.

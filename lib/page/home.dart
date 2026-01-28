@@ -4,8 +4,8 @@ import '../module/vent.dart';
 import '../module/mental/trend.dart';
 import '../module/pets.dart';
 import '../module/mystery_box/mystery_box.dart';
-import '../module/treehole/treehole.dart';
 import '../module/mental/quiz.dart';
+import '../module/bottle/bottle.dart';
 import '../module/fortune.dart';
 import '../module/mental/check.dart';
 import '../data.dart';
@@ -19,7 +19,8 @@ import '../model/profile.dart';
 /// - Grid menu (Tree hole, Vent, Pets, Mystery box)
 /// - Daily fortune button
 class HomePage extends StatefulWidget {
-  const HomePage({super.key});
+  final VoidCallback? onOpenTreehole;
+  const HomePage({super.key, this.onOpenTreehole});
 
   @override
   State<HomePage> createState() => _HomePageState();
@@ -282,15 +283,15 @@ class _HomePageState extends State<HomePage> {
       childAspectRatio: 1.15,
       children: [
         _buildMenuCard(
-          title: "树洞",
-          sub: "TREE HOLE",
+          title: "漂流瓶",
+          sub: "DRIFT BOTTLE",
           subColor: const Color(0xFF60A5FA),
           icon: Icons.chat_bubble_outline_rounded,
           iconColor: const Color(0xFF60A5FA),
           onTap: () {
             Navigator.push(
               context,
-              MaterialPageRoute(builder: (context) => const TreeholePage()),
+              MaterialPageRoute(builder: (context) => const BottlePage()),
             );
           },
         ),

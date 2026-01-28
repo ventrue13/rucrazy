@@ -1,19 +1,19 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart'; // 需要在 pubspec.yaml 中添加 intl 依赖
-import 'post.dart';
-import 'bottle.dart';
+// 'post.dart' is used by other treehole modules; keep import when needed.
+import '../bottle/bottle.dart';
 import 'detail.dart';
 
 import '../../data.dart';
 
-class TreeholePage extends StatefulWidget {
-  const TreeholePage({super.key});
+class TreeholeContent extends StatefulWidget {
+  const TreeholeContent({super.key});
 
   @override
-  State<TreeholePage> createState() => _TreeholePageState();
+  TreeholeContentState createState() => TreeholeContentState();
 }
 
-class _TreeholePageState extends State<TreeholePage> {
+class TreeholeContentState extends State<TreeholeContent> {
   String selectedFilter = "全部";
   final List<String> filters = ["全部", "温和吐槽", "疯狂输出", "破防碎碎念", "日常打卡"];
   List<Map<String, dynamic>> _posts = [];
@@ -24,6 +24,9 @@ class _TreeholePageState extends State<TreeholePage> {
     super.initState();
     _fetchPosts();
   }
+
+  /// 供外部调用刷新
+  Future<void> fetchPosts() async => _fetchPosts();
 
   /// 格式化时间显示
   String _formatDateTime(String? timestamp) {
@@ -222,36 +225,32 @@ class _TreeholePageState extends State<TreeholePage> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: const Color(0xFFFDFDF0),
-      body: SafeArea(
-        child: Column(
-          children: [
-            const SizedBox(height: 10),
-            _buildHeader(),
-            const SizedBox(height: 20),
-            _buildFilterBar(),
-            const SizedBox(height: 10),
-            Expanded(
-              child: RefreshIndicator(
-                onRefresh: _fetchPosts,
-                child: _isLoading
-                    ? const Center(child: CircularProgressIndicator())
-                    : ListView.builder(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 20,
-                          vertical: 10,
-                        ),
-                        itemCount: _posts.length,
-                        itemBuilder: (context, index) =>
-                            _buildPostCard(_posts[index]),
+    return SafeArea(
+      child: Column(
+        children: [
+          // const SizedBox(height: 10),
+          // _buildHeader(),
+          const SizedBox(height: 20),
+          _buildFilterBar(),
+          const SizedBox(height: 10),
+          Expanded(
+            child: RefreshIndicator(
+              onRefresh: fetchPosts,
+              child: _isLoading
+                  ? const Center(child: CircularProgressIndicator())
+                  : ListView.builder(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 20,
+                        vertical: 10,
                       ),
-              ),
+                      itemCount: _posts.length,
+                      itemBuilder: (context, index) =>
+                          _buildPostCard(_posts[index]),
+                    ),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
-      floatingActionButton: _buildFab(),
     );
   }
 
@@ -360,41 +359,42 @@ class _TreeholePageState extends State<TreeholePage> {
     );
   }
 
-  Widget _buildHeader() {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 20),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          _buildSquareBtn(
-            Icons.arrow_back_ios_new,
-            () => Navigator.pop(context),
-          ),
-          const Column(
-            children: [
-              Text(
-                "蛐蛐 🦗",
-                style: TextStyle(fontSize: 24, fontWeight: FontWeight.w900),
-              ),
-              SizedBox(height: 4),
-              Divider(height: 4, thickness: 4, color: Colors.blueAccent),
-            ],
-          ),
-          _buildSquareBtn(
-            Icons.waves,
-            () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(builder: (context) => const BottlePage()),
-              );
-            },
-            bgColor: const Color(0xFF3B82F6),
-            iconColor: Colors.white,
-          ),
-        ],
-      ),
-    );
-  }
+  // 当 TreeholeContent 被嵌入在 Chat 页面时，顶部 Header 由 Chat 负责显示。
+  // 若将来需要独立页面，保留该方法以便复用。
+  // 如果 TreeholeContent 在未来需要独立页面时会使用到 Header。
+  // 当前嵌入 Chat 时，通常由 Chat 的 AppBar 负责显示标题，因此
+  // 该方法保留为可复用组件，允许按需启用而不会触发 unused_element 报告。
+  // ignore: unused_element
+  Widget _buildHeader() => Padding(
+    padding: const EdgeInsets.symmetric(horizontal: 20),
+    child: Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        _buildSquareBtn(Icons.arrow_back_ios_new, () => Navigator.pop(context)),
+        const Column(
+          children: [
+            Text(
+              "蛐蛐 🦗",
+              style: TextStyle(fontSize: 24, fontWeight: FontWeight.w900),
+            ),
+            SizedBox(height: 4),
+            Divider(height: 4, thickness: 4, color: Colors.blueAccent),
+          ],
+        ),
+        _buildSquareBtn(
+          Icons.waves,
+          () {
+            Navigator.push(
+              context,
+              MaterialPageRoute(builder: (context) => const BottlePage()),
+            );
+          },
+          bgColor: const Color(0xFF3B82F6),
+          iconColor: Colors.white,
+        ),
+      ],
+    ),
+  );
 
   Widget _buildFilterBar() {
     return SingleChildScrollView(
@@ -503,30 +503,8 @@ class _TreeholePageState extends State<TreeholePage> {
     );
   }
 
-  Widget _buildFab() {
-    return GestureDetector(
-      onTap: () async {
-        await Navigator.push(
-          context,
-          MaterialPageRoute(builder: (context) => const PostPage()),
-        );
-        _fetchPosts();
-      },
-      child: Container(
-        width: 65,
-        height: 65,
-        decoration: BoxDecoration(
-          color: Colors.white,
-          shape: BoxShape.circle,
-          border: Border.all(width: 3.5, color: Colors.black),
-          boxShadow: const [
-            BoxShadow(offset: Offset(5, 5), color: Colors.black),
-          ],
-        ),
-        child: const Icon(Icons.add, size: 35, color: Colors.black),
-      ),
-    );
-  }
+  // 发帖按钮在嵌入场景下由外层页面（如 ChatPage）提供，
+  // 保留此方法已被移除以消除未使用警告。
 
   Future<void> _toggleLike(Map<String, dynamic> post) async {
     final userId = supabase.auth.currentUser?.id;

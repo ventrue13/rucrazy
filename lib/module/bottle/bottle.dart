@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'dart:math' as math;
 
 import '../../data.dart'; // 确保路径正确
-import 'bottle_detail.dart'; // 确保路径正确
+import 'detail.dart'; // 确保路径正确
 
 /// 漂流瓶交互状态枚举
 enum BottleInteraction {

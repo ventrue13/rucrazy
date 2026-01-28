@@ -26,21 +26,36 @@ class CrazyHubApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Tests may pump this widget without running main(), so guard
+    // against Supabase not being initialized yet. If Supabase isn't
+    // ready, fall back to showing LoginPage to keep widget tests stable.
+    bool supabaseReady() {
+      try {
+        // Accessing Supabase.instance throws if not initialized
+        final _ = Supabase.instance;
+        return true;
+      } catch (_) {
+        return false;
+      }
+    }
+
     return MaterialApp(
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
         scaffoldBackgroundColor: const Color(0xFFFDFDF5),
         fontFamily: 'sans-serif',
       ),
-      home: StreamBuilder<AuthState>(
-        stream: supabase.auth.onAuthStateChange,
-        builder: (context, snapshot) {
-          if (snapshot.data?.session != null) {
-            return const MainNavigation(); // 已登录去首页
-          }
-          return const LoginPage(); // 未登录去登录页
-        },
-      ),
+      home: supabaseReady()
+          ? StreamBuilder<AuthState>(
+              stream: supabase.auth.onAuthStateChange,
+              builder: (context, snapshot) {
+                if (snapshot.data?.session != null) {
+                  return const MainNavigation(); // 已登录去首页
+                }
+                return const LoginPage(); // 未登录去登录页
+              },
+            )
+          : const LoginPage(),
     );
   }
 }
@@ -96,10 +111,19 @@ class _MainNavigationState extends State<MainNavigation> {
 
   @override
   Widget build(BuildContext context) {
+    final GlobalKey<ChatPageState> chatKey = GlobalKey<ChatPageState>();
+
     final List<Widget> pages = [
-      const HomePage(),
+      HomePage(
+        onOpenTreehole: () {
+          setState(() => _selectedIndex = 2);
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            chatKey.currentState?.activateTab('feed');
+          });
+        },
+      ),
       const HealingSpacePage(),
-      const ChatPage(),
+      ChatPage(key: chatKey, initialActiveTab: 'private'),
       ProfilePage(onBack: () => setState(() => _selectedIndex = 0)),
     ];
 

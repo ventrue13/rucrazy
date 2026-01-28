@@ -2,21 +2,38 @@ import 'package:flutter/material.dart';
 
 import '../module/chat/bot.dart';
 import '../module/chat/conversation.dart';
+import '../module/treehole/treehole.dart';
+import '../module/treehole/post.dart';
 import '../data.dart';
 
 class ChatPage extends StatefulWidget {
-  const ChatPage({super.key});
+  final String initialActiveTab;
+  const ChatPage({super.key, this.initialActiveTab = 'private'});
 
   @override
-  State<ChatPage> createState() => _ChatPageState();
+  State<ChatPage> createState() => ChatPageState();
 }
 
-class _ChatPageState extends State<ChatPage> {
+class ChatPageState extends State<ChatPage> {
   bool _isFirstTime = true;
-  String _activeTab = "private";
+  late String _activeTab;
 
   // 用于手动触发刷新或本地状态暂存（针对置顶等即时操作）
   final Map<String, bool> _localPinnedStatus = {};
+  final GlobalKey<TreeholeContentState> _treeholeKey =
+      GlobalKey<TreeholeContentState>();
+
+  @override
+  void initState() {
+    super.initState();
+    _activeTab = widget.initialActiveTab;
+  }
+
+  // 允许外部通过 GlobalKey 控制切换 tab
+  void activateTab(String tab) {
+    if (!mounted) return;
+    setState(() => _activeTab = tab);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -26,6 +43,24 @@ class _ChatPageState extends State<ChatPage> {
         duration: const Duration(milliseconds: 500),
         child: _isFirstTime ? _buildWelcomeView() : _buildListView(),
       ),
+      floatingActionButton: _isFirstTime
+          ? null
+          : (_activeTab == 'feed'
+                ? FloatingActionButton(
+                    backgroundColor: Colors.black,
+                    onPressed: () async {
+                      await Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (context) => const PostPage(),
+                        ),
+                      );
+                      // 刷新树洞列表
+                      _treeholeKey.currentState?.fetchPosts();
+                    },
+                    child: const Icon(Icons.add),
+                  )
+                : null),
     );
   }
 
@@ -110,6 +145,12 @@ class _ChatPageState extends State<ChatPage> {
             child: Row(
               children: [
                 _buildTabItem(
+                  "朋友圈",
+                  _activeTab == "feed",
+                  () => setState(() => _activeTab = "feed"),
+                ),
+                const SizedBox(width: 20),
+                _buildTabItem(
                   "私聊",
                   _activeTab == "private",
                   () => setState(() => _activeTab = "private"),
@@ -138,6 +179,8 @@ class _ChatPageState extends State<ChatPage> {
 
   Widget _buildCurrentList() {
     switch (_activeTab) {
+      case 'feed':
+        return TreeholeContent(key: _treeholeKey);
       case "private":
         return _buildConversationList('private');
       case "group":

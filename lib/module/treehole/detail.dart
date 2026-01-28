@@ -564,7 +564,8 @@ class _ShareBottomSheetState extends State<_ShareBottomSheet> {
                 : ListView.separated(
                     scrollDirection: Axis.horizontal,
                     itemCount: _recentConversations.length,
-                    separatorBuilder: (_, __) => const SizedBox(width: 15),
+                    separatorBuilder: (context, index) =>
+                        const SizedBox(width: 15),
                     itemBuilder: (context, index) {
                       final item = _recentConversations[index];
                       final conv = item['conversation'] as Map<String, dynamic>;
