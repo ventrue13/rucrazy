@@ -8,6 +8,7 @@ import 'page/profile.dart';
 import 'login.dart'; // 导入登录页
 import 'module/chat/bot.dart';
 import 'data.dart';
+import 'page/profile_onboarding.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -70,21 +71,26 @@ class _MainNavigationState extends State<MainNavigation> {
 
       final profile = await supabase
           .from('profiles')
-          .select('username')
+          .select('profile_completed, username')
           .eq('id', user.id)
           .maybeSingle();
 
       if (!mounted) return;
 
-      // 如果资料不全（username 为空），跳转到 Onboarding 页面
-      if (profile == null || profile['username'] == null) {
-        Navigator.push(
+      final completed =
+          profile != null && (profile['profile_completed'] == true);
+
+      // 如果资料不全（profile_completed 不为 true），跳转到 ProfileOnboarding 页面
+      if (!completed) {
+        await Navigator.push(
           context,
-          MaterialPageRoute(builder: (context) => const OnboardingView()),
+          MaterialPageRoute(
+            builder: (context) => const ProfileOnboardingPage(),
+          ),
         );
       }
     } catch (e) {
-      debugPrint("Profile check failed: $e");
+      debugPrint('Profile check failed: $e');
     }
   }
 
