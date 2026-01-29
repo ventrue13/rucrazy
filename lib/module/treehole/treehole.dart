@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart'; // 需要在 pubspec.yaml 中添加 intl 依赖
+import 'package:flutter/services.dart';
 // 'post.dart' is used by other treehole modules; keep import when needed.
 import '../bottle/bottle.dart';
 import 'detail.dart';
@@ -18,11 +19,101 @@ class TreeholeContentState extends State<TreeholeContent> {
   final List<String> filters = ["全部", "温和吐槽", "疯狂输出", "破防碎碎念", "日常打卡"];
   List<Map<String, dynamic>> _posts = [];
   bool _isLoading = true;
+  // Local cache to track friend requests we've sent (to reflect UI immediately)
+  final Map<String, bool> _sentFriendRequests = {};
 
   @override
   void initState() {
     super.initState();
     _fetchPosts();
+  }
+
+  Future<void> _showReportDialog({
+    required String targetType,
+    required String targetId,
+  }) async {
+    final reasons = ['Spam', 'Harassment', 'Inappropriate', 'Other'];
+    String selected = reasons[0];
+    final detailsCtrl = TextEditingController();
+    final reporterId = supabase.auth.currentUser?.id;
+    if (reporterId == null) return;
+
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('举报内容'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            StatefulBuilder(
+              builder: (context, setState) {
+                return Column(
+                  children: [
+                    DropdownButton<String>(
+                      value: selected,
+                      items: reasons
+                          .map(
+                            (r) => DropdownMenuItem(value: r, child: Text(r)),
+                          )
+                          .toList(),
+                      onChanged: (v) =>
+                          setState(() => selected = v ?? selected),
+                    ),
+                    TextField(
+                      controller: detailsCtrl,
+                      decoration: const InputDecoration(hintText: '补充说明 (可选)'),
+                    ),
+                  ],
+                );
+              },
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('取消'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('提交'),
+          ),
+        ],
+      ),
+    );
+
+    if (ok != true) return;
+
+    try {
+      if (!mounted) return;
+      await supabase.from('reports').insert({
+        'reporter_id': reporterId,
+        'target_type': targetType,
+        'target_id': targetId,
+        'reason': selected,
+        'details': detailsCtrl.text.trim(),
+        'status': 'open',
+        'created_at': DateTime.now().toIso8601String(),
+      });
+      // If we just reported a post that's in the current list, mark it locally
+      if (!mounted) return;
+      setState(() {
+        for (var p in _posts) {
+          try {
+            if (p['id']?.toString() == targetId) p['isReported'] = true;
+          } catch (_) {}
+        }
+      });
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('已收到举报，我们会尽快处理')));
+    } catch (e) {
+      debugPrint('report failed: $e');
+      if (mounted)
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('提交失败，请稍后重试')));
+    }
   }
 
   /// 供外部调用刷新
@@ -111,33 +202,104 @@ class TreeholeContentState extends State<TreeholeContent> {
               ),
             ),
             const SizedBox(height: 25),
-            GestureDetector(
-              onTap: () {
-                Navigator.pop(context);
-                ScaffoldMessenger.of(
-                  context,
-                ).showSnackBar(const SnackBar(content: Text("已发送好友请求")));
-              },
-              child: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 25,
-                  vertical: 12,
-                ),
-                decoration: BoxDecoration(
-                  color: Colors.black,
-                  borderRadius: BorderRadius.circular(15),
-                  boxShadow: const [
-                    BoxShadow(offset: Offset(4, 4), color: Colors.blueAccent),
-                  ],
-                ),
-                child: const Text(
-                  "添加好友",
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontWeight: FontWeight.w900,
+            Builder(
+              builder: (context) {
+                final receiverId = profile['id']?.toString();
+                final alreadySent =
+                    receiverId != null &&
+                    _sentFriendRequests[receiverId] == true;
+                return GestureDetector(
+                  onTap: alreadySent
+                      ? null
+                      : () async {
+                          final myId = supabase.auth.currentUser?.id;
+                          if (myId == null) return;
+                          final receiver = profile['id']?.toString();
+                          if (myId == receiver) {
+                            Navigator.pop(context);
+                            if (mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(content: Text("不能添加自己为好友")),
+                              );
+                            }
+                            return;
+                          }
+                          Navigator.pop(context); // close profile dialog
+                          // Capture messenger to avoid using BuildContext across async gaps
+                          final messenger = ScaffoldMessenger.of(context);
+                          messenger.showSnackBar(
+                            const SnackBar(content: Text("发送中...")),
+                          );
+                          try {
+                            if (receiver == null) return;
+                            final existing = await supabase
+                                .from('friend_requests')
+                                .select()
+                                .match({
+                                  'sender_id': myId,
+                                  'receiver_id': receiver,
+                                })
+                                .maybeSingle();
+                            if (existing != null &&
+                                existing['status'] == 'pending') {
+                              messenger.showSnackBar(
+                                const SnackBar(content: Text("请求已发送，等待对方处理")),
+                              );
+                              if (receiver != null) {
+                                setState(() {
+                                  _sentFriendRequests[receiver] = true;
+                                });
+                              }
+                              return;
+                            }
+                            await supabase.from('friend_requests').insert({
+                              'sender_id': myId,
+                              'receiver_id': receiver,
+                              'status': 'pending',
+                              'created_at': DateTime.now().toIso8601String(),
+                            });
+                            if (receiver != null) {
+                              setState(() {
+                                _sentFriendRequests[receiver] = true;
+                              });
+                            }
+                            messenger.showSnackBar(
+                              const SnackBar(content: Text("好友请求已发送")),
+                            );
+                          } catch (e) {
+                            debugPrint("send friend request failed: $e");
+                            if (mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(content: Text("发送失败，请稍后重试")),
+                              );
+                            }
+                          }
+                        },
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 25,
+                      vertical: 12,
+                    ),
+                    decoration: BoxDecoration(
+                      color: Colors.black,
+                      borderRadius: BorderRadius.circular(15),
+                      boxShadow: const [
+                        BoxShadow(
+                          offset: Offset(4, 4),
+                          color: Colors.blueAccent,
+                        ),
+                      ],
+                    ),
+                    child: Text(
+                      alreadySent ? '已发送' : '添加好友',
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.w900,
+                      ),
+                    ),
                   ),
-                ),
-              ),
+                );
+              },
             ),
           ],
         ),
@@ -202,12 +364,32 @@ class TreeholeContentState extends State<TreeholeContent> {
                             style: const TextStyle(fontWeight: FontWeight.bold),
                           ),
                           subtitle: Text(comment['content']),
-                          trailing: Text(
-                            _formatDateTime(comment['created_at']),
-                            style: const TextStyle(
-                              fontSize: 10,
-                              color: Colors.grey,
-                            ),
+                          trailing: PopupMenuButton<String>(
+                            onSelected: (v) {
+                              if (v == 'report') {
+                                _showReportDialog(
+                                  targetType: 'comment',
+                                  targetId: comment['id'].toString(),
+                                );
+                              } else if (v == 'copy') {
+                                Clipboard.setData(
+                                  ClipboardData(text: comment['content']),
+                                );
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  const SnackBar(content: Text('已复制评论内容')),
+                                );
+                              }
+                            },
+                            itemBuilder: (context) => [
+                              const PopupMenuItem(
+                                value: 'report',
+                                child: Text('举报'),
+                              ),
+                              const PopupMenuItem(
+                                value: 'copy',
+                                child: Text('复制'),
+                              ),
+                            ],
                           ),
                         );
                       },
@@ -340,6 +522,20 @@ class TreeholeContentState extends State<TreeholeContent> {
                       ),
                     ),
                   ),
+                if (post['isReported'] == true)
+                  Padding(
+                    padding: const EdgeInsets.only(left: 8.0),
+                    child: Row(
+                      children: const [
+                        Icon(Icons.flag, color: Colors.orange, size: 14),
+                        SizedBox(width: 6),
+                        Text(
+                          '已举报',
+                          style: TextStyle(fontSize: 12, color: Colors.orange),
+                        ),
+                      ],
+                    ),
+                  ),
               ],
             ),
             const SizedBox(height: 15),
@@ -439,6 +635,27 @@ class TreeholeContentState extends State<TreeholeContent> {
     return Row(
       mainAxisAlignment: MainAxisAlignment.end,
       children: [
+        // Post menu button (share/report/copy)
+        PopupMenuButton<String>(
+          onSelected: (v) {
+            if (v == 'report') {
+              _showReportDialog(
+                targetType: 'post',
+                targetId: post['id'].toString(),
+              );
+            } else if (v == 'copy') {
+              Clipboard.setData(ClipboardData(text: post['content'] ?? ''));
+              ScaffoldMessenger.of(
+                context,
+              ).showSnackBar(const SnackBar(content: Text('已复制内容')));
+            }
+          },
+          itemBuilder: (context) => const [
+            PopupMenuItem(value: 'report', child: Text('举报')),
+            PopupMenuItem(value: 'copy', child: Text('复制')),
+          ],
+        ),
+        const SizedBox(width: 8),
         _buildInteraction(
           post['isLiked'] ? Icons.favorite : Icons.favorite_border,
           post['like_count'].toString(),
@@ -579,6 +796,10 @@ class TreeholeContentState extends State<TreeholeContent> {
                     .eq('id', post['id']);
               } catch (e) {
                 debugPrint("Error adding comment: $e");
+                ScaffoldMessenger.of(
+                  context,
+                ).showSnackBar(const SnackBar(content: Text('发送失败，请稍后重试')));
+                return; // keep sheet open and preserve text
               }
               controller.clear();
               if (!mounted) return;

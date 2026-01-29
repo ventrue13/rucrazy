@@ -195,25 +195,23 @@ class ChatPageState extends State<ChatPage> {
   Widget _buildConversationList(String type) {
     final myId = supabase.auth.currentUser?.id;
     if (myId == null) return const SizedBox();
-
-    // 监听参与者表，包含 is_pinned 状态
-    final stream = supabase
+    // 1) stream participant rows for current user
+    final participantsStream = supabase
         .from('conversation_participants')
         .stream(primaryKey: ['conversation_id', 'user_id'])
-        .eq('user_id', myId)
-        .order('is_pinned', ascending: false);
+        .eq('user_id', myId);
 
     return StreamBuilder<List<Map<String, dynamic>>>(
-      stream: stream,
-      builder: (context, snapshot) {
-        if (!snapshot.hasData) {
+      stream: participantsStream,
+      builder: (context, pSnap) {
+        if (!pSnap.hasData) {
           return const Center(
             child: CircularProgressIndicator(color: Colors.black),
           );
         }
 
-        // 合并本地乐观状态和远程状态
-        final List<Map<String, dynamic>> data = snapshot.data!.map((item) {
+        // merge local optimistic pinned states
+        final participants = pSnap.data!.map((item) {
           final convId = item['conversation_id'];
           if (_localPinnedStatus.containsKey(convId)) {
             return {...item, 'is_pinned': _localPinnedStatus[convId]};
@@ -221,72 +219,131 @@ class ChatPageState extends State<ChatPage> {
           return item;
         }).toList();
 
-        // 重新排序，确保置顶项在最前
-        data.sort((a, b) {
-          final aPinned = a['is_pinned'] == true ? 1 : 0;
-          final bPinned = b['is_pinned'] == true ? 1 : 0;
-          return bPinned.compareTo(aPinned);
-        });
-
-        return ListView.builder(
-          padding: const EdgeInsets.symmetric(horizontal: 20),
-          itemCount: data.length + (type == 'private' ? 1 : 0),
-          itemBuilder: (context, index) {
-            if (type == 'private' && index == 0) {
-              return Padding(
-                padding: const EdgeInsets.only(bottom: 20),
-                child: _buildChatItem(
-                  name: "卡皮巴拉",
-                  msg: "今天情绪也很稳定呢...",
-                  time: "12:00",
-                  avatar: "🐹",
-                  onTap: () => Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (context) =>
-                          const ChatBotPage(name: "卡皮巴拉", avatar: "🐹"),
+        // If no conversations yet
+        if (participants.isEmpty) {
+          if (type == 'private') {
+            // show bot entry only for private
+            return ListView(
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              children: [
+                const SizedBox(height: 12),
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 20),
+                  child: _buildChatItem(
+                    name: "卡皮巴拉",
+                    msg: "今天情绪也很稳定呢...",
+                    time: "12:00",
+                    avatar: "🐹",
+                    unreadCount: 0,
+                    onTap: () => Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (context) =>
+                            const ChatBotPage(name: "卡皮巴拉", avatar: "🐹"),
+                      ),
                     ),
+                    onLongPress: (_) {},
                   ),
-                  onLongPress: (_) {},
                 ),
+              ],
+            );
+          }
+          return _buildEmptyState("没有会话", "暂时没有会话，去添加好友吧~");
+        }
+
+        // collect conversation ids
+        final convIds = participants
+            .map((p) => p['conversation_id'] as String)
+            .toSet()
+            .toList();
+
+        // 2) subscribe to conversations table and filter client-side by convIds
+        final convStream = supabase
+            .from('conversations')
+            .stream(primaryKey: ['id'])
+            .order('updated_at', ascending: false)
+            .map(
+              (data) => data.where((c) => convIds.contains(c['id'])).toList(),
+            );
+
+        return StreamBuilder<List<Map<String, dynamic>>>(
+          stream: convStream,
+          builder: (context, cSnap) {
+            if (!cSnap.hasData) {
+              return const Center(
+                child: CircularProgressIndicator(color: Colors.black),
               );
             }
 
-            final participantData = data[type == 'private' ? index - 1 : index];
-            final conversationId = participantData['conversation_id'];
-            final isPinned = participantData['is_pinned'] ?? false;
+            final convs = cSnap.data!;
+            final convMap = {for (var c in convs) c['id'] as String: c};
 
-            return FutureBuilder<Map<String, dynamic>?>(
-              future: supabase
-                  .from('conversations')
-                  .select()
-                  .eq('id', conversationId)
-                  .eq('type', type)
-                  .maybeSingle(),
-              builder: (context, convSnap) {
-                if (!convSnap.hasData || convSnap.data == null) {
-                  return const SizedBox();
-                }
-                final conv = convSnap.data!;
+            // build merged list
+            final merged = participants.map((p) {
+              final id = p['conversation_id'] as String;
+              final conv = convMap[id] ?? {};
+              return {
+                'id': id,
+                'is_pinned': p['is_pinned'] ?? false,
+                'unread_count': p['unread_count'] ?? 0,
+                'alias': p['alias'],
+                'name':
+                    p['alias'] ??
+                    conv['name'] ??
+                    (type == 'private' ? '私聊' : '群聊'),
+                'avatar_url': conv['avatar_url'],
+                'last_message': conv['last_message'],
+                'updated_at': conv['updated_at'],
+                'type': conv['type'] ?? type,
+              };
+            }).toList();
+
+            // sort: pinned first, then updated_at desc
+            merged.sort((a, b) {
+              final aPinned = (a['is_pinned'] == true) ? 1 : 0;
+              final bPinned = (b['is_pinned'] == true) ? 1 : 0;
+              if (aPinned != bPinned) return bPinned.compareTo(aPinned);
+              final aTime = a['updated_at'] != null
+                  ? DateTime.parse(a['updated_at'])
+                  : DateTime.fromMillisecondsSinceEpoch(0);
+              final bTime = b['updated_at'] != null
+                  ? DateTime.parse(b['updated_at'])
+                  : DateTime.fromMillisecondsSinceEpoch(0);
+              return bTime.compareTo(aTime);
+            });
+
+            return ListView.builder(
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              itemCount: merged.length,
+              itemBuilder: (context, index) {
+                final item = merged[index];
+                final conversationId = item['id'] as String;
+                final isPinned = item['is_pinned'] == true;
+                final unread = (item['unread_count'] ?? 0) as int;
 
                 return Padding(
                   padding: const EdgeInsets.only(bottom: 20),
                   child: _buildChatItem(
-                    name: conv['name'] ?? "未知会话",
-                    msg: conv['last_message'] ?? "暂无消息",
-                    time: _formatTime(DateTime.parse(conv['updated_at'])),
+                    name: item['name'] as String,
+                    msg: (item['last_message'] ?? '暂无消息') as String,
+                    time: item['updated_at'] != null
+                        ? _formatTime(DateTime.parse(item['updated_at']))
+                        : '',
                     avatar:
-                        conv['avatar_url'] ?? (type == 'private' ? "👤" : "🔥"),
+                        item['avatar_url'] ??
+                        (item['type'] == 'private' ? "👤" : "🔥"),
                     isPinned: isPinned,
+                    unreadCount: unread,
+                    alias: item['alias'] as String?,
                     onTap: () => Navigator.push(
                       context,
                       MaterialPageRoute(
                         builder: (context) => ConversationPage(
-                          name: conv['name'],
+                          name: item['name'] as String,
                           avatar:
-                              conv['avatar_url'] ??
-                              (type == 'private' ? "👤" : "🔥"),
-                          conversationId: conv['id'],
+                              item['avatar_url'] ??
+                              (item['type'] == 'private' ? "👤" : "🔥"),
+                          conversationId: conversationId,
                         ),
                       ),
                     ),
@@ -431,6 +488,8 @@ class ChatPageState extends State<ChatPage> {
     required String time,
     required String avatar,
     bool isPinned = false,
+    int unreadCount = 0,
+    String? alias,
     required VoidCallback onTap,
     required Function(LongPressStartDetails) onLongPress,
   }) {
@@ -491,6 +550,20 @@ class ChatPageState extends State<ChatPage> {
                               fontWeight: FontWeight.w900,
                             ),
                           ),
+                          if (alias != null &&
+                              alias.isNotEmpty &&
+                              alias != name)
+                            Padding(
+                              padding: const EdgeInsets.only(left: 8),
+                              child: Text(
+                                "(${alias})",
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  color: Colors.grey,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                            ),
                           if (isPinned)
                             const Padding(
                               padding: EdgeInsets.only(left: 6),
@@ -502,13 +575,40 @@ class ChatPageState extends State<ChatPage> {
                             ),
                         ],
                       ),
-                      Text(
-                        time,
-                        style: const TextStyle(
-                          color: Colors.grey,
-                          fontSize: 12,
-                          fontWeight: FontWeight.bold,
-                        ),
+                      Row(
+                        children: [
+                          Text(
+                            time,
+                            style: const TextStyle(
+                              color: Colors.grey,
+                              fontSize: 12,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                          if (unreadCount > 0) ...[
+                            const SizedBox(width: 8),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 6,
+                                vertical: 2,
+                              ),
+                              decoration: BoxDecoration(
+                                color: Colors.red,
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              child: Text(
+                                unreadCount > 99
+                                    ? '99+'
+                                    : unreadCount.toString(),
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ],
                       ),
                     ],
                   ),
@@ -731,9 +831,26 @@ class ChatPageState extends State<ChatPage> {
             .from('friend_requests')
             .update({'status': 'accepted'})
             .eq('id', requestId);
+
+        // fetch sender profile to populate conversation display name/avatar
+        final profile = await supabase
+            .from('profiles')
+            .select('username, avatar_url')
+            .eq('id', senderId)
+            .maybeSingle();
+
+        final convName = profile != null && profile['username'] != null
+            ? profile['username']
+            : '私聊';
+        final convAvatar = profile != null ? profile['avatar_url'] : null;
+
         final convRes = await supabase
             .from('conversations')
-            .insert({'type': 'private', 'name': '私聊'})
+            .insert({
+              'type': 'private',
+              'name': convName,
+              if (convAvatar != null) 'avatar_url': convAvatar,
+            })
             .select()
             .single();
         await supabase.from('conversation_participants').insert([

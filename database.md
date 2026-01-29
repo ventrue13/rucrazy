@@ -1,302 +1,214 @@
-# Database structure
+# Supabase Database Schema
 
-We use Supabase as our backend database solution. Below are the details of our database structure.
+-- WARNING: This schema is for context only and is not meant to be run.
+-- Table order and constraints may not be valid for execution.
 
-> [!NOTE]
-> For AI Agents: Do not modify this file unless EXPLICITLY instructed to do so in the task description.
-> This file is useful for understanding the backend API.
-> If you want to change any of these tables, please directly tell me to do so, instead of modifying this file
-> (which will not have any effect to our backend) and specify the changes needed.
-> In general, it's recommended to only add columns or tables, not remove or modify existing structures, to
-> avoid breaking existing functionality. If you need to make breaking changes, please specify them clearly.
-> Thanks!
-
-## Table: profiles
-
-```sql
-create table public.profiles (
-  id uuid not null,
-  email text null,
-  username text null,
-  avatar_url text null,
-  bio text null,
-  gender text null,
-  level integer null default 1,
-  settings jsonb null default '{}'::jsonb,
-  active_pet_id uuid null,
-  stats_post_count integer null default 0,
-  stats_friend_count integer null default 0,
-  stats_group_count integer null default 0,
-  stats_bottle_thrown integer null default 0,
-  consult_count integer null default 0,
-  last_consult_at timestamp with time zone null,
-  last_sign_in_at timestamp with time zone null,
-  recent_crazy_stats jsonb null default '[]'::jsonb,
-  today_fortune jsonb null default '{}'::jsonb,
-  created_at timestamp with time zone null default now(),
-  updated_at timestamp with time zone null default now(),
-  constraint profiles_pkey primary key (id),
-  constraint fk_active_pet foreign KEY (active_pet_id) references user_pets (id) on delete set null,
-  constraint profiles_id_fkey foreign KEY (id) references auth.users (id) on delete CASCADE
-) TABLESPACE pg_default;
-
-create trigger update_profiles_updated_at BEFORE
-update on profiles for EACH row
-execute FUNCTION update_updated_at_column ();
-```
-
-## Table: quiz_definitions
-
-```sql
-create table public.quiz_definitions (
-  id serial not null,
-  title text not null,
-  question_count integer null default 0,
-  content_json jsonb not null,
-  is_active boolean null default true,
-  created_at timestamp with time zone null default now(),
-  constraint quiz_definitions_pkey primary key (id)
-) TABLESPACE pg_default;
-```
-
-## Table: ququ_posts
-
-```sql
-create table public.ququ_posts (
-  id bigserial not null,
-  user_id uuid null,
-  content text not null,
-  images text[] null default '{}'::text[],
-  is_anonymous boolean null default false,
-  like_count integer null default 0,
-  view_count integer null default 0,
-  comment_count integer null default 0,
-  expires_at timestamp with time zone null,
-  created_at timestamp with time zone null default now(),
-  tag text null,
-  constraint ququ_posts_pkey primary key (id),
-  constraint ququ_posts_user_id_fkey foreign KEY (user_id) references profiles (id) on delete CASCADE
-) TABLESPACE pg_default;
-```
-
-## Table: user_blocks
-
-```sql
-create table public.user_blocks (
-  blocker_id uuid not null,
-  blocked_id uuid not null,
-  created_at timestamp with time zone null default now(),
-  constraint user_blocks_pkey primary key (blocker_id, blocked_id),
-  constraint user_blocks_blocked_id_fkey foreign KEY (blocked_id) references profiles (id),
-  constraint user_blocks_blocker_id_fkey foreign KEY (blocker_id) references auth.users (id)
-) TABLESPACE pg_default;
-```
-
-## Table: user_pets
-
-```sql
-create table public.user_pets (
-  id uuid not null default extensions.uuid_generate_v4 (),
-  user_id uuid null,
-  pet_type_id text null,
-  nickname text null,
-  hunger integer null default 80,
-  happiness integer null default 80,
-  level integer null default 1,
-  created_at timestamp with time zone null default now(),
-  updated_at timestamp with time zone null default now(),
-  constraint user_pets_pkey primary key (id),
-  constraint user_pets_pet_type_id_fkey foreign KEY (pet_type_id) references pet_config (id),
-  constraint user_pets_user_id_fkey foreign KEY (user_id) references profiles (id) on delete CASCADE
-) TABLESPACE pg_default;
-
-create trigger update_user_pets_updated_at BEFORE
-update on user_pets for EACH row
-execute FUNCTION update_updated_at_column ();
-```
-
-## Table: user_quiz_logs
-
-```sql
-create table public.user_quiz_logs (
-  id bigserial not null,
-  user_id uuid null,
-  quiz_id integer null,
-  score integer not null,
-  analysis_result text null,
-  created_at timestamp with time zone null default now(),
-  constraint user_quiz_logs_pkey primary key (id),
-  constraint user_quiz_logs_quiz_id_fkey foreign KEY (quiz_id) references quiz_definitions (id),
-  constraint user_quiz_logs_user_id_fkey foreign KEY (user_id) references profiles (id) on delete CASCADE
-) TABLESPACE pg_default;
-```
-
-## Table: user_rewards_log
-
-```sql
-create table public.user_rewards_log (
-  id bigserial not null,
-  user_id uuid null,
-  reward_id integer null,
-  created_at timestamp with time zone null default now(),
-  constraint user_rewards_log_pkey primary key (id),
-  constraint user_rewards_log_reward_id_fkey foreign KEY (reward_id) references blind_box_rewards (id),
-  constraint user_rewards_log_user_id_fkey foreign KEY (user_id) references profiles (id) on delete CASCADE
-) TABLESPACE pg_default;
-```
-
-## Table: blind_box_rewards
-
-```sql
-create table public.blind_box_rewards (
-  id serial not null,
-  name text not null,
-  type text not null,
-  probability real not null,
-  content text null,
-  image_url text null,
-  constraint blind_box_rewards_pkey primary key (id)
-) TABLESPACE pg_default;
-```
-
-## Table: conversation_participants
-
-```sql
-create table public.conversation_participants (
-  conversation_id uuid not null,
-  user_id uuid not null,
-  role text null default 'member'::text,
-  unread_count integer null default 0,
-  joined_at timestamp with time zone null default now(),
-  is_pinned boolean null default false,
-  is_muted boolean null default false,
-  alias text null,
-  last_read_at timestamp with time zone null,
-  constraint conversation_participants_pkey primary key (conversation_id, user_id),
-  constraint conversation_participants_conversation_id_fkey foreign KEY (conversation_id) references conversations (id) on delete CASCADE,
-  constraint conversation_participants_user_id_fkey foreign KEY (user_id) references profiles (id) on delete CASCADE
-) TABLESPACE pg_default;
-```
-
-## Table: conversations
-
-```sql
-create table public.conversations (
-  id uuid not null default extensions.uuid_generate_v4 (),
-  type text not null,
-  name text null,
-  avatar_url text null,
-  last_message text null,
-  created_at timestamp with time zone null default now(),
-  updated_at timestamp with time zone null default now(),
-  constraint conversations_pkey primary key (id)
-) TABLESPACE pg_default;
-
-create trigger update_conversations_updated_at BEFORE
-update on conversations for EACH row
-execute FUNCTION update_updated_at_column ();
-```
-
-## Table: daily_fortunes
-
-```sql
-create table public.daily_fortunes (
-  user_id uuid not null,
-  date date not null default CURRENT_DATE,
-  fortune_score integer null,
-  lucky_item text null,
-  created_at timestamp with time zone null default now(),
-  constraint daily_fortunes_pkey primary key (user_id, date),
-  constraint daily_fortunes_user_id_fkey foreign KEY (user_id) references profiles (id) on delete CASCADE
-) TABLESPACE pg_default;
-```
-
-## Table: drift_bottles
-
-```sql
-create table public.drift_bottles (
-  id bigserial not null,
-  sender_id uuid null,
-  content text not null,
-  status text null default 'floating'::text,
-  picked_by uuid null,
-  picked_at timestamp with time zone null,
-  created_at timestamp with time zone null default now(),
-  constraint drift_bottles_pkey primary key (id),
-  constraint drift_bottles_picked_by_fkey foreign KEY (picked_by) references profiles (id),
-  constraint drift_bottles_sender_id_fkey foreign KEY (sender_id) references profiles (id) on delete CASCADE
-) TABLESPACE pg_default;
-```
-
-## Table: friend_requests
-
-```sql
-create table public.friend_requests (
-  id bigint generated by default as identity not null,
-  created_at timestamp with time zone not null default now(),
-  sender_id uuid null default gen_random_uuid (),
-  receiver_id uuid null default gen_random_uuid (),
-  status text null default 'pending'::text,
-  constraint friend_requests_receiver_id_fkey foreign KEY (receiver_id) references profiles (id),
-  constraint friend_requests_sender_id_fkey foreign KEY (sender_id) references profiles (id)
-) TABLESPACE pg_default;
-```
-
-## Table: messages
-
-```sql
-create table public.messages (
-  id bigserial not null,
-  conversation_id uuid null,
-  sender_id uuid null,
-  content text null,
-  message_type text null default 'text'::text,
-  created_at timestamp with time zone null default now(),
-  metadata jsonb null,
-  constraint messages_pkey primary key (id),
-  constraint messages_conversation_id_fkey foreign KEY (conversation_id) references conversations (id) on delete CASCADE,
-  constraint messages_sender_id_fkey foreign KEY (sender_id) references profiles (id) on delete set null
-) TABLESPACE pg_default;
-```
-
-## Table: pet_config
-
-```sql
-create table public.pet_config (
-  id text not null,
-  name text not null,
-  base_image text null,
-  description text null,
-  emoji text null,
-  constraint pet_config_pkey primary key (id)
-) TABLESPACE pg_default;
-```
-
-## Table: post_comments
-
-```sql
-create table public.post_comments (
-  id bigserial not null,
-  post_id bigint null,
-  user_id uuid null,
-  content text not null,
-  created_at timestamp with time zone null default now(),
-  constraint post_comments_pkey primary key (id),
-  constraint post_comments_post_id_fkey foreign KEY (post_id) references ququ_posts (id) on delete CASCADE,
-  constraint post_comments_user_id_fkey foreign KEY (user_id) references profiles (id) on delete CASCADE
-) TABLESPACE pg_default;
-```
-
-## Table: post_likes
-
-```sql
-create table public.post_likes (
-  post_id bigint not null,
-  user_id uuid not null,
-  created_at timestamp with time zone null default now(),
-  constraint post_likes_pkey primary key (post_id, user_id),
-  constraint post_likes_post_id_fkey foreign KEY (post_id) references ququ_posts (id) on delete CASCADE,
-  constraint post_likes_user_id_fkey foreign KEY (user_id) references profiles (id) on delete CASCADE
-) TABLESPACE pg_default;
-```
-
+CREATE TABLE public.blind_box_rewards (
+  id integer NOT NULL DEFAULT nextval('blind_box_rewards_id_seq'::regclass),
+  name text NOT NULL,
+  type text NOT NULL,
+  probability real NOT NULL,
+  content text,
+  image_url text,
+  CONSTRAINT blind_box_rewards_pkey PRIMARY KEY (id)
+);
+CREATE TABLE public.conversation_participants (
+  conversation_id uuid NOT NULL,
+  user_id uuid NOT NULL,
+  role text DEFAULT 'member'::text,
+  unread_count integer DEFAULT 0,
+  joined_at timestamp with time zone DEFAULT now(),
+  is_pinned boolean DEFAULT false,
+  is_muted boolean DEFAULT false,
+  alias text,
+  last_read_at timestamp with time zone,
+  CONSTRAINT conversation_participants_pkey PRIMARY KEY (conversation_id, user_id),
+  CONSTRAINT conversation_participants_conversation_id_fkey FOREIGN KEY (conversation_id) REFERENCES public.conversations(id),
+  CONSTRAINT conversation_participants_user_id_fkey FOREIGN KEY (user_id) REFERENCES public.profiles(id)
+);
+CREATE TABLE public.conversations (
+  id uuid NOT NULL DEFAULT uuid_generate_v4(),
+  type text NOT NULL,
+  name text,
+  avatar_url text,
+  last_message text,
+  created_at timestamp with time zone DEFAULT now(),
+  updated_at timestamp with time zone DEFAULT now(),
+  CONSTRAINT conversations_pkey PRIMARY KEY (id)
+);
+CREATE TABLE public.daily_fortunes (
+  user_id uuid NOT NULL,
+  date date NOT NULL DEFAULT CURRENT_DATE,
+  fortune_score integer,
+  lucky_item text,
+  created_at timestamp with time zone DEFAULT now(),
+  CONSTRAINT daily_fortunes_pkey PRIMARY KEY (user_id, date),
+  CONSTRAINT daily_fortunes_user_id_fkey FOREIGN KEY (user_id) REFERENCES public.profiles(id)
+);
+CREATE TABLE public.drift_bottles (
+  id bigint NOT NULL DEFAULT nextval('drift_bottles_id_seq'::regclass),
+  sender_id uuid,
+  content text NOT NULL,
+  status text DEFAULT 'floating'::text,
+  picked_by uuid,
+  picked_at timestamp with time zone,
+  created_at timestamp with time zone DEFAULT now(),
+  CONSTRAINT drift_bottles_pkey PRIMARY KEY (id),
+  CONSTRAINT drift_bottles_sender_id_fkey FOREIGN KEY (sender_id) REFERENCES public.profiles(id),
+  CONSTRAINT drift_bottles_picked_by_fkey FOREIGN KEY (picked_by) REFERENCES public.profiles(id)
+);
+CREATE TABLE public.friend_requests (
+  id bigint GENERATED ALWAYS AS IDENTITY NOT NULL,
+  created_at timestamp with time zone NOT NULL DEFAULT now(),
+  sender_id uuid DEFAULT gen_random_uuid(),
+  receiver_id uuid DEFAULT gen_random_uuid(),
+  status text DEFAULT 'pending'::text,
+  CONSTRAINT friend_requests_sender_id_fkey FOREIGN KEY (sender_id) REFERENCES public.profiles(id),
+  CONSTRAINT friend_requests_receiver_id_fkey FOREIGN KEY (receiver_id) REFERENCES public.profiles(id)
+);
+CREATE TABLE public.messages (
+  id bigint NOT NULL DEFAULT nextval('messages_id_seq'::regclass),
+  conversation_id uuid,
+  sender_id uuid,
+  content text,
+  message_type text DEFAULT 'text'::text,
+  created_at timestamp with time zone DEFAULT now(),
+  metadata jsonb,
+  CONSTRAINT messages_pkey PRIMARY KEY (id),
+  CONSTRAINT messages_conversation_id_fkey FOREIGN KEY (conversation_id) REFERENCES public.conversations(id),
+  CONSTRAINT messages_sender_id_fkey FOREIGN KEY (sender_id) REFERENCES public.profiles(id)
+);
+CREATE TABLE public.pet_config (
+  id text NOT NULL,
+  name text NOT NULL,
+  base_image text,
+  description text,
+  emoji text,
+  CONSTRAINT pet_config_pkey PRIMARY KEY (id)
+);
+CREATE TABLE public.post_comments (
+  id bigint NOT NULL DEFAULT nextval('post_comments_id_seq'::regclass),
+  post_id bigint,
+  user_id uuid,
+  content text NOT NULL,
+  created_at timestamp with time zone DEFAULT now(),
+  CONSTRAINT post_comments_pkey PRIMARY KEY (id),
+  CONSTRAINT post_comments_post_id_fkey FOREIGN KEY (post_id) REFERENCES public.ququ_posts(id),
+  CONSTRAINT post_comments_user_id_fkey FOREIGN KEY (user_id) REFERENCES public.profiles(id)
+);
+CREATE TABLE public.post_likes (
+  post_id bigint NOT NULL,
+  user_id uuid NOT NULL,
+  created_at timestamp with time zone DEFAULT now(),
+  CONSTRAINT post_likes_pkey PRIMARY KEY (post_id, user_id),
+  CONSTRAINT post_likes_post_id_fkey FOREIGN KEY (post_id) REFERENCES public.ququ_posts(id),
+  CONSTRAINT post_likes_user_id_fkey FOREIGN KEY (user_id) REFERENCES public.profiles(id)
+);
+CREATE TABLE public.profiles (
+  id uuid NOT NULL,
+  email text,
+  username text,
+  avatar_url text,
+  bio text,
+  gender text,
+  level integer DEFAULT 1,
+  settings jsonb DEFAULT '{}'::jsonb,
+  active_pet_id uuid,
+  stats_post_count integer DEFAULT 0,
+  stats_friend_count integer DEFAULT 0,
+  stats_group_count integer DEFAULT 0,
+  stats_bottle_thrown integer DEFAULT 0,
+  consult_count integer DEFAULT 0,
+  last_consult_at timestamp with time zone,
+  last_sign_in_at timestamp with time zone,
+  recent_crazy_stats jsonb DEFAULT '[]'::jsonb,
+  today_fortune jsonb DEFAULT '{}'::jsonb,
+  created_at timestamp with time zone DEFAULT now(),
+  updated_at timestamp with time zone DEFAULT now(),
+  birthday date,
+  zodiac text,
+  province text,
+  city text,
+  profile_completed boolean DEFAULT false,
+  CONSTRAINT profiles_pkey PRIMARY KEY (id),
+  CONSTRAINT profiles_id_fkey FOREIGN KEY (id) REFERENCES auth.users(id),
+  CONSTRAINT fk_active_pet FOREIGN KEY (active_pet_id) REFERENCES public.user_pets(id)
+);
+CREATE TABLE public.quiz_definitions (
+  id integer NOT NULL DEFAULT nextval('quiz_definitions_id_seq'::regclass),
+  title text NOT NULL,
+  question_count integer DEFAULT 0,
+  content_json jsonb NOT NULL,
+  is_active boolean DEFAULT true,
+  created_at timestamp with time zone DEFAULT now(),
+  CONSTRAINT quiz_definitions_pkey PRIMARY KEY (id)
+);
+CREATE TABLE public.ququ_posts (
+  id bigint NOT NULL DEFAULT nextval('ququ_posts_id_seq'::regclass),
+  user_id uuid,
+  content text NOT NULL,
+  images ARRAY DEFAULT '{}'::text[],
+  is_anonymous boolean DEFAULT false,
+  like_count integer DEFAULT 0,
+  view_count integer DEFAULT 0,
+  comment_count integer DEFAULT 0,
+  expires_at timestamp with time zone,
+  created_at timestamp with time zone DEFAULT now(),
+  tag text,
+  CONSTRAINT ququ_posts_pkey PRIMARY KEY (id),
+  CONSTRAINT ququ_posts_user_id_fkey FOREIGN KEY (user_id) REFERENCES public.profiles(id)
+);
+CREATE TABLE public.reports (
+  id uuid NOT NULL DEFAULT gen_random_uuid(),
+  reporter_id uuid NOT NULL,
+  target_type text NOT NULL,
+  target_id text NOT NULL,
+  reason text NOT NULL,
+  details text,
+  status text NOT NULL DEFAULT 'open'::text,
+  created_at timestamp with time zone NOT NULL DEFAULT now(),
+  updated_at timestamp with time zone,
+  CONSTRAINT reports_pkey PRIMARY KEY (id)
+);
+CREATE TABLE public.user_blocks (
+  blocker_id uuid NOT NULL,
+  blocked_id uuid NOT NULL,
+  created_at timestamp with time zone DEFAULT now(),
+  CONSTRAINT user_blocks_pkey PRIMARY KEY (blocker_id, blocked_id),
+  CONSTRAINT user_blocks_blocker_id_fkey FOREIGN KEY (blocker_id) REFERENCES auth.users(id),
+  CONSTRAINT user_blocks_blocked_id_fkey FOREIGN KEY (blocked_id) REFERENCES public.profiles(id)
+);
+CREATE TABLE public.user_pets (
+  id uuid NOT NULL DEFAULT uuid_generate_v4(),
+  user_id uuid,
+  pet_type_id text,
+  nickname text,
+  hunger integer DEFAULT 80,
+  happiness integer DEFAULT 80,
+  level integer DEFAULT 1,
+  created_at timestamp with time zone DEFAULT now(),
+  updated_at timestamp with time zone DEFAULT now(),
+  CONSTRAINT user_pets_pkey PRIMARY KEY (id),
+  CONSTRAINT user_pets_user_id_fkey FOREIGN KEY (user_id) REFERENCES public.profiles(id),
+  CONSTRAINT user_pets_pet_type_id_fkey FOREIGN KEY (pet_type_id) REFERENCES public.pet_config(id)
+);
+CREATE TABLE public.user_quiz_logs (
+  id bigint NOT NULL DEFAULT nextval('user_quiz_logs_id_seq'::regclass),
+  user_id uuid,
+  quiz_id integer,
+  score integer NOT NULL,
+  analysis_result text,
+  created_at timestamp with time zone DEFAULT now(),
+  CONSTRAINT user_quiz_logs_pkey PRIMARY KEY (id),
+  CONSTRAINT user_quiz_logs_user_id_fkey FOREIGN KEY (user_id) REFERENCES public.profiles(id),
+  CONSTRAINT user_quiz_logs_quiz_id_fkey FOREIGN KEY (quiz_id) REFERENCES public.quiz_definitions(id)
+);
+CREATE TABLE public.user_rewards_log (
+  id bigint NOT NULL DEFAULT nextval('user_rewards_log_id_seq'::regclass),
+  user_id uuid,
+  reward_id integer,
+  created_at timestamp with time zone DEFAULT now(),
+  CONSTRAINT user_rewards_log_pkey PRIMARY KEY (id),
+  CONSTRAINT user_rewards_log_user_id_fkey FOREIGN KEY (user_id) REFERENCES public.profiles(id),
+  CONSTRAINT user_rewards_log_reward_id_fkey FOREIGN KEY (reward_id) REFERENCES public.blind_box_rewards(id)
+);
