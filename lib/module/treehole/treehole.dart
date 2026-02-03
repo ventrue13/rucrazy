@@ -109,10 +109,11 @@ class TreeholeContentState extends State<TreeholeContent> {
       ).showSnackBar(const SnackBar(content: Text('已收到举报，我们会尽快处理')));
     } catch (e) {
       debugPrint('report failed: $e');
-      if (mounted)
+      if (mounted) {
         ScaffoldMessenger.of(
           context,
         ).showSnackBar(const SnackBar(content: Text('提交失败，请稍后重试')));
+      }
     }
   }
 
@@ -245,11 +246,9 @@ class TreeholeContentState extends State<TreeholeContent> {
                               messenger.showSnackBar(
                                 const SnackBar(content: Text("请求已发送，等待对方处理")),
                               );
-                              if (receiver != null) {
-                                setState(() {
-                                  _sentFriendRequests[receiver] = true;
-                                });
-                              }
+                              setState(() {
+                                _sentFriendRequests[receiver] = true;
+                              });
                               return;
                             }
                             await supabase.from('friend_requests').insert({
@@ -258,21 +257,19 @@ class TreeholeContentState extends State<TreeholeContent> {
                               'status': 'pending',
                               'created_at': DateTime.now().toIso8601String(),
                             });
-                            if (receiver != null) {
-                              setState(() {
-                                _sentFriendRequests[receiver] = true;
-                              });
-                            }
+                            setState(() {
+                              _sentFriendRequests[receiver] = true;
+                            });
                             messenger.showSnackBar(
                               const SnackBar(content: Text("好友请求已发送")),
                             );
                           } catch (e) {
                             debugPrint("send friend request failed: $e");
-                            if (mounted) {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(content: Text("发送失败，请稍后重试")),
-                              );
-                            }
+                            // if (mounted) {
+                            //   ScaffoldMessenger.of(context).showSnackBar(
+                            //     const SnackBar(content: Text("发送失败，请稍后重试")),
+                            //   );
+                            // }
                           }
                         },
                   child: Container(
@@ -796,6 +793,7 @@ class TreeholeContentState extends State<TreeholeContent> {
                     .eq('id', post['id']);
               } catch (e) {
                 debugPrint("Error adding comment: $e");
+                if (!mounted) return;
                 ScaffoldMessenger.of(
                   context,
                 ).showSnackBar(const SnackBar(content: Text('发送失败，请稍后重试')));
