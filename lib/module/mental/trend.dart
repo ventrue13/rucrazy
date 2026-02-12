@@ -1,4 +1,5 @@
 import 'dart:typed_data';
+import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:screenshot/screenshot.dart';
@@ -20,7 +21,7 @@ class _MentalTrendPageState extends State<MentalTrendPage> {
   List<double> trendData = [];
   List<String> days = [];
   bool _isLoading = true;
-  int? _selectedIndex; // Track the tapped point for interaction
+  int? _selectedIndex; // 当前选中的数据点索引
 
   @override
   void initState() {
@@ -28,7 +29,6 @@ class _MentalTrendPageState extends State<MentalTrendPage> {
     _fetchTrendData();
   }
 
-  /// Fetches and filters the recent_crazy_stats Map from Supabase
   Future<void> _fetchTrendData() async {
     try {
       final userId = _supabase.auth.currentUser?.id;
@@ -40,14 +40,11 @@ class _MentalTrendPageState extends State<MentalTrendPage> {
           .eq('id', userId)
           .single();
 
-      // Convention: Map<String, int> where key is 'YYYY-MM-DD' [cite: 11]
       final Map<String, dynamic> statsMap =
           response['recent_crazy_stats'] ?? {};
-
       final now = DateTime.now();
       final thirtyDaysAgo = now.subtract(const Duration(days: 30));
 
-      // 1. Filter for records in the past 30 days
       List<String> validDates = statsMap.keys.where((dateStr) {
         try {
           DateTime dt = DateTime.parse(dateStr);
@@ -57,10 +54,9 @@ class _MentalTrendPageState extends State<MentalTrendPage> {
         }
       }).toList();
 
-      // 2. Sort chronologically
       validDates.sort();
 
-      // 3. Take only the latest 7 records
+      // 截取最近7天
       if (validDates.length > 7) {
         validDates = validDates.sublist(validDates.length - 7);
       }
@@ -74,6 +70,17 @@ class _MentalTrendPageState extends State<MentalTrendPage> {
         trendData = validDates
             .map((key) => (statsMap[key] as num).toDouble())
             .toList();
+
+        // --- 仅供测试用的模拟数据，生产环境请删除 ---
+        if (trendData.isEmpty) {
+          days = ["02-06", "02-07", "02-08", "02-09", "02-10", "02-11", "今日"];
+          trendData = [20.0, 45.0, 30.0, 85.0, 55.0, 92.0, 40.0];
+        }
+        // 默认选中最后一个点
+        if (trendData.isNotEmpty) {
+          _selectedIndex = trendData.length - 1;
+        }
+
         _isLoading = false;
       });
     } catch (e) {
@@ -82,47 +89,35 @@ class _MentalTrendPageState extends State<MentalTrendPage> {
     }
   }
 
-  /// Saves the chart as an image to Mobile Gallery
   Future<void> _generatePoster() async {
     try {
       final Uint8List image = await _screenshotController.captureFromWidget(
         _buildMainCard(),
         delay: const Duration(milliseconds: 10),
       );
-
-      void requestPermission() async {
-        Map<Permission, PermissionStatus> statuses = await [
-          Permission.photos,
-        ].request();
-        debugPrint("Permission statuses: $statuses");
-      }
-
-      requestPermission();
-
+      await [Permission.photos].request();
       final result = await ImageGallerySaverPlus.saveImage(
         image,
         quality: 100,
-        name: "mental_trend_${DateTime.now().millisecondsSinceEpoch}",
+        name: "trend_${DateTime.now().millisecondsSinceEpoch}",
       );
-
       _showSnackBar(result['isSuccess'] ? "已保存到相册!" : "保存失败!");
     } catch (e) {
-      debugPrint("Error generating poster: $e");
+      debugPrint("Error: $e");
     }
   }
 
   void _showSnackBar(String message) {
-    if (mounted) {
+    if (mounted)
       ScaffoldMessenger.of(
         context,
       ).showSnackBar(SnackBar(content: Text(message)));
-    }
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFFDFDF0),
+      backgroundColor: Colors.white,
       body: SafeArea(
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 24),
@@ -132,45 +127,37 @@ class _MentalTrendPageState extends State<MentalTrendPage> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     const SizedBox(height: 20),
-                    Row(
-                      children: [
-                        _buildBackButton(context),
-                        const SizedBox(width: 15),
-                        const Text(
-                          "发疯趋势 📈",
-                          style: TextStyle(
-                            fontSize: 28,
-                            fontWeight: FontWeight.w900,
-                            fontStyle: FontStyle.italic,
-                          ),
-                        ),
-                      ],
+                    _buildHeader(context),
+                    const SizedBox(height: 30),
+                    // 使用 Screenshot 包裹核心卡片
+                    Screenshot(
+                      controller: _screenshotController,
+                      child: _buildMainCard(),
                     ),
-                    const SizedBox(height: 30),
-                    _buildMainCard(),
-                    const SizedBox(height: 30),
+                    const Spacer(),
+                    // 底部操作按钮
                     Row(
                       children: [
                         Expanded(
                           child: _buildActionButton(
-                            "生成海报",
-                            Icons.image_outlined,
-                            const Color(0xFF60A5FA),
+                            "保存海报",
+                            Icons.download_rounded,
+                            const Color(0xFF3B82F6),
                             _generatePoster,
                           ),
                         ),
-                        const SizedBox(width: 20),
+                        const SizedBox(width: 15),
                         Expanded(
                           child: _buildActionButton(
-                            "导出链接",
-                            Icons.share_outlined,
-                            const Color(0xFF4ADE80),
-                            () =>
-                                _showSnackBar("Function under development..."),
+                            "分享",
+                            Icons.share_rounded,
+                            Colors.black,
+                            () => {},
                           ),
                         ),
                       ],
                     ),
+                    const SizedBox(height: 40),
                   ],
                 ),
         ),
@@ -178,97 +165,129 @@ class _MentalTrendPageState extends State<MentalTrendPage> {
     );
   }
 
+  Widget _buildHeader(BuildContext context) {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        IconButton(
+          icon: const Icon(Icons.arrow_back_ios_new, size: 20),
+          onPressed: () => Navigator.pop(context),
+        ),
+        const Text(
+          "情绪趋势",
+          style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+        ),
+        const SizedBox(width: 40),
+      ],
+    );
+  }
+
   Widget _buildMainCard() {
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(25),
+      padding: const EdgeInsets.all(24),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(30),
-        border: Border.all(width: 3.5, color: Colors.black),
-        boxShadow: const [BoxShadow(offset: Offset(8, 8), color: Colors.black)],
+        borderRadius: BorderRadius.circular(32),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.grey.shade200,
+            blurRadius: 20,
+            offset: const Offset(0, 10),
+          ),
+        ],
+        border: Border.all(color: Colors.grey.shade100),
       ),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.center,
         children: [
           const Text(
-            "过去7天精神状态波动图",
+            "Recent Segments",
             style: TextStyle(
               color: Colors.grey,
-              fontWeight: FontWeight.bold,
               fontSize: 12,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+          const SizedBox(height: 10),
+          // 动态显示选中数值
+          Text(
+            _selectedIndex != null && _selectedIndex! < trendData.length
+                ? "${trendData[_selectedIndex!].toInt()}%"
+                : "Select",
+            style: const TextStyle(
+              fontSize: 48,
+              fontWeight: FontWeight.w900,
+              color: Colors.black,
+              height: 1.0,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            _selectedIndex != null && _selectedIndex! < days.length
+                ? days[_selectedIndex!]
+                : "Date",
+            style: TextStyle(
+              fontSize: 14,
+              color: Colors.grey.shade400,
+              fontWeight: FontWeight.bold,
             ),
           ),
           const SizedBox(height: 30),
-          // Added LayoutBuilder and GestureDetector for interactive chart
+
+          // --- 核心绘制区域 ---
           LayoutBuilder(
             builder: (context, constraints) {
               return GestureDetector(
-                onTapDown: (details) =>
-                    _handleChartTap(details.localPosition, constraints.biggest),
-                child: SizedBox(
-                  height: 200,
+                // 拖拽和点击都能触发数据点切换
+                onPanUpdate: (details) => _handleChartTouch(
+                  details.localPosition,
+                  constraints.biggest,
+                ),
+                onTapDown: (details) => _handleChartTouch(
+                  details.localPosition,
+                  constraints.biggest,
+                ),
+                child: Container(
+                  height: 220, // 增加高度给 Tooltip 留空间
                   width: double.infinity,
-                  child: trendData.isEmpty
-                      ? const Center(
-                          child: Text(
-                            "暂无数据",
-                            style: TextStyle(color: Colors.grey),
-                          ),
-                        )
-                      : CustomPaint(
-                          painter: TrendLinePainter(
-                            data: trendData,
-                            labels: days,
-                            selectedIndex: _selectedIndex,
-                          ),
-                        ),
+                  color: Colors.transparent, // 确保手势区域覆盖全图
+                  child: CustomPaint(
+                    painter: SmoothWaveWithGridPainter(
+                      data: trendData,
+                      labels: days,
+                      selectedIndex: _selectedIndex,
+                    ),
+                  ),
                 ),
               );
             },
-          ),
-          const SizedBox(height: 40),
-          Container(
-            padding: const EdgeInsets.all(15),
-            decoration: BoxDecoration(
-              color: Colors.grey.withValues(alpha: 0.05),
-              borderRadius: BorderRadius.circular(15),
-              border: Border.all(color: Colors.grey.withValues(alpha: 0.1)),
-            ),
-            child: const Text(
-              "“ 这条不规则的曲线，是你在这个内卷世界里，努力维持自我的最佳证明。 ”",
-              style: TextStyle(
-                fontSize: 14,
-                fontWeight: FontWeight.bold,
-                height: 1.5,
-                color: Color(0xFF4B5563),
-              ),
-            ),
           ),
         ],
       ),
     );
   }
 
-  /// Calculates which data point was tapped
-  void _handleChartTap(Offset localPosition, Size size) {
+  void _handleChartTouch(Offset localPosition, Size size) {
     if (trendData.isEmpty) return;
 
-    const double paddingLeft = 40.0;
-    const double paddingRight = 10.0;
+    // 这里的 padding 需要和 Painter 里的 paddingLeft/Right 保持一致
+    const double paddingLeft = 0.0;
+    const double paddingRight = 0.0;
     final double chartWidth = size.width - paddingLeft - paddingRight;
 
-    double spacing = trendData.length > 1
-        ? chartWidth / (trendData.length - 1)
-        : chartWidth;
+    // 计算每个点的间距
+    double spacing = chartWidth / (trendData.length - 1);
 
-    // Find the closest point index based on X coordinate
+    // 计算点击位置对应的索引
     int index = ((localPosition.dx - paddingLeft) / spacing).round();
 
-    if (index >= 0 && index < trendData.length) {
-      setState(() {
-        _selectedIndex = index;
-      });
+    // 限制索引范围
+    if (index < 0) index = 0;
+    if (index >= trendData.length) index = trendData.length - 1;
+
+    if (_selectedIndex != index) {
+      setState(() => _selectedIndex = index);
     }
   }
 
@@ -281,26 +300,21 @@ class _MentalTrendPageState extends State<MentalTrendPage> {
     return GestureDetector(
       onTap: onTap,
       child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 18),
+        padding: const EdgeInsets.symmetric(vertical: 16),
         decoration: BoxDecoration(
           color: color,
-          borderRadius: BorderRadius.circular(25),
-          border: Border.all(width: 3, color: Colors.black),
-          boxShadow: const [
-            BoxShadow(offset: Offset(4, 4), color: Colors.black),
-          ],
+          borderRadius: BorderRadius.circular(20),
         ),
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(icon, color: Colors.white, size: 20),
+            Icon(icon, color: Colors.white, size: 18),
             const SizedBox(width: 8),
             Text(
               label,
               style: const TextStyle(
                 color: Colors.white,
-                fontSize: 16,
-                fontWeight: FontWeight.w900,
+                fontWeight: FontWeight.bold,
               ),
             ),
           ],
@@ -308,30 +322,15 @@ class _MentalTrendPageState extends State<MentalTrendPage> {
       ),
     );
   }
-
-  Widget _buildBackButton(BuildContext context) {
-    return GestureDetector(
-      onTap: () => Navigator.pop(context),
-      child: Container(
-        width: 45,
-        height: 45,
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(width: 2.5, color: Colors.black),
-        ),
-        child: const Icon(Icons.arrow_back_ios_new, size: 18),
-      ),
-    );
-  }
 }
 
-class TrendLinePainter extends CustomPainter {
+/// 核心 Painter：结合波浪曲线 + 网格 + 交互气泡
+class SmoothWaveWithGridPainter extends CustomPainter {
   final List<double> data;
   final List<String> labels;
   final int? selectedIndex;
 
-  TrendLinePainter({
+  SmoothWaveWithGridPainter({
     required this.data,
     required this.labels,
     this.selectedIndex,
@@ -341,178 +340,176 @@ class TrendLinePainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     if (data.isEmpty) return;
 
-    const double paddingRight = 10.0;
-    const double paddingLeft = 40.0; // Space for Y-axis labels
-    const double paddingTop = 30.0; // Space for tooltip
-    const double paddingBottom = 20.0;
+    // 布局参数
+    const double paddingTop = 40.0; // 留给 Tooltip 气泡
+    const double paddingBottom = 30.0; // 留给 X轴日期
+    final double height = size.height - paddingTop - paddingBottom;
+    final double width = size.width;
+    final double widthStep = width / (data.length - 1);
 
-    final double chartWidth = size.width - paddingLeft - paddingRight;
-    final double chartHeight = size.height - paddingTop - paddingBottom;
+    // 坐标转换函数
+    double getY(double val) => paddingTop + height - (val / 100 * height);
+    double getX(int index) => index * widthStep;
 
-    // 1. Draw Grid Lines and Y-axis Labels
+    // 1. 绘制网格 (横纵坐标格)
     final gridPaint = Paint()
-      ..color = Colors.black.withValues(alpha: 0.05)
+      ..color = Colors.grey.shade200
       ..strokeWidth = 1
       ..style = PaintingStyle.stroke;
 
-    final List<int> yLevels = [0, 25, 50, 75, 100];
-    for (var level in yLevels) {
-      double y = paddingTop + chartHeight - (level / 100 * chartHeight);
+    final dashPaint = Paint()
+      ..color = Colors.grey.shade100
+      ..strokeWidth = 1
+      ..style = PaintingStyle.stroke;
 
-      canvas.drawLine(
-        Offset(paddingLeft, y),
-        Offset(paddingLeft + chartWidth, y),
-        gridPaint,
-      );
-
+    // 横向网格 (0, 25, 50, 75, 100)
+    for (int i = 0; i <= 4; i++) {
+      double y = getY(i * 25.0);
+      // 画线
+      canvas.drawLine(Offset(0, y), Offset(width, y), gridPaint);
+      // 画 Y轴文字 (左侧)
       _drawText(
         canvas,
-        "$level%",
-        Offset(5, y - 7),
-        color: Colors.black45,
-        fontSize: 10,
-        fontWeight: FontWeight.bold,
+        "${i * 25}",
+        Offset(-25, y - 6),
+        color: Colors.grey.shade400,
+        alignRight: true,
       );
     }
 
-    // 2. Prepare Points
-    double spacing = data.length > 1
-        ? chartWidth / (data.length - 1)
-        : chartWidth;
-
-    List<Offset> points = [];
+    // 纵向网格 (对应每个数据点)
     for (int i = 0; i < data.length; i++) {
-      double x = paddingLeft + (i * spacing);
-      double y =
-          paddingTop +
-          chartHeight -
-          (data[i].clamp(0, 100) / 100 * chartHeight);
-      points.add(Offset(x, y));
-    }
+      double x = getX(i);
+      canvas.drawLine(
+        Offset(x, paddingTop),
+        Offset(x, paddingTop + height),
+        dashPaint,
+      );
 
-    // 3. Draw Area Gradient
-    Path areaPath = Path();
-    areaPath.moveTo(points.first.dx, paddingTop + chartHeight);
-    for (var p in points) {
-      areaPath.lineTo(p.dx, p.dy);
-    }
-    areaPath.lineTo(points.last.dx, paddingTop + chartHeight);
-    areaPath.close();
-
-    final areaGradient =
-        LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [
-            const Color(0xFF60A5FA).withValues(alpha: 0.3),
-            Colors.white.withValues(alpha: 0.01),
-          ],
-        ).createShader(
-          Rect.fromLTWH(paddingLeft, paddingTop, chartWidth, chartHeight),
-        );
-
-    canvas.drawPath(areaPath, Paint()..shader = areaGradient);
-
-    // 4. Draw Main Line
-    final linePaint = Paint()
-      ..color = const Color(0xFF3B82F6)
-      ..strokeWidth = 3
-      ..style = PaintingStyle.stroke
-      ..strokeCap = StrokeCap.round
-      ..strokeJoin = StrokeJoin.round;
-
-    Path linePath = Path();
-    linePath.moveTo(points.first.dx, points.first.dy);
-    for (int i = 1; i < points.length; i++) {
-      linePath.lineTo(points[i].dx, points[i].dy);
-    }
-    canvas.drawPath(linePath, linePaint);
-
-    // 5. Draw Points, Tooltips, and X-axis Labels
-    for (int i = 0; i < points.length; i++) {
-      final bool isSelected = i == selectedIndex;
-
-      final pointPaint = Paint()
-        ..color = isSelected ? const Color(0xFFF87171) : Colors.black
-        ..style = PaintingStyle.fill;
-
-      final pointStroke = Paint()
-        ..color = Colors.white
-        ..strokeWidth = 2
-        ..style = PaintingStyle.stroke;
-
-      // Draw point
-      canvas.drawCircle(points[i], isSelected ? 6 : 4, pointPaint);
-      canvas.drawCircle(points[i], isSelected ? 6 : 4, pointStroke);
-
-      // Draw Tooltip if selected
-      if (isSelected) {
-        _drawTooltip(canvas, points[i], data[i].toInt().toString());
-      }
-
-      // Draw X-axis label
+      // 画 X轴日期
+      bool isSelected = i == selectedIndex;
       _drawText(
         canvas,
         labels[i],
-        Offset(points[i].dx - 12, paddingTop + chartHeight + 8),
-        color: isSelected ? Colors.black : Colors.black54,
-        fontSize: 10,
-        fontWeight: isSelected ? FontWeight.w900 : FontWeight.bold,
+        Offset(x - 15, paddingTop + height + 10),
+        color: isSelected ? Colors.black : Colors.grey.shade400,
+        fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+        width: 30, // 限制宽度居中
       );
     }
 
-    // 6. Draw Axes
-    final axisPaint = Paint()
-      ..color = Colors.black
-      ..strokeWidth = 2;
+    // 2. 绘制波浪曲线 (Smooth Wave)
+    final path = Path();
+    path.moveTo(0, getY(data[0]));
 
-    canvas.drawLine(
-      Offset(paddingLeft, paddingTop),
-      Offset(paddingLeft, paddingTop + chartHeight),
-      axisPaint,
-    );
-    canvas.drawLine(
-      Offset(paddingLeft, paddingTop + chartHeight),
-      Offset(paddingLeft + chartWidth, paddingTop + chartHeight),
-      axisPaint,
-    );
-  }
+    for (int i = 0; i < data.length - 1; i++) {
+      final x1 = getX(i);
+      final y1 = getY(data[i]);
+      final x2 = getX(i + 1);
+      final y2 = getY(data[i + 1]);
 
-  void _drawTooltip(Canvas canvas, Offset point, String text) {
-    final textPainter = TextPainter(
-      text: TextSpan(
-        text: "$text%",
+      final controlX1 = x1 + widthStep / 2;
+      final controlY1 = y1;
+      final controlX2 = x1 + widthStep / 2;
+      final controlY2 = y2;
+
+      path.cubicTo(controlX1, controlY1, controlX2, controlY2, x2, y2);
+    }
+
+    // 3. 渐变填充
+    final fillPath = Path.from(path);
+    fillPath.lineTo(width, paddingTop + height);
+    fillPath.lineTo(0, paddingTop + height);
+    fillPath.close();
+
+    final fillPaint = Paint()
+      ..shader = LinearGradient(
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        colors: [
+          const Color(0xFF3B82F6).withOpacity(0.3),
+          const Color(0xFF3B82F6).withOpacity(0.0),
+        ],
+      ).createShader(Rect.fromLTWH(0, paddingTop, width, height))
+      ..style = PaintingStyle.fill;
+
+    canvas.drawPath(fillPath, fillPaint);
+
+    // 4. 描边
+    final strokePaint = Paint()
+      ..color = const Color(0xFF3B82F6)
+      ..strokeWidth = 3
+      ..style = PaintingStyle.stroke
+      ..strokeCap = StrokeCap.round;
+
+    canvas.drawPath(path, strokePaint);
+
+    // 5. 绘制交互点与 Tooltip (点击显示数据)
+    if (selectedIndex != null && selectedIndex! < data.length) {
+      final cx = getX(selectedIndex!);
+      final cy = getY(data[selectedIndex!]);
+
+      // 外圈光晕
+      canvas.drawCircle(
+        Offset(cx, cy),
+        12,
+        Paint()..color = const Color(0xFF3B82F6).withOpacity(0.2),
+      );
+      // 白底
+      canvas.drawCircle(Offset(cx, cy), 6, Paint()..color = Colors.white);
+      // 蓝芯
+      canvas.drawCircle(
+        Offset(cx, cy),
+        4,
+        Paint()..color = const Color(0xFF3B82F6),
+      );
+
+      // --- Tooltip 气泡 ---
+      final String text = "${data[selectedIndex!].toInt()}";
+      final textSpan = TextSpan(
+        text: text,
         style: const TextStyle(
           color: Colors.white,
           fontSize: 12,
           fontWeight: FontWeight.bold,
         ),
-      ),
-      textDirection: TextDirection.ltr,
-    );
-    textPainter.layout();
+      );
+      final textPainter = TextPainter(
+        text: textSpan,
+        textDirection: TextDirection.ltr,
+      )..layout();
 
-    final double rectWidth = textPainter.width + 12;
-    final double rectHeight = textPainter.height + 8;
-    final Rect rect = Rect.fromCenter(
-      center: Offset(point.dx, point.dy - 22),
-      width: rectWidth,
-      height: rectHeight,
-    );
+      final bubbleWidth = textPainter.width + 16;
+      final bubbleHeight = textPainter.height + 12;
+      final bubbleRect = Rect.fromCenter(
+        center: Offset(cx, cy - 25),
+        width: bubbleWidth,
+        height: bubbleHeight,
+      );
 
-    final RRect rrect = RRect.fromRectAndRadius(rect, const Radius.circular(8));
-    final bubblePaint = Paint()..color = Colors.black;
+      // 气泡背景
+      final bubblePaint = Paint()
+        ..color = Colors.black87
+        ..style = PaintingStyle.fill;
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(bubbleRect, const Radius.circular(8)),
+        bubblePaint,
+      );
 
-    canvas.drawRRect(rrect, bubblePaint);
+      // 小三角
+      final trianglePath = Path()
+        ..moveTo(cx - 5, cy - 25 + bubbleHeight / 2)
+        ..lineTo(cx + 5, cy - 25 + bubbleHeight / 2)
+        ..lineTo(cx, cy - 10) // 指向点
+        ..close();
+      canvas.drawPath(trianglePath, bubblePaint);
 
-    final path = Path()
-      ..moveTo(point.dx - 5, point.dy - 14)
-      ..lineTo(point.dx + 5, point.dy - 14)
-      ..lineTo(point.dx, point.dy - 8)
-      ..close();
-    canvas.drawPath(path, bubblePaint);
-
-    textPainter.paint(canvas, Offset(rect.left + 6, rect.top + 4));
+      // 气泡文字
+      textPainter.paint(
+        canvas,
+        Offset(bubbleRect.left + 8, bubbleRect.top + 6),
+      );
+    }
   }
 
   void _drawText(
@@ -520,28 +517,35 @@ class TrendLinePainter extends CustomPainter {
     String text,
     Offset offset, {
     Color color = Colors.grey,
-    double fontSize = 10,
     FontWeight fontWeight = FontWeight.normal,
+    bool alignRight = false,
+    double? width,
   }) {
     final textPainter = TextPainter(
       text: TextSpan(
         text: text,
-        style: TextStyle(
-          color: color,
-          fontSize: fontSize,
-          fontWeight: fontWeight,
-          fontFamily: 'monospace',
-        ),
+        style: TextStyle(color: color, fontSize: 10, fontWeight: fontWeight),
       ),
       textDirection: TextDirection.ltr,
+      textAlign: width != null ? TextAlign.center : TextAlign.left,
     );
-    textPainter.layout();
-    textPainter.paint(canvas, offset);
+
+    if (width != null) {
+      textPainter.layout(minWidth: width, maxWidth: width);
+    } else {
+      textPainter.layout();
+    }
+
+    if (alignRight) {
+      textPainter.paint(
+        canvas,
+        Offset(offset.dx - textPainter.width, offset.dy),
+      );
+    } else {
+      textPainter.paint(canvas, offset);
+    }
   }
 
   @override
-  bool shouldRepaint(covariant TrendLinePainter oldDelegate) =>
-      oldDelegate.data != data ||
-      oldDelegate.labels != labels ||
-      oldDelegate.selectedIndex != selectedIndex;
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => true;
 }

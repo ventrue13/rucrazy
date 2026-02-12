@@ -114,14 +114,7 @@ class _MainNavigationState extends State<MainNavigation> {
     final GlobalKey<ChatPageState> chatKey = GlobalKey<ChatPageState>();
 
     final List<Widget> pages = [
-      HomePage(
-        onOpenTreehole: () {
-          setState(() => _selectedIndex = 2);
-          WidgetsBinding.instance.addPostFrameCallback((_) {
-            chatKey.currentState?.activateTab('feed');
-          });
-        },
-      ),
+      HomePage(),
       const HealingSpacePage(),
       ChatPage(key: chatKey, initialActiveTab: 'private'),
       ProfilePage(onBack: () => setState(() => _selectedIndex = 0)),

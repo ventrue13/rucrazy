@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart'; // 确保导入
 
 import '../module/vent.dart';
 import '../module/mental/trend.dart';
@@ -9,28 +10,29 @@ import '../module/bottle/bottle.dart';
 import '../module/fortune.dart';
 import '../module/mental/check.dart';
 import '../data.dart';
-import '../model/profile.dart';
+import '../model/profile.dart'; // 如有需要可保留
 
-/// HomePage: The first interface after logging into the application.
-///
-/// From top to bottom it contains:
-/// - Header with title and points
-/// - Mental status card (Am I Crazy? button, Mental history)
-/// - Grid menu (Tree hole, Vent, Pets, Mystery box)
-/// - Daily fortune button
 class HomePage extends StatefulWidget {
-  final VoidCallback? onOpenTreehole;
-  const HomePage({super.key, this.onOpenTreehole});
+  const HomePage({super.key});
 
   @override
   State<HomePage> createState() => _HomePageState();
 }
 
 class _HomePageState extends State<HomePage> {
+  // Supabase 实例
+  final _supabase = Supabase.instance.client;
+
+  // 状态数据
   int _crazyValue = 0;
-  String _statusText = "正在读取精神状态...";
-  int _points = 0; // Corresponds to profiles.points [cite: 11]
+  String _statusText = "读取中...";
+  int _points = 0;
   bool _isLoading = true;
+
+  // 个人信息 (新增)
+  String _displayName = "CrazyUser";
+  String? _avatarUrl;
+  String _bio = "让发疯成为一种生活态度";
 
   @override
   void initState() {
@@ -40,13 +42,13 @@ class _HomePageState extends State<HomePage> {
 
   Future<void> _loadUserData() async {
     try {
-      final userId = supabase.auth.currentUser?.id;
+      final userId = _supabase.auth.currentUser?.id;
       if (userId == null) return;
 
-      // Read data from profiles table [cite: 11]
-      final data = await supabase
+      // 读取 profiles 表，增加 username, avatar_url, bio 字段
+      final data = await _supabase
           .from('profiles')
-          .select('points, today_fortune')
+          .select('points, today_fortune, username, avatar_url, bio')
           .eq('id', userId)
           .single();
 
@@ -55,7 +57,11 @@ class _HomePageState extends State<HomePage> {
 
         setState(() {
           _points = data['points'] ?? 0;
-          // Parse JSONB field [cite: 11]
+          _displayName = data['username'] ?? "匿名疯子";
+          _avatarUrl = data['avatar_url'];
+          _bio = data['bio'] ?? "让发疯成为一种生活态度";
+
+          // 解析 JSONB 字段
           _crazyValue = fortune?['score'] ?? 0;
           _statusText = fortune?['text'] ?? "尚未测试";
           _isLoading = false;
@@ -69,73 +75,148 @@ class _HomePageState extends State<HomePage> {
 
   @override
   Widget build(BuildContext context) {
+    // 全局背景纯白，符合 Image 1 极简风格
     return Scaffold(
-      backgroundColor: const Color(0xFFFDFDF5),
+      backgroundColor: Colors.white,
+      appBar: _buildAppBar(),
       body: SafeArea(
-        child: SingleChildScrollView(
-          physics: const BouncingScrollPhysics(),
-          padding: const EdgeInsets.fromLTRB(20, 20, 20, 100),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              _buildHeader(),
-              const SizedBox(height: 25),
-              _buildStatusCard(),
-              const SizedBox(height: 25),
-              _buildGridMenu(),
-              const SizedBox(height: 20),
-              _buildFortuneCard(),
-            ],
+        child: RefreshIndicator(
+          onRefresh: _loadUserData,
+          color: Colors.black,
+          child: SingleChildScrollView(
+            physics: const BouncingScrollPhysics(),
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // 1. 个人信息区域 (Image 2 Top Style)
+                _buildProfileHeader(),
+                const SizedBox(height: 24),
+
+                // 2. 精神状态核心卡片 (Image 6 Dark Style)
+                _buildMentalStatusCard(),
+                const SizedBox(height: 25),
+
+                // 3. 今日活动时间轴 (Image 2 Bottom Style)
+                _buildTimelineSection(),
+                const SizedBox(height: 25),
+
+                // 4. 底部功能模块 (Image 4/5 Style)
+                _buildBottomModules(),
+                const SizedBox(height: 40),
+              ],
+            ),
           ),
         ),
       ),
     );
   }
 
-  /// 1. Top Header
-  Widget _buildHeader() {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: [
-        const Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              "CRAZY HUB",
-              style: TextStyle(
-                color: Colors.grey,
-                fontWeight: FontWeight.bold,
-                fontSize: 12,
-                letterSpacing: 1,
-              ),
-            ),
-            SizedBox(height: 4),
-            Text(
-              "今天，您疯了么? 🤪",
-              style: TextStyle(
-                fontSize: 22,
-                fontWeight: FontWeight.w900,
-                color: Colors.black,
-              ),
-            ),
-          ],
+  /// 1. 顶部导航栏 (参考 Image 1)
+  PreferredSizeWidget _buildAppBar() {
+    return AppBar(
+      backgroundColor: Colors.white,
+      elevation: 0,
+      centerTitle: false,
+      title: const Text(
+        "CrazyHub",
+        style: TextStyle(
+          color: Colors.black,
+          fontSize: 24,
+          fontWeight: FontWeight.w900,
+          fontStyle: FontStyle.italic,
+          letterSpacing: -0.5,
         ),
+      ),
+      actions: [
+        IconButton(
+          icon: const Icon(
+            Icons.notifications_none_rounded,
+            color: Colors.black,
+            size: 28,
+          ),
+          onPressed: () {},
+        ),
+        IconButton(
+          icon: const Icon(
+            Icons.mail_outline_rounded,
+            color: Colors.black,
+            size: 26,
+          ),
+          onPressed: () {},
+        ),
+        const SizedBox(width: 8),
+      ],
+    );
+  }
+
+  /// 2. 个人信息头部
+  Widget _buildProfileHeader() {
+    return Row(
+      children: [
+        // 头像
         Container(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+          width: 55,
+          height: 55,
           decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(30),
-            border: Border.all(width: 2),
+            shape: BoxShape.circle,
+            color: Colors.grey.shade200,
+            image: _avatarUrl != null
+                ? DecorationImage(
+                    image: NetworkImage(_avatarUrl!),
+                    fit: BoxFit.cover,
+                  )
+                : null,
+            border: Border.all(color: Colors.grey.shade100, width: 1),
+          ),
+          child: _avatarUrl == null
+              ? const Icon(Icons.person, color: Colors.grey)
+              : null,
+        ),
+        const SizedBox(width: 15),
+        // 名字与个签
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                "Hi, $_displayName 👋",
+                style: const TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.bold,
+                  color: Colors.black87,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                _bio,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 12,
+                  color: Colors.grey.shade500,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+            ],
+          ),
+        ),
+        // 积分胶囊
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+          decoration: BoxDecoration(
+            color: const Color(0xFFF5F5F7), // 浅灰背景
+            borderRadius: BorderRadius.circular(20),
           ),
           child: Row(
             children: [
-              const Icon(Icons.bolt, color: Colors.orange, size: 20),
+              const Icon(Icons.bolt_rounded, color: Colors.amber, size: 18),
               const SizedBox(width: 4),
               Text(
                 "$_points",
                 style: const TextStyle(
                   fontWeight: FontWeight.w900,
-                  fontSize: 16,
+                  fontSize: 14,
                 ),
               ),
             ],
@@ -145,312 +226,372 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
-  /// 2. Mental Status Card
-  Widget _buildStatusCard() {
-    if (_isLoading) {
-      return const Center(child: CircularProgressIndicator());
-    }
+  /// 3. 精神状态大卡片 (核心功能区)
+  Widget _buildMentalStatusCard() {
+    return GestureDetector(
+      onTap: _handleCheckIn, // 点击卡片也可触发
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(24),
+        decoration: BoxDecoration(
+          // 深色背景，参考 Image 2/6 的高对比度设计
+          color: const Color(0xFF1C1C1E),
+          borderRadius: BorderRadius.circular(32),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withOpacity(0.15),
+              blurRadius: 20,
+              offset: const Offset(0, 10),
+            ),
+          ],
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                const Text(
+                  "当前精神状态",
+                  style: TextStyle(
+                    color: Colors.white70,
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                // 进入趋势详情页的入口按钮
+                GestureDetector(
+                  onTap: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (_) => const MentalTrendPage()),
+                  ),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 6,
+                    ),
+                    decoration: BoxDecoration(
+                      color: Colors.white.withOpacity(0.15),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: const Row(
+                      children: [
+                        Text(
+                          "查看趋势",
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 10,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                        SizedBox(width: 4),
+                        Icon(
+                          Icons.arrow_forward_ios,
+                          color: Colors.white,
+                          size: 10,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 20),
+            // 数值显示
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Text(
+                  "$_crazyValue",
+                  style: const TextStyle(
+                    fontSize: 64,
+                    fontWeight: FontWeight.w900,
+                    color: Colors.white,
+                    height: 1.0,
+                  ),
+                ),
+                const Padding(
+                  padding: EdgeInsets.only(bottom: 10, left: 8),
+                  child: Text(
+                    "/ 100",
+                    style: TextStyle(
+                      color: Colors.white38,
+                      fontSize: 16,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 15),
+            // 进度条
+            ClipRRect(
+              borderRadius: BorderRadius.circular(4),
+              child: LinearProgressIndicator(
+                value: _crazyValue / 100.0,
+                backgroundColor: Colors.white12,
+                color: getCrazyColor(_crazyValue), // 使用 data.dart 中的颜色逻辑
+                minHeight: 8,
+              ),
+            ),
+            const SizedBox(height: 20),
+            // 底部状态文字与 Check-in 提示
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 6,
+                  ),
+                  decoration: BoxDecoration(
+                    color: getCrazyColor(_crazyValue).withOpacity(0.2),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Text(
+                    _statusText,
+                    style: TextStyle(
+                      color: getCrazyColor(_crazyValue),
+                      fontWeight: FontWeight.bold,
+                      fontSize: 12,
+                    ),
+                  ),
+                ),
+                // 显式的检测按钮
+                GestureDetector(
+                  onTap: _handleCheckIn,
+                  child: Container(
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFE0F2FE), // 亮色点缀
+                      shape: BoxShape.circle,
+                    ),
+                    child: const Icon(Icons.add, color: Colors.black, size: 20),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 
-    final progressColor = getCrazyColor(_crazyValue);
+  /// 4. 时间轴列表 (模拟 Image 2 底部)
+  Widget _buildTimelineSection() {
+    // 这里模拟今日数据，实际对接时可以读取 crazy_events 表
+    final List<Map<String, dynamic>> activities = [
+      {
+        "time": "09:50",
+        "title": "点赞了帖子",
+        "desc": "《关于我不想上班这件事》",
+        "icon": Icons.favorite_rounded,
+        "color": Colors.pinkAccent,
+      },
+      {
+        "time": "11:34",
+        "title": "心理测评",
+        "desc": "完成每日精神状态检测",
+        "icon": Icons.assignment_turned_in_rounded,
+        "color": Colors.blueAccent,
+      },
+      {
+        "time": "14:00",
+        "title": "疯值变化",
+        "desc": "数值上升至 85% (高危预警)",
+        "icon": Icons.trending_up_rounded,
+        "color": Colors.orangeAccent,
+      },
+    ];
 
     return Container(
-      padding: const EdgeInsets.all(24),
+      padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: const Color(0xFFF9FAFB), // 极浅灰背景
         borderRadius: BorderRadius.circular(24),
-        border: Border.all(width: 2.5),
       ),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+              const Text(
+                "今日动态",
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+              ),
+              Text(
+                "See all",
+                style: TextStyle(
+                  fontSize: 12,
+                  color: Colors.grey.shade500,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          ListView.separated(
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            itemCount: activities.length,
+            separatorBuilder: (context, index) => const SizedBox(height: 16),
+            itemBuilder: (context, index) {
+              final item = activities[index];
+              return Row(
                 children: [
-                  const Text(
-                    "精神状态报告",
+                  Container(
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(12),
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withOpacity(0.02),
+                          blurRadius: 4,
+                          offset: const Offset(0, 2),
+                        ),
+                      ],
+                    ),
+                    child: Icon(item['icon'], color: item['color'], size: 20),
+                  ),
+                  const SizedBox(width: 15),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          item['title'],
+                          style: const TextStyle(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 14,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          item['desc'],
+                          style: TextStyle(
+                            color: Colors.grey.shade500,
+                            fontSize: 11,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Text(
+                    item['time'],
                     style: TextStyle(
-                      color: Colors.grey,
+                      color: Colors.grey.shade400,
                       fontSize: 12,
                       fontWeight: FontWeight.bold,
                     ),
                   ),
-                  const SizedBox(height: 8),
-                  Text(
-                    _statusText,
-                    style: const TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w900,
-                    ),
-                  ),
                 ],
-              ),
-              GestureDetector(
-                onTap: () {
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (context) => const MentalTrendPage(),
-                    ),
-                  );
-                },
-                child: Container(
-                  width: 45,
-                  height: 45,
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(width: 2),
-                  ),
-                  child: const Icon(Icons.show_chart_rounded, size: 28),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 20),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.baseline,
-            textBaseline: TextBaseline.alphabetic,
-            children: [
-              Text(
-                "$_crazyValue%",
-                style: const TextStyle(
-                  fontSize: 56,
-                  fontWeight: FontWeight.w900,
-                  height: 1,
-                ),
-              ),
-              const SizedBox(width: 8),
-              const Text(
-                "疯值指数",
-                style: TextStyle(
-                  color: Colors.grey,
-                  fontSize: 12,
-                  fontWeight: FontWeight.bold,
-                  fontStyle: FontStyle.italic,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 15),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(10),
-            child: LinearProgressIndicator(
-              value: _crazyValue / 100.0,
-              backgroundColor: Colors.grey.shade200,
-              color: progressColor,
-              minHeight: 10,
-            ),
-          ),
-          const SizedBox(height: 25),
-          GestureDetector(
-            onTap: _handleCheckIn,
-            child: Container(
-              width: double.infinity,
-              padding: const EdgeInsets.symmetric(vertical: 16),
-              decoration: BoxDecoration(
-                color: const Color(0xFFFFD54F),
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(width: 2.5),
-              ),
-              child: const Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Text(
-                    "我疯了吗？",
-                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900),
-                  ),
-                  SizedBox(width: 5),
-                  Icon(Icons.bolt, color: Colors.black, size: 24),
-                ],
-              ),
-            ),
+              );
+            },
           ),
         ],
       ),
     );
   }
 
-  /// 3. Grid Menu
-  Widget _buildGridMenu() {
-    return GridView.count(
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      crossAxisCount: 2,
-      crossAxisSpacing: 15,
-      mainAxisSpacing: 15,
-      childAspectRatio: 1.15,
+  /// 5. 底部双模块 (Image 4/5 布局)
+  Widget _buildBottomModules() {
+    return Row(
       children: [
-        _buildMenuCard(
-          title: "漂流瓶",
-          sub: "DRIFT BOTTLE",
-          subColor: const Color(0xFF60A5FA),
-          icon: Icons.chat_bubble_outline_rounded,
-          iconColor: const Color(0xFF60A5FA),
-          onTap: () {
-            Navigator.push(
+        // 电子宠物模块
+        Expanded(
+          child: _buildFeatureCard(
+            title: "电子宠物",
+            subtitle: "小喵饿了",
+            icon: Icons.pets_rounded,
+            color: const Color(0xFFD1FAE5), // 浅绿
+            iconColor: const Color(0xFF059669),
+            onTap: () => Navigator.push(
               context,
-              MaterialPageRoute(builder: (context) => const BottlePage()),
-            );
-          },
+              MaterialPageRoute(builder: (_) => const PetsPage()),
+            ),
+          ),
         ),
-        _buildMenuCard(
-          title: "受气包",
-          sub: "RELEASE",
-          subColor: const Color(0xFFF87171),
-          icon: Icons.delete_outline_rounded,
-          iconColor: const Color(0xFFF87171),
-          onTap: () {
-            Navigator.push(
+        const SizedBox(width: 15),
+        // 今日运势模块
+        Expanded(
+          child: _buildFeatureCard(
+            title: "今日运势",
+            subtitle: "宜摸鱼",
+            icon: Icons.auto_awesome_rounded, // 水晶球替代图标
+            color: const Color(0xFFFFE4E6), // 浅粉红
+            iconColor: const Color(0xFFE11D48),
+            onTap: () => Navigator.push(
               context,
-              MaterialPageRoute(builder: (context) => const VentPage()),
-            );
-          },
-        ),
-        _buildMenuCard(
-          title: "电子宠物",
-          sub: "COMPANION",
-          subColor: const Color(0xFF4ADE80),
-          icon: Icons.pets_outlined,
-          iconColor: const Color(0xFF4ADE80),
-          onTap: () {
-            Navigator.push(
-              context,
-              MaterialPageRoute(builder: (context) => const PetsPage()),
-            );
-          },
-        ),
-        _buildMenuCard(
-          title: "精神盲盒",
-          sub: "SURPRISE",
-          subColor: const Color(0xFFC084FC),
-          icon: Icons.card_giftcard_rounded,
-          iconColor: const Color(0xFFC084FC),
-          onTap: () {
-            Navigator.push(
-              context,
-              MaterialPageRoute(builder: (context) => const MysteryBoxPage()),
-            );
-          },
+              MaterialPageRoute(builder: (_) => const FortunePage()),
+            ),
+          ),
         ),
       ],
     );
   }
 
-  Widget _buildMenuCard({
+  Widget _buildFeatureCard({
     required String title,
-    required String sub,
-    required Color subColor,
+    required String subtitle,
     required IconData icon,
+    required Color color,
     required Color iconColor,
     required VoidCallback onTap,
   }) {
     return GestureDetector(
       onTap: onTap,
       child: Container(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(20),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: color,
           borderRadius: BorderRadius.circular(24),
-          border: Border.all(width: 2.5),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Icon(icon, color: iconColor, size: 32),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: const TextStyle(
-                    fontWeight: FontWeight.w900,
-                    fontSize: 16,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  sub,
-                  style: TextStyle(
-                    color: subColor,
-                    fontSize: 10,
-                    fontWeight: FontWeight.w900,
-                    letterSpacing: 0.5,
-                  ),
-                ),
-              ],
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  /// 4. Daily Fortune Button
-  Widget _buildFortuneCard() {
-    return GestureDetector(
-      onTap: () => Navigator.push(
-        context,
-        MaterialPageRoute(builder: (context) => const FortunePage()),
-      ),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
-        decoration: BoxDecoration(
-          color: const Color(0xFFFF9F43),
-          borderRadius: BorderRadius.circular(24),
-          border: Border.all(width: 2.5),
-        ),
-        child: Row(
           children: [
             Container(
               padding: const EdgeInsets.all(8),
               decoration: BoxDecoration(
-                color: Colors.white.withValues(alpha: 0.3),
+                color: Colors.white.withOpacity(0.6),
                 shape: BoxShape.circle,
               ),
-              child: const Text("🔮", style: TextStyle(fontSize: 24)),
+              child: Icon(icon, color: iconColor, size: 20),
             ),
-            const SizedBox(width: 15),
-            const Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  "今日运势",
-                  style: TextStyle(fontWeight: FontWeight.w900, fontSize: 18),
-                ),
-                SizedBox(height: 2),
-                Text(
-                  "测测今日摸鱼成功率",
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.bold,
-                    color: Colors.white,
-                    decoration: TextDecoration.underline,
-                    decorationColor: Colors.white,
-                  ),
-                ),
-              ],
+            const SizedBox(height: 16),
+            Text(
+              title,
+              style: TextStyle(
+                color: iconColor.withOpacity(0.8),
+                fontSize: 15,
+                fontWeight: FontWeight.w900,
+              ),
             ),
-            const Spacer(),
-            const Icon(Icons.chevron_right, color: Colors.black, size: 30),
+            const SizedBox(height: 4),
+            Text(
+              subtitle,
+              style: TextStyle(
+                color: iconColor.withOpacity(0.6),
+                fontSize: 11,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
           ],
         ),
       ),
     );
   }
 
-  /// Handler for the "Am I Crazy?" button
+  /// --- 逻辑部分 (保留原有功能) ---
+
   void _handleCheckIn() async {
-    final userId = supabase.auth.currentUser?.id;
+    final userId = _supabase.auth.currentUser?.id;
     if (userId == null) return;
 
-    // Check if the user has already tested today
     try {
-      final data = await supabase
+      final data = await _supabase
           .from('profiles')
-          .select('last_consult_at') // Assume this column exists to record time
+          .select('last_consult_at')
           .eq('id', userId)
           .single();
 
@@ -458,7 +599,6 @@ class _HomePageState extends State<HomePage> {
         DateTime lastDate = DateTime.parse(data['last_consult_at']);
         DateTime now = DateTime.now();
 
-        // If it's the same day, show dialog and return
         if (lastDate.year == now.year &&
             lastDate.month == now.month &&
             lastDate.day == now.day) {
@@ -466,6 +606,7 @@ class _HomePageState extends State<HomePage> {
           showDialog(
             context: context,
             builder: (context) => AlertDialog(
+              backgroundColor: Colors.white,
               title: const Text(
                 "今日已达上限",
                 style: TextStyle(fontWeight: FontWeight.bold),
@@ -489,7 +630,6 @@ class _HomePageState extends State<HomePage> {
       debugPrint("Check-in validation failed: $e");
     }
 
-    // 1. Enter preliminary assessment
     if (!mounted) return;
     final checkInResult = await Navigator.push<Map<String, dynamic>>(
       context,
@@ -505,7 +645,6 @@ class _HomePageState extends State<HomePage> {
     final bool wantProTest = checkInResult['wantProTest'] ?? false;
     int finalValue = preVal;
 
-    // 2. Handle Professional Test if requested
     if (wantProTest) {
       final proScore = await Navigator.push(
         context,
@@ -514,18 +653,14 @@ class _HomePageState extends State<HomePage> {
               const QuizPage(quizType: QuizType.mentalFatigue),
         ),
       );
-
-      if (proScore != null && proScore is int) {
-        finalValue = proScore;
-      }
+      if (proScore != null && proScore is int) finalValue = proScore;
     }
 
-    // 3. Update stats and last_consult_at time
     final newText = getCrazyText(finalValue);
     final String nowIso = DateTime.now().toIso8601String();
 
     await updateCrazyStats(finalValue, newText);
-    await supabase
+    await _supabase
         .from('profiles')
         .update({'last_consult_at': nowIso})
         .eq('id', userId);
