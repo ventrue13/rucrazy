@@ -3,7 +3,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'page/home.dart';
 import 'page/chat.dart';
-import 'page/healing.dart';
+import 'page/explore.dart';
 import 'page/profile.dart';
 import 'login.dart'; // 导入登录页
 import 'module/chat/bot.dart';

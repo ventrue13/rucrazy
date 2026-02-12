@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-
 import 'data.dart';
 
 class InformationPage extends StatelessWidget {
@@ -10,126 +9,152 @@ class InformationPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFFDFDF0), // 统一米黄色背景
-      body: SafeArea(
-        child: Column(
-          children: [
-            // 1. 顶部自定义导航
-            _buildAppBar(context),
+      backgroundColor: const Color(0xFF121217), // 采用深色调以衬托图片8的质感
+      body: CustomScrollView(
+        slivers: [
+          // 顶部导航
+          _buildSliverAppBar(context),
 
-            Expanded(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.symmetric(horizontal: 20),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const SizedBox(height: 20),
-                    // 2. 专家核心信息卡片
-                    _buildExpertHeaderCard(info),
-                    const SizedBox(height: 40),
-                    // 3. 专家介绍标题
-                    _buildSectionHeader("专家介绍"),
-                    const SizedBox(height: 15),
-                    // 4. 介绍内容正文
-                    Text(
-                      info.intro,
-                      style: const TextStyle(
-                        fontSize: 15,
-                        color: Color(0xFF4B5563),
-                        height: 1.8,
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                    const SizedBox(height: 200), // 为底部悬浮按钮留出空间
-                  ],
-                ),
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const SizedBox(height: 20),
+                  // 1. 评分系统 (参照图片8顶部)
+                  _buildRatingSection(),
+
+                  const SizedBox(height: 24),
+                  // 2. 专家核心信息与介绍
+                  _buildExpertIntro(),
+
+                  const SizedBox(height: 32),
+                  // 3. 咨询过程 (参照图片8底部的 Exercises)
+                  _buildProcessSection(),
+
+                  const SizedBox(height: 120), // 留白给底部按钮
+                ],
               ),
-            ),
-          ],
-        ),
-      ),
-      // 5. 底部悬浮操作区域
-      bottomSheet: _buildBottomActionArea(),
-    );
-  }
-
-  // 顶部导航栏
-  Widget _buildAppBar(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
-      child: Row(
-        children: [
-          _buildSquareBtn(
-            Icons.arrow_back_ios_new,
-            () => Navigator.pop(context),
-          ),
-          const SizedBox(width: 20),
-          const Text(
-            "专家详情",
-            style: TextStyle(
-              fontSize: 24,
-              fontWeight: FontWeight.w900,
-              fontStyle: FontStyle.italic,
             ),
           ),
         ],
       ),
+      bottomSheet: _buildBottomCTA(),
     );
   }
 
-  // 核心信息卡片 (带硬阴影)
-  Widget _buildExpertHeaderCard(Counselor info) {
+  Widget _buildSliverAppBar(BuildContext context) {
+    return SliverAppBar(
+      backgroundColor: const Color(0xFF121217),
+      elevation: 0,
+      leading: IconButton(
+        icon: const Icon(
+          Icons.arrow_back_ios_new,
+          color: Colors.white,
+          size: 20,
+        ),
+        onPressed: () => Navigator.pop(context),
+      ),
+      actions: [
+        IconButton(
+          icon: const Icon(Icons.history, color: Colors.white),
+          onPressed: () {},
+        ),
+      ],
+      pinned: true,
+    );
+  }
+
+  // 1. 评分系统组件
+  Widget _buildRatingSection() {
     return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(25),
+      padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(35),
-        border: Border.all(width: 3.5, color: Colors.black),
-        boxShadow: const [BoxShadow(offset: Offset(8, 8), color: Colors.black)],
+        color: const Color(0xFF1C1C23),
+        borderRadius: BorderRadius.circular(24),
       ),
       child: Column(
         children: [
-          // 头像
-          Container(
-            width: 120,
-            height: 120,
-            decoration: BoxDecoration(
-              color: const Color(0xFFE0F2FE),
-              borderRadius: BorderRadius.circular(30),
-              border: Border.all(width: 2.5, color: Colors.black),
-              boxShadow: const [
-                BoxShadow(offset: Offset(4, 4), color: Colors.black),
-              ],
-            ),
-            child: const Icon(Icons.person, size: 80, color: Color(0xFF3B82F6)),
-          ),
-          const SizedBox(height: 20),
-          // 姓名与头衔
-          Text(
-            info.name,
-            style: const TextStyle(fontSize: 32, fontWeight: FontWeight.w900),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            info.title,
-            style: const TextStyle(
-              fontSize: 15,
-              fontWeight: FontWeight.bold,
-              color: Color(0xFF3B82F6),
-              decoration: TextDecoration.underline,
-            ),
-          ),
-          const SizedBox(height: 30),
-          const Divider(height: 1, color: Color(0xFFE5E7EB)),
-          const SizedBox(height: 25),
-          // 三项统计数据
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceAround,
             children: [
-              _buildStatItem("案例", "1.2k+"),
-              _buildStatItem("评分", "5.0"),
-              _buildStatItem("从业", "12y"),
+              Text(
+                info.rating.toString(),
+                style: const TextStyle(
+                  fontSize: 48,
+                  fontWeight: FontWeight.bold,
+                  color: Colors.white,
+                ),
+              ),
+              const SizedBox(width: 16),
+              Expanded(
+                child: Column(
+                  children: List.generate(
+                    5,
+                    (index) => _buildRatingBar(
+                      5 - index,
+                      [0.9, 0.8, 0.1, 0.05, 0.02][index],
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                "${info.reviewCount} Ratings",
+                style: TextStyle(color: Colors.grey.shade500, fontSize: 12),
+              ),
+              Text(
+                "See all",
+                style: TextStyle(
+                  color: Colors.yellow.shade700,
+                  fontSize: 12,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ],
+          ),
+          const Divider(height: 32, color: Colors.white10),
+          // 用户评价快照
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const CircleAvatar(
+                radius: 18,
+                backgroundImage: NetworkImage(
+                  "https://api.dicebear.com/7.x/avataaars/svg?seed=Lucky",
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      "匿名用户",
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      "张医生非常专业，引导我正视了长期的学术压力...",
+                      style: TextStyle(
+                        color: Colors.grey.shade400,
+                        fontSize: 13,
+                        height: 1.4,
+                      ),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ],
+                ),
+              ),
             ],
           ),
         ],
@@ -137,140 +162,193 @@ class InformationPage extends StatelessWidget {
     );
   }
 
-  // 统计单项
-  Widget _buildStatItem(String label, String value) {
-    return Column(
-      children: [
-        Text(
-          label,
-          style: const TextStyle(
-            color: Colors.grey,
-            fontSize: 13,
-            fontWeight: FontWeight.bold,
+  Widget _buildRatingBar(int star, double widthFactor) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 2),
+      child: Row(
+        children: [
+          Text(
+            "$star",
+            style: const TextStyle(color: Colors.white, fontSize: 10),
           ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: LinearProgressIndicator(
+              value: widthFactor,
+              backgroundColor: Colors.white10,
+              valueColor: AlwaysStoppedAnimation<Color>(Colors.grey.shade400),
+              minHeight: 3,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // 2. 专家介绍
+  Widget _buildExpertIntro() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  info.name,
+                  style: const TextStyle(
+                    fontSize: 26,
+                    fontWeight: FontWeight.bold,
+                    color: Colors.white,
+                  ),
+                ),
+                Text(
+                  info.title,
+                  style: TextStyle(fontSize: 14, color: Colors.yellow.shade700),
+                ),
+              ],
+            ),
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: Colors.white.withOpacity(0.05),
+                shape: BoxShape.circle,
+              ),
+              child: const Icon(Icons.favorite_border, color: Colors.white),
+            ),
+          ],
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: 16),
         Text(
-          value,
-          style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900),
+          info.intro,
+          style: TextStyle(
+            color: Colors.grey.shade400,
+            height: 1.6,
+            fontSize: 14,
+          ),
         ),
       ],
     );
   }
 
-  // 带有装饰条的标题
-  Widget _buildSectionHeader(String title) {
-    return Row(
+  // 3. 咨询过程（Exercises 风格列表）
+  Widget _buildProcessSection() {
+    // 模拟数据：问卷问询、外出散心、小屋疏导
+    final List<Map<String, String>> steps = [
+      {
+        "title": "问卷问询环节",
+        "time": "15 min",
+        "img": "https://picsum.photos/200/201",
+      },
+      {
+        "title": "外出散心环节",
+        "time": "30 min",
+        "img": "https://picsum.photos/200/202",
+      },
+      {
+        "title": "小屋疏导环节",
+        "time": "45 min",
+        "img": "https://picsum.photos/200/203",
+      },
+    ];
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Container(width: 6, height: 24, color: Colors.black),
-        const SizedBox(width: 12),
+        const Text(
+          "咨询环节流程",
+          style: TextStyle(
+            fontSize: 18,
+            fontWeight: FontWeight.bold,
+            color: Colors.white,
+          ),
+        ),
+        const SizedBox(height: 8),
         Text(
-          title,
-          style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900),
+          "3 STEPS • 90 MIN TOTAL",
+          style: TextStyle(
+            fontSize: 12,
+            color: Colors.grey.shade600,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+        const SizedBox(height: 16),
+        ListView.separated(
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          itemCount: steps.length,
+          separatorBuilder: (_, __) => const SizedBox(height: 16),
+          itemBuilder: (context, index) {
+            final step = steps[index];
+            return Row(
+              children: [
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(12),
+                  child: Image.network(
+                    step["img"]!,
+                    width: 80,
+                    height: 80,
+                    fit: BoxFit.cover,
+                  ),
+                ),
+                const SizedBox(width: 16),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        step["title"]!,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 16,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        step["time"]!,
+                        style: TextStyle(
+                          color: Colors.grey.shade500,
+                          fontSize: 13,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Icon(
+                  Icons.arrow_forward_ios,
+                  size: 14,
+                  color: Colors.grey.shade700,
+                ),
+              ],
+            );
+          },
         ),
       ],
     );
   }
 
   // 底部动作区域
-  Widget _buildBottomActionArea() {
+  Widget _buildBottomCTA() {
     return Container(
-      color: const Color(0xFFFDFDF0),
+      color: const Color(0xFF121217),
       padding: const EdgeInsets.fromLTRB(20, 10, 20, 30),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          // 预约联系按钮
-          _buildLargeButton(
-            Icons.chat_bubble_outline,
-            "预约联系",
-            Colors.black,
-            Colors.white,
+      child: ElevatedButton(
+        style: ElevatedButton.styleFrom(
+          backgroundColor: const Color(0xFFC6FF00), // 明亮的柠檬绿，参照图片8的高亮色
+          foregroundColor: Colors.black,
+          minimumSize: const Size(double.infinity, 56),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
           ),
-          const SizedBox(height: 15),
-          // 单次咨询价格条
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 15),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(20),
-              border: Border.all(width: 2.5, color: Colors.black),
-              boxShadow: const [
-                BoxShadow(offset: Offset(4, 4), color: Colors.black),
-              ],
-            ),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                const Text(
-                  "单次咨询 (60min)",
-                  style: TextStyle(fontWeight: FontWeight.w900, fontSize: 15),
-                ),
-                const Text(
-                  "¥ 299.00",
-                  style: TextStyle(
-                    fontWeight: FontWeight.w900,
-                    fontSize: 18,
-                    color: Color(0xFFF97316),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  // 辅助组件：方块按钮
-  Widget _buildSquareBtn(IconData icon, VoidCallback onTap) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.all(10),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(width: 2.5, color: Colors.black),
-          boxShadow: const [
-            BoxShadow(offset: Offset(2, 2), color: Colors.black),
-          ],
         ),
-        child: Icon(icon, size: 20),
-      ),
-    );
-  }
-
-  // 辅助组件：大型按钮
-  Widget _buildLargeButton(
-    IconData icon,
-    String label,
-    Color bgColor,
-    Color textColor,
-  ) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(vertical: 18),
-      decoration: BoxDecoration(
-        color: bgColor,
-        borderRadius: BorderRadius.circular(25),
-        border: Border.all(width: 2.5, color: Colors.black),
-        boxShadow: const [BoxShadow(offset: Offset(4, 4), color: Colors.grey)],
-      ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(icon, color: textColor),
-          const SizedBox(width: 10),
-          Text(
-            label,
-            style: TextStyle(
-              color: textColor,
-              fontSize: 18,
-              fontWeight: FontWeight.w900,
-            ),
-          ),
-        ],
+        onPressed: () {},
+        child: const Text(
+          "开始预约 · ¥299",
+          style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+        ),
       ),
     );
   }

@@ -1,13 +1,15 @@
-// 定义专家模型
+// data.dart
 class Counselor {
-  final String name; // 专家姓名
-  final String title; // 专家职称
-  final String price; // 咨询价格
-  final String workTime; // 工作时间
-  final String serviceType; // 服务类型
-  final String intro; // 介绍内容
+  final String name;
+  final String title;
+  final String price;
+  final String workTime;
+  final String serviceType;
+  final String intro;
+  final double rating; // 新增：评分
+  final int reviewCount; // 新增：评价数
+  final String avatarUrl; // 新增：头像
 
-  // 构造函数
   const Counselor({
     required this.name,
     required this.title,
@@ -15,5 +17,8 @@ class Counselor {
     required this.workTime,
     required this.serviceType,
     required this.intro,
+    this.rating = 5.0,
+    this.reviewCount = 0,
+    this.avatarUrl = "https://api.dicebear.com/7.x/avataaars/svg?seed=default",
   });
 }
