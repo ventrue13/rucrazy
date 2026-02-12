@@ -3,7 +3,7 @@ import 'package:supabase_flutter/supabase_flutter.dart'; // 确保导入
 
 import '../module/vent.dart';
 import '../module/mental/trend.dart';
-import '../module/pets.dart';
+import '../module/pets/pets.dart';
 import '../module/mystery_box/mystery_box.dart';
 import '../module/mental/quiz.dart';
 import '../module/bottle/bottle.dart';
