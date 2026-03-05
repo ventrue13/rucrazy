@@ -72,7 +72,7 @@ class _ChatSettingsPageState extends State<ChatSettingsPage> {
     } catch (e) {
       // Revert on error
       setState(() => _isMuted = !value);
-      _showSnack("Failed to update settings");
+      _showSnack("更新设置失败");
     }
   }
 
@@ -87,19 +87,32 @@ class _ChatSettingsPageState extends State<ChatSettingsPage> {
     final newAlias = await showDialog<String>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text("修改备注"),
+        backgroundColor: Colors.white,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: const Text(
+          "修改备注",
+          style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+        ),
         content: TextField(
           controller: controller,
-          decoration: const InputDecoration(hintText: "请输入新备注"),
+          decoration: const InputDecoration(
+            hintText: "请输入新备注",
+            enabledBorder: UnderlineInputBorder(
+              borderSide: BorderSide(color: Color(0xFFEEEEEE)),
+            ),
+            focusedBorder: UnderlineInputBorder(
+              borderSide: BorderSide(color: Colors.black),
+            ),
+          ),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text("取消"),
+            child: const Text("取消", style: TextStyle(color: Colors.grey)),
           ),
           TextButton(
             onPressed: () => Navigator.pop(context, controller.text.trim()),
-            child: const Text("确定"),
+            child: const Text("确定", style: TextStyle(color: Colors.black)),
           ),
         ],
       ),
@@ -116,7 +129,7 @@ class _ChatSettingsPageState extends State<ChatSettingsPage> {
           _alias = newAlias;
         });
       } catch (e) {
-        _showSnack("Failed to update alias");
+        _showSnack("修改备注失败");
       }
     }
   }
@@ -141,10 +154,10 @@ class _ChatSettingsPageState extends State<ChatSettingsPage> {
         if (mounted) {
           _showSnack("已加入黑名单");
           Navigator.pop(context); // Go back to chat
-          Navigator.pop(context); // Go back to list (optional)
+          Navigator.pop(context); // Go back to list
         }
       } catch (e) {
-        _showSnack("Operation failed");
+        _showSnack("操作失败");
       }
     }
   }
@@ -155,16 +168,13 @@ class _ChatSettingsPageState extends State<ChatSettingsPage> {
     if (myId == null) return;
 
     final confirm = await _showConfirmDialog(
-      title: "解除疯友关系",
+      title: "解除朋友关系",
       content: "确定要删除该联系人并清除聊天记录吗？",
       isDangerous: true,
     );
 
     if (confirm == true) {
       try {
-        // Option 1: Just remove myself from the conversation (Group style)
-        // Option 2: Delete the relationship logic (App specific)
-        // Here we remove the participant row
         await supabase.from('conversation_participants').delete().match({
           'conversation_id': widget.conversationId,
           'user_id': myId,
@@ -174,7 +184,7 @@ class _ChatSettingsPageState extends State<ChatSettingsPage> {
           Navigator.of(context).popUntil((route) => route.isFirst);
         }
       } catch (e) {
-        _showSnack("Delete failed");
+        _showSnack("删除失败");
       }
     }
   }
@@ -187,18 +197,23 @@ class _ChatSettingsPageState extends State<ChatSettingsPage> {
     return showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text(title),
-        content: Text(content),
+        backgroundColor: Colors.white,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: Text(
+          title,
+          style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+        ),
+        content: Text(content, style: const TextStyle(color: Colors.black87)),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: const Text("取消"),
+            child: const Text("取消", style: TextStyle(color: Colors.grey)),
           ),
           TextButton(
             onPressed: () => Navigator.pop(context, true),
             child: Text(
-              title,
-              style: TextStyle(color: isDangerous ? Colors.red : null),
+              "确定",
+              style: TextStyle(color: isDangerous ? Colors.red : Colors.black),
             ),
           ),
         ],
@@ -212,24 +227,17 @@ class _ChatSettingsPageState extends State<ChatSettingsPage> {
 
   @override
   Widget build(BuildContext context) {
-    // UI matches the provided design image
     return Scaffold(
-      backgroundColor: const Color(0xFFFDFDF0),
+      backgroundColor: const Color(0xFFF5F5F5), // 浅灰背景，突出白色卡片
       appBar: AppBar(
-        backgroundColor: Colors.transparent,
+        backgroundColor: Colors.white,
         elevation: 0,
+        scrolledUnderElevation: 0,
         leading: IconButton(
-          icon: Container(
-            padding: const EdgeInsets.all(5),
-            decoration: BoxDecoration(
-              border: Border.all(color: Colors.black, width: 2),
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: const Icon(
-              Icons.arrow_back_ios_new,
-              color: Colors.black,
-              size: 16,
-            ),
+          icon: const Icon(
+            Icons.arrow_back_ios_new,
+            color: Colors.black,
+            size: 20,
           ),
           onPressed: () => Navigator.pop(context),
         ),
@@ -238,119 +246,125 @@ class _ChatSettingsPageState extends State<ChatSettingsPage> {
           style: TextStyle(
             color: Colors.black,
             fontWeight: FontWeight.bold,
-            fontStyle: FontStyle.italic,
+            fontSize: 18,
           ),
         ),
-        centerTitle: false,
+        centerTitle: true,
       ),
       body: _isLoading
-          ? const Center(child: CircularProgressIndicator())
-          : SingleChildScrollView(
-              padding: const EdgeInsets.all(20),
-              child: Column(
-                children: [
-                  _buildProfileCard(),
-                  const SizedBox(height: 20),
-                  _buildActionTile(
-                    label: "修改备注",
-                    trailing: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          _alias ?? widget.targetName,
-                          style: const TextStyle(color: Colors.grey),
+          ? const Center(child: CircularProgressIndicator(color: Colors.black))
+          : ListView(
+              padding: const EdgeInsets.symmetric(vertical: 20),
+              children: [
+                _buildProfileCard(),
+                const SizedBox(height: 20),
+
+                // 功能区
+                Container(
+                  color: Colors.white,
+                  child: Column(
+                    children: [
+                      _buildActionTile(
+                        label: "设置备注和标签",
+                        trailingText: _alias ?? widget.targetName,
+                        onTap: _updateAlias,
+                      ),
+                      const Divider(
+                        height: 1,
+                        indent: 16,
+                        color: Color(0xFFF0F0F0),
+                      ),
+                      _buildActionTile(
+                        label: "消息免打扰",
+                        trailingWidget: Switch(
+                          value: _isMuted,
+                          activeTrackColor: Colors.green.withValues(alpha: 0.5),
+                          activeThumbColor: Colors.green,
+                          onChanged: _toggleMute,
                         ),
-                        const Icon(Icons.chevron_right, color: Colors.grey),
-                      ],
-                    ),
-                    onTap: _updateAlias,
-                    icon: Icons.edit_outlined,
+                        onTap: () => _toggleMute(!_isMuted),
+                      ),
+                    ],
                   ),
-                  const SizedBox(height: 15),
-                  _buildActionTile(
-                    label: "消息免打扰",
-                    trailing: Switch(
-                      value: _isMuted,
-                      activeThumbColor: Colors.white,
-                      activeTrackColor: Colors.black,
-                      onChanged: _toggleMute,
-                    ),
-                    onTap: () => _toggleMute(!_isMuted),
-                    icon: Icons.notifications_off_outlined,
+                ),
+
+                const SizedBox(height: 20),
+
+                // 危险操作区
+                Container(
+                  color: Colors.white,
+                  child: Column(
+                    children: [
+                      _buildActionTile(
+                        label: "加入黑名单",
+                        labelColor: Colors.red,
+                        onTap: _blockUser,
+                        showArrow: false,
+                      ),
+                      const Divider(
+                        height: 1,
+                        indent: 16,
+                        color: Color(0xFFF0F0F0),
+                      ),
+                      _buildActionTile(
+                        label: "删除联系人",
+                        labelColor: Colors.red,
+                        onTap: _deleteRelationship,
+                        showArrow: false,
+                      ),
+                    ],
                   ),
-                  const SizedBox(height: 40),
-                  _buildButton(
-                    text: "加入黑名单",
-                    icon: Icons.shield_outlined,
-                    color: Colors.red,
-                    isOutline: true,
-                    onTap: _blockUser,
-                  ),
-                  const SizedBox(height: 15),
-                  _buildButton(
-                    text: "解除疯友关系",
-                    icon: Icons.person_remove_outlined,
-                    color: Colors.red,
-                    isOutline: true,
-                    onTap: _deleteRelationship,
-                  ),
-                ],
-              ),
+                ),
+              ],
             ),
     );
   }
 
   Widget _buildProfileCard() {
     return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(vertical: 30),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(width: 2.5, color: Colors.black),
-        boxShadow: const [BoxShadow(offset: Offset(4, 4), color: Colors.black)],
-      ),
-      child: Column(
+      color: Colors.white,
+      padding: const EdgeInsets.symmetric(vertical: 30, horizontal: 20),
+      child: Row(
         children: [
-          Container(
-            padding: const EdgeInsets.all(4),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(20),
-              border: Border.all(width: 2, color: Colors.black),
-            ),
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(16),
-              child: widget.targetAvatar.startsWith('http')
-                  ? Image.network(
-                      widget.targetAvatar,
-                      width: 80,
-                      height: 80,
-                      fit: BoxFit.cover,
-                    )
-                  : Container(
-                      width: 80,
-                      height: 80,
-                      color: Colors.grey[200],
-                      alignment: Alignment.center,
-                      child: Text(
-                        widget.targetAvatar,
-                        style: const TextStyle(fontSize: 40),
-                      ),
+          CircleAvatar(
+            radius: 35,
+            backgroundColor: const Color(0xFFF0F0F0),
+            backgroundImage: widget.targetAvatar.startsWith('http')
+                ? NetworkImage(widget.targetAvatar)
+                : null,
+            child: !widget.targetAvatar.startsWith('http')
+                ? Text(
+                    widget.targetAvatar,
+                    style: const TextStyle(fontSize: 35),
+                  )
+                : null,
+          ),
+          const SizedBox(width: 20),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  _alias ?? widget.targetName,
+                  style: const TextStyle(
+                    fontSize: 22,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                if (_alias != null && _alias != widget.targetName)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: Text(
+                      "昵称: ${widget.targetName}",
+                      style: const TextStyle(color: Colors.grey, fontSize: 14),
                     ),
-            ),
-          ),
-          const SizedBox(height: 12),
-          Text(
-            widget.targetName,
-            style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            "CrazyID: ${widget.targetUserId.substring(0, 8)}...", // Simplified ID display
-            style: const TextStyle(
-              color: Colors.grey,
-              fontSize: 14,
-              fontWeight: FontWeight.bold,
+                  ),
+                const SizedBox(height: 4),
+                Text(
+                  "UUID: ${widget.targetUserId.substring(0, 8)}...",
+                  style: const TextStyle(color: Colors.grey, fontSize: 14),
+                ),
+              ],
             ),
           ),
         ],
@@ -360,71 +374,34 @@ class _ChatSettingsPageState extends State<ChatSettingsPage> {
 
   Widget _buildActionTile({
     required String label,
-    required Widget trailing,
-    required VoidCallback onTap,
-    required IconData icon,
-  }) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 15),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(18),
-          border: Border.all(width: 2, color: Colors.black),
-        ),
-        child: Row(
-          children: [
-            Icon(icon, size: 20),
-            const SizedBox(width: 12),
-            Text(
-              label,
-              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-            ),
-            const Spacer(),
-            trailing,
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildButton({
-    required String text,
-    required IconData icon,
-    required Color color,
-    required bool isOutline,
+    Color labelColor = Colors.black87,
+    String? trailingText,
+    Widget? trailingWidget,
+    bool showArrow = true,
     required VoidCallback onTap,
   }) {
-    return GestureDetector(
+    return InkWell(
       onTap: onTap,
-      child: Container(
-        width: double.infinity,
-        padding: const EdgeInsets.symmetric(vertical: 16),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(18),
-          border: Border.all(width: 2, color: color),
-          boxShadow: [
-            BoxShadow(
-              offset: const Offset(4, 4),
-              color: color.withValues(alpha: 0.2),
-            ),
-          ],
-        ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
         child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(icon, color: color),
-            const SizedBox(width: 8),
-            Text(
-              text,
-              style: TextStyle(
-                color: color,
-                fontSize: 18,
-                fontWeight: FontWeight.bold,
+            Expanded(
+              child: Text(
+                label,
+                style: TextStyle(fontSize: 16, color: labelColor),
               ),
             ),
+            if (trailingText != null)
+              Text(
+                trailingText,
+                style: const TextStyle(color: Colors.grey, fontSize: 15),
+              ),
+            if (trailingWidget != null) trailingWidget,
+            if (showArrow && trailingWidget == null) ...[
+              const SizedBox(width: 8),
+              const Icon(Icons.arrow_forward_ios, size: 14, color: Colors.grey),
+            ],
           ],
         ),
       ),

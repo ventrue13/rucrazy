@@ -3,7 +3,6 @@ import 'package:flutter/scheduler.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../model/chat.dart';
-// 引入 DetailPage 以便点击跳转
 import '../treehole/detail.dart';
 
 /// 抽象基类 Widget
@@ -46,7 +45,7 @@ abstract class BaseChatPageState<T extends BaseChatPage> extends State<T> {
       if (scrollController.hasClients) {
         scrollController.animateTo(
           scrollController.position.maxScrollExtent,
-          duration: const Duration(milliseconds: 300),
+          duration: const Duration(milliseconds: 200),
           curve: Curves.easeOut,
         );
       }
@@ -63,6 +62,10 @@ abstract class BaseChatPageState<T extends BaseChatPage> extends State<T> {
   void addMessageToUI(ChatMessage msg) {
     if (mounted) {
       setState(() {
+        // 去重处理，防止乐观更新闪烁
+        displayMessages.removeWhere(
+          (e) => e.id == msg.id || (e.id == -1 && e.content == msg.content),
+        );
         displayMessages.add(msg);
       });
       scrollToBottom();
@@ -72,7 +75,7 @@ abstract class BaseChatPageState<T extends BaseChatPage> extends State<T> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFFDFDF0),
+      backgroundColor: Colors.white,
       appBar: _buildAppBar(),
       body: Column(
         children: [
@@ -94,19 +97,17 @@ abstract class BaseChatPageState<T extends BaseChatPage> extends State<T> {
 
     return ListView.builder(
       controller: scrollController,
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
       itemCount: displayMessages.length,
       itemBuilder: (context, index) {
         final msg = displayMessages[index];
         bool isMe =
             msg.senderId == 'me' || (myId != null && msg.senderId == myId);
 
-        // --- 修改点：根据消息类型渲染不同卡片 ---
         Widget contentBubble;
         if (msg.messageType == 'post_share') {
           contentBubble = _buildShareCard(msg, isMe);
         } else {
-          // 默认文本
           contentBubble = _buildChatBubble(
             text: msg.content,
             isMe: isMe,
@@ -114,19 +115,25 @@ abstract class BaseChatPageState<T extends BaseChatPage> extends State<T> {
           );
         }
 
+        // 判断是否需要显示时间戳 (超过5分钟显示一次)
+        bool showTime = true;
+        if (index > 0) {
+          final prevMsg = displayMessages[index - 1];
+          final diff = msg.createdAt.difference(prevMsg.createdAt).inMinutes;
+          if (diff < 5) showTime = false;
+        }
+
         return Column(
-          children: [_buildTimestamp(msg.createdAt), contentBubble],
+          children: [
+            if (showTime) _buildTimestamp(msg.createdAt),
+            contentBubble,
+          ],
         );
       },
     );
   }
 
-  // --- 新增：分享卡片 UI ---
   Widget _buildShareCard(ChatMessage msg, bool isMe) {
-    // 假设 msg.metadata 包含 post 数据，如果没有则使用 content 做保底
-    // 注意：ChatMessage 模型需要支持 metadata 字段解析，如果未在模型中定义，
-    // 这里可能需要调整或直接从 json 转换。
-    // 假定 ChatMessage 已有 dynamic metadata 字段。
     final post = msg.metadata ?? {};
     final String postContent = post['content'] ?? msg.content;
     final bool isAnon = post['is_anonymous'] ?? true;
@@ -135,7 +142,7 @@ abstract class BaseChatPageState<T extends BaseChatPage> extends State<T> {
         : (post['profiles']?['username'] ?? "路人");
 
     return Padding(
-      padding: const EdgeInsets.only(bottom: 25),
+      padding: const EdgeInsets.only(bottom: 16),
       child: Row(
         mainAxisAlignment: isMe
             ? MainAxisAlignment.end
@@ -143,10 +150,9 @@ abstract class BaseChatPageState<T extends BaseChatPage> extends State<T> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           if (!isMe) _buildAvatar(widget.avatar),
-          const SizedBox(width: 12),
+          const SizedBox(width: 8),
           GestureDetector(
             onTap: () {
-              // 跳转回详情页
               Navigator.push(
                 context,
                 MaterialPageRoute(
@@ -155,83 +161,51 @@ abstract class BaseChatPageState<T extends BaseChatPage> extends State<T> {
               );
             },
             child: Container(
-              width: 240,
+              width: MediaQuery.of(context).size.width * 0.65,
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(20),
-                border: Border.all(width: 2.5, color: Colors.black),
-                boxShadow: const [
-                  BoxShadow(offset: Offset(4, 4), color: Colors.black),
-                ],
+                color: const Color(0xFFF5F5F5),
+                borderRadius: BorderRadius.only(
+                  topLeft: const Radius.circular(20),
+                  topRight: const Radius.circular(20),
+                  bottomLeft: Radius.circular(isMe ? 20 : 4),
+                  bottomRight: Radius.circular(isMe ? 4 : 20),
+                ),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Row(
                     children: [
-                      Container(
-                        padding: const EdgeInsets.all(6),
-                        decoration: const BoxDecoration(
-                          color: Color(0xFFE0F2FE), // Light Blue
-                          shape: BoxShape.circle,
-                        ),
-                        child: const Icon(
-                          Icons.share,
-                          size: 14,
-                          color: Colors.blue,
-                        ),
+                      const Icon(
+                        Icons.link,
+                        size: 14,
+                        color: Colors.blueAccent,
                       ),
-                      const SizedBox(width: 8),
-                      const Text(
-                        "蛐蛐分享",
-                        style: TextStyle(
-                          color: Colors.grey,
-                          fontSize: 12,
-                          fontWeight: FontWeight.bold,
-                        ),
+                      const SizedBox(width: 6),
+                      Text(
+                        "树洞分享",
+                        style: TextStyle(color: Colors.grey[600], fontSize: 12),
                       ),
                     ],
                   ),
-                  const Divider(
-                    height: 20,
-                    thickness: 1.5,
-                    color: Colors.black12,
-                  ),
+                  const SizedBox(height: 8),
                   Text(
                     "“ $postContent ”",
                     maxLines: 3,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w900,
-                      fontStyle: FontStyle.italic,
-                      height: 1.4,
-                    ),
+                    style: const TextStyle(fontSize: 15, height: 1.4),
                   ),
                   const SizedBox(height: 12),
-                  Row(
-                    children: [
-                      Text(
-                        "来自: $authorName",
-                        style: const TextStyle(
-                          fontSize: 10,
-                          color: Colors.grey,
-                        ),
-                      ),
-                      const Spacer(),
-                      const Icon(
-                        Icons.arrow_forward_ios,
-                        size: 10,
-                        color: Colors.grey,
-                      ),
-                    ],
+                  Text(
+                    "来自: $authorName",
+                    style: const TextStyle(fontSize: 11, color: Colors.grey),
                   ),
                 ],
               ),
             ),
           ),
-          const SizedBox(width: 12),
+          const SizedBox(width: 8),
           if (isMe) _buildAvatar("👤"),
         ],
       ),
@@ -242,14 +216,10 @@ abstract class BaseChatPageState<T extends BaseChatPage> extends State<T> {
     final hour = time.hour.toString().padLeft(2, '0');
     final minute = time.minute.toString().padLeft(2, '0');
     return Padding(
-      padding: const EdgeInsets.only(bottom: 8.0),
+      padding: const EdgeInsets.symmetric(vertical: 12),
       child: Text(
         "$hour:$minute",
-        style: const TextStyle(
-          color: Colors.grey,
-          fontSize: 12,
-          fontWeight: FontWeight.w500,
-        ),
+        style: TextStyle(color: Colors.grey[400], fontSize: 12),
       ),
     );
   }
@@ -258,9 +228,8 @@ abstract class BaseChatPageState<T extends BaseChatPage> extends State<T> {
     return AppBar(
       backgroundColor: Colors.white,
       elevation: 0,
-      leadingWidth: 70,
-      centerTitle: false,
-      shape: const Border(bottom: BorderSide(color: Colors.black, width: 2)),
+      scrolledUnderElevation: 0,
+      centerTitle: true,
       leading: IconButton(
         icon: const Icon(
           Icons.arrow_back_ios_new,
@@ -269,24 +238,13 @@ abstract class BaseChatPageState<T extends BaseChatPage> extends State<T> {
         ),
         onPressed: () => Navigator.pop(context),
       ),
-      title: Row(
-        children: [
-          widget.avatar.startsWith('http')
-              ? CircleAvatar(
-                  backgroundImage: NetworkImage(widget.avatar),
-                  radius: 16,
-                )
-              : Text(widget.avatar, style: const TextStyle(fontSize: 24)),
-          const SizedBox(width: 10),
-          Text(
-            widget.name,
-            style: const TextStyle(
-              color: Colors.black,
-              fontWeight: FontWeight.w900,
-              fontSize: 20,
-            ),
-          ),
-        ],
+      title: Text(
+        widget.name,
+        style: const TextStyle(
+          color: Colors.black,
+          fontWeight: FontWeight.bold,
+          fontSize: 18,
+        ),
       ),
       actions: [
         IconButton(
@@ -294,6 +252,10 @@ abstract class BaseChatPageState<T extends BaseChatPage> extends State<T> {
           onPressed: onOpenSettings,
         ),
       ],
+      bottom: PreferredSize(
+        preferredSize: const Size.fromHeight(1.0),
+        child: Container(color: const Color(0xFFF0F0F0), height: 1.0),
+      ),
     );
   }
 
@@ -303,7 +265,7 @@ abstract class BaseChatPageState<T extends BaseChatPage> extends State<T> {
     required String avatar,
   }) {
     return Padding(
-      padding: const EdgeInsets.only(bottom: 25),
+      padding: const EdgeInsets.only(bottom: 16),
       child: Row(
         mainAxisAlignment: isMe
             ? MainAxisAlignment.end
@@ -311,30 +273,30 @@ abstract class BaseChatPageState<T extends BaseChatPage> extends State<T> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           if (!isMe) _buildAvatar(avatar),
-          const SizedBox(width: 12),
+          const SizedBox(width: 8),
           Flexible(
             child: Container(
-              padding: const EdgeInsets.all(18),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
               decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(24),
-                border: Border.all(width: 2.5, color: Colors.black),
-                boxShadow: const [
-                  BoxShadow(offset: Offset(4, 4), color: Colors.black),
-                ],
+                color: isMe ? Colors.black : const Color(0xFFF5F5F5),
+                borderRadius: BorderRadius.only(
+                  topLeft: const Radius.circular(20),
+                  topRight: const Radius.circular(20),
+                  bottomLeft: Radius.circular(isMe ? 20 : 4),
+                  bottomRight: Radius.circular(isMe ? 4 : 20),
+                ),
               ),
               child: Text(
                 text,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 16,
-                  fontWeight: FontWeight.bold,
                   height: 1.4,
-                  color: Color(0xFF333333),
+                  color: isMe ? Colors.white : Colors.black87,
                 ),
               ),
             ),
           ),
-          const SizedBox(width: 12),
+          const SizedBox(width: 8),
           if (isMe) _buildAvatar("👤"),
         ],
       ),
@@ -342,56 +304,42 @@ abstract class BaseChatPageState<T extends BaseChatPage> extends State<T> {
   }
 
   Widget _buildAvatar(String content) {
-    return Container(
-      width: 50,
-      height: 50,
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(15),
-        border: Border.all(width: 2.5, color: Colors.black),
-      ),
-      alignment: Alignment.center,
-      child: content.startsWith('http')
-          ? ClipRRect(
-              borderRadius: BorderRadius.circular(12),
-              child: Image.network(
-                content,
-                fit: BoxFit.cover,
-                width: 45,
-                height: 45,
-              ),
-            )
-          : Text(content, style: const TextStyle(fontSize: 28)),
+    return CircleAvatar(
+      radius: 20,
+      backgroundColor: const Color(0xFFF0F0F0),
+      backgroundImage: content.startsWith('http')
+          ? NetworkImage(content)
+          : null,
+      child: !content.startsWith('http')
+          ? Text(content, style: const TextStyle(fontSize: 20))
+          : null,
     );
   }
 
   Widget _buildInputBar() {
     return Container(
-      padding: const EdgeInsets.fromLTRB(20, 15, 20, 40),
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 32), // 底部留出安全区
       decoration: const BoxDecoration(
         color: Colors.white,
-        border: Border(top: BorderSide(color: Colors.black, width: 2)),
+        border: Border(top: BorderSide(color: Color(0xFFF0F0F0), width: 1)),
       ),
       child: Row(
         children: [
           Expanded(
             child: Container(
-              height: 55,
-              padding: const EdgeInsets.symmetric(horizontal: 20),
+              height: 48,
+              padding: const EdgeInsets.symmetric(horizontal: 16),
               decoration: BoxDecoration(
-                color: const Color(0xFFF9F9F9),
-                borderRadius: BorderRadius.circular(18),
-                border: Border.all(width: 2, color: Colors.black),
+                color: const Color(0xFFF5F5F5),
+                borderRadius: BorderRadius.circular(24),
               ),
               child: TextField(
                 controller: textController,
                 onSubmitted: (_) => handleSendButton(),
+                textInputAction: TextInputAction.send,
                 decoration: const InputDecoration(
-                  hintText: "输入消息...",
-                  hintStyle: TextStyle(
-                    color: Colors.grey,
-                    fontWeight: FontWeight.bold,
-                  ),
+                  hintText: "发消息...",
+                  hintStyle: TextStyle(color: Colors.grey, fontSize: 15),
                   border: InputBorder.none,
                 ),
               ),
@@ -401,16 +349,17 @@ abstract class BaseChatPageState<T extends BaseChatPage> extends State<T> {
           GestureDetector(
             onTap: handleSendButton,
             child: Container(
-              width: 55,
-              height: 55,
-              decoration: BoxDecoration(
+              width: 40,
+              height: 40,
+              decoration: const BoxDecoration(
                 color: Colors.black,
                 shape: BoxShape.circle,
-                boxShadow: const [
-                  BoxShadow(offset: Offset(2, 2), color: Colors.grey),
-                ],
               ),
-              child: const Icon(Icons.send, color: Colors.white, size: 22),
+              child: const Icon(
+                Icons.arrow_upward,
+                color: Colors.white,
+                size: 20,
+              ),
             ),
           ),
         ],
