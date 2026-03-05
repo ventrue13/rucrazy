@@ -1,5 +1,4 @@
 import 'dart:typed_data';
-import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:screenshot/screenshot.dart';
@@ -108,10 +107,11 @@ class _MentalTrendPageState extends State<MentalTrendPage> {
   }
 
   void _showSnackBar(String message) {
-    if (mounted)
+    if (mounted) {
       ScaffoldMessenger.of(
         context,
       ).showSnackBar(SnackBar(content: Text(message)));
+    }
   }
 
   @override
@@ -427,8 +427,8 @@ class SmoothWaveWithGridPainter extends CustomPainter {
         begin: Alignment.topCenter,
         end: Alignment.bottomCenter,
         colors: [
-          const Color(0xFF3B82F6).withOpacity(0.3),
-          const Color(0xFF3B82F6).withOpacity(0.0),
+          const Color(0xFF3B82F6).withValues(alpha: 0.3),
+          const Color(0xFF3B82F6).withValues(alpha: 0.0),
         ],
       ).createShader(Rect.fromLTWH(0, paddingTop, width, height))
       ..style = PaintingStyle.fill;
@@ -453,7 +453,7 @@ class SmoothWaveWithGridPainter extends CustomPainter {
       canvas.drawCircle(
         Offset(cx, cy),
         12,
-        Paint()..color = const Color(0xFF3B82F6).withOpacity(0.2),
+        Paint()..color = const Color(0xFF3B82F6).withValues(alpha: 0.2),
       );
       // 白底
       canvas.drawCircle(Offset(cx, cy), 6, Paint()..color = Colors.white);

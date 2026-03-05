@@ -1,15 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart'; // 确保导入
 
-import '../module/vent.dart';
 import '../module/mental/trend.dart';
 import '../module/pets/pets.dart';
-import '../module/mystery_box/mystery_box.dart';
 import '../module/mental/quiz.dart';
-import '../module/bottle/bottle.dart';
 import '../module/fortune.dart';
 import '../module/mental/check.dart';
-import '../data.dart';
 import '../model/profile.dart'; // 如有需要可保留
 
 class HomePage extends StatefulWidget {
@@ -68,7 +64,7 @@ class _HomePageState extends State<HomePage> {
         });
       }
     } catch (e) {
-      debugPrint("Failed to load user data: $e");
+      debugPrint("Failed to load user data: $e $_isLoading");
       if (mounted) setState(() => _isLoading = false);
     }
   }
@@ -239,7 +235,7 @@ class _HomePageState extends State<HomePage> {
           borderRadius: BorderRadius.circular(32),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withOpacity(0.15),
+              color: Colors.black.withValues(alpha: 0.15),
               blurRadius: 20,
               offset: const Offset(0, 10),
             ),
@@ -271,7 +267,7 @@ class _HomePageState extends State<HomePage> {
                       vertical: 6,
                     ),
                     decoration: BoxDecoration(
-                      color: Colors.white.withOpacity(0.15),
+                      color: Colors.white.withValues(alpha: 0.15),
                       borderRadius: BorderRadius.circular(12),
                     ),
                     child: const Row(
@@ -345,7 +341,7 @@ class _HomePageState extends State<HomePage> {
                     vertical: 6,
                   ),
                   decoration: BoxDecoration(
-                    color: getCrazyColor(_crazyValue).withOpacity(0.2),
+                    color: getCrazyColor(_crazyValue).withValues(alpha: 0.2),
                     borderRadius: BorderRadius.circular(8),
                   ),
                   child: Text(
@@ -446,7 +442,7 @@ class _HomePageState extends State<HomePage> {
                       borderRadius: BorderRadius.circular(12),
                       boxShadow: [
                         BoxShadow(
-                          color: Colors.black.withOpacity(0.02),
+                          color: Colors.black.withValues(alpha: 0.02),
                           blurRadius: 4,
                           offset: const Offset(0, 2),
                         ),
@@ -553,7 +549,7 @@ class _HomePageState extends State<HomePage> {
             Container(
               padding: const EdgeInsets.all(8),
               decoration: BoxDecoration(
-                color: Colors.white.withOpacity(0.6),
+                color: Colors.white.withValues(alpha: 0.6),
                 shape: BoxShape.circle,
               ),
               child: Icon(icon, color: iconColor, size: 20),
@@ -562,7 +558,7 @@ class _HomePageState extends State<HomePage> {
             Text(
               title,
               style: TextStyle(
-                color: iconColor.withOpacity(0.8),
+                color: iconColor.withValues(alpha: 0.8),
                 fontSize: 15,
                 fontWeight: FontWeight.w900,
               ),
@@ -571,7 +567,7 @@ class _HomePageState extends State<HomePage> {
             Text(
               subtitle,
               style: TextStyle(
-                color: iconColor.withOpacity(0.6),
+                color: iconColor.withValues(alpha: 0.6),
                 fontSize: 11,
                 fontWeight: FontWeight.bold,
               ),

@@ -485,7 +485,7 @@ class _PetsPageState extends State<PetsPage> with TickerProviderStateMixin {
                                 vertical: 2,
                               ),
                               decoration: BoxDecoration(
-                                color: Colors.white.withOpacity(0.6),
+                                color: Colors.white.withValues(alpha: 0.6),
                                 borderRadius: BorderRadius.circular(8),
                               ),
                               child: Text(
@@ -584,7 +584,7 @@ class _PetsPageState extends State<PetsPage> with TickerProviderStateMixin {
               shape: BoxShape.circle,
               boxShadow: [
                 BoxShadow(
-                  color: Colors.black.withOpacity(0.05),
+                  color: Colors.black.withValues(alpha: 0.05),
                   blurRadius: 10,
                   offset: const Offset(0, 4),
                 ),
@@ -632,7 +632,7 @@ class _PetsPageState extends State<PetsPage> with TickerProviderStateMixin {
                 shape: BoxShape.circle,
                 boxShadow: [
                   BoxShadow(
-                    color: Colors.black.withOpacity(0.05),
+                    color: Colors.black.withValues(alpha: 0.05),
                     blurRadius: 20,
                     spreadRadius: 5,
                   ),
@@ -757,7 +757,7 @@ class _PetsPageState extends State<PetsPage> with TickerProviderStateMixin {
           Container(
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
-              color: color.withOpacity(0.1),
+              color: color.withValues(alpha: 0.1),
               borderRadius: BorderRadius.circular(20),
             ),
             child: Icon(icon, color: color, size: 28),
@@ -912,7 +912,7 @@ class _PetsPageState extends State<PetsPage> with TickerProviderStateMixin {
                       borderRadius: BorderRadius.circular(16),
                       boxShadow: [
                         BoxShadow(
-                          color: Colors.black.withOpacity(0.05),
+                          color: Colors.black.withValues(alpha: 0.05),
                           blurRadius: 5,
                           offset: const Offset(2, 2),
                         ),
@@ -969,7 +969,7 @@ class _PetsPageState extends State<PetsPage> with TickerProviderStateMixin {
             // 底部：情绪报告
             Container(
               padding: const EdgeInsets.all(15),
-              color: Colors.orange.withOpacity(0.1),
+              color: Colors.orange.withValues(alpha: 0.1),
               child: Row(
                 children: [
                   const Icon(Icons.psychology, color: Colors.orange),

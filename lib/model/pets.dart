@@ -1,5 +1,4 @@
 // model/pet_models.dart
-import 'package:flutter/material.dart';
 
 enum PetCategory { capybara, panda, cat, dog, bird, other }
 
