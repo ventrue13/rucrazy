@@ -1,8 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../../data.dart';
-// 引入 base 以便获取 context 或其他工具，如无特殊依赖可保持现状
-// 关键：需要引入 conversation 相关模型或直接操作数据库
 
 class PostDetailPage extends StatefulWidget {
   final Map<String, dynamic> post;
@@ -57,8 +55,8 @@ class _PostDetailPageState extends State<PostDetailPage> {
 
     final bool isLiked = _currentPost['isLiked'] ?? false;
     final int newCount = isLiked
-        ? (_currentPost['like_count'] - 1)
-        : (_currentPost['like_count'] + 1);
+        ? ((_currentPost['like_count'] ?? 1) - 1)
+        : ((_currentPost['like_count'] ?? 0) + 1);
 
     setState(() {
       _currentPost['isLiked'] = !isLiked;
@@ -121,38 +119,52 @@ class _PostDetailPageState extends State<PostDetailPage> {
     }
   }
 
-  // --- 新增：分享弹窗逻辑 ---
   void _showShareModal() {
     showModalBottomSheet(
       context: context,
       backgroundColor: Colors.transparent,
       isScrollControlled: true,
-      builder: (context) => _ShareBottomSheet(post: _currentPost),
+      builder: (context) => ShareBottomSheet(post: _currentPost),
     );
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFFDFDF0),
+      backgroundColor: Colors.white,
       appBar: _buildAppBar(),
       body: Column(
         children: [
           Expanded(
             child: SingleChildScrollView(
-              padding: const EdgeInsets.all(20),
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   _buildMainPostCard(),
-                  const SizedBox(height: 30),
+                  const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 20),
+                    child: Divider(color: Color(0xFFF5F5F5), thickness: 1),
+                  ),
                   const Text(
                     "全部评论",
-                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900),
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.bold,
+                      color: Colors.black87,
+                    ),
                   ),
                   const SizedBox(height: 15),
                   _isLoadingComments
-                      ? const Center(child: CircularProgressIndicator())
+                      ? const Center(
+                          child: Padding(
+                            padding: EdgeInsets.all(20.0),
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: Colors.grey,
+                            ),
+                          ),
+                        )
                       : _buildCommentList(),
                 ],
               ),
@@ -168,24 +180,27 @@ class _PostDetailPageState extends State<PostDetailPage> {
     return AppBar(
       backgroundColor: Colors.white,
       elevation: 0,
+      scrolledUnderElevation: 0,
       leading: IconButton(
         icon: const Icon(
           Icons.arrow_back_ios_new,
-          color: Colors.black,
+          color: Colors.black87,
           size: 20,
         ),
         onPressed: () => Navigator.pop(context, _currentPost),
       ),
       title: const Text(
-        "蛐蛐详情",
-        style: TextStyle(color: Colors.black, fontWeight: FontWeight.w900),
+        "详情",
+        style: TextStyle(
+          color: Colors.black87,
+          fontSize: 16,
+          fontWeight: FontWeight.w600,
+        ),
       ),
       centerTitle: true,
-      shape: const Border(bottom: BorderSide(color: Colors.black, width: 2)),
-      // 新增：右侧更多按钮
       actions: [
         IconButton(
-          icon: const Icon(Icons.more_horiz, color: Colors.black),
+          icon: const Icon(Icons.more_horiz, color: Colors.black87),
           onPressed: _showShareModal,
         ),
         const SizedBox(width: 8),
@@ -196,78 +211,107 @@ class _PostDetailPageState extends State<PostDetailPage> {
   Widget _buildMainPostCard() {
     final bool isAnon = _currentPost['is_anonymous'] ?? true;
     final author = _currentPost['profiles'];
+    final List<dynamic> images = _currentPost['images'] ?? [];
 
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(width: 3, color: Colors.black),
-        boxShadow: const [BoxShadow(offset: Offset(6, 6), color: Colors.black)],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              _buildAvatar(isAnon, author?['avatar_url']),
-              const SizedBox(width: 12),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    isAnon ? "神秘路人" : (author?['username'] ?? "路人"),
-                    style: const TextStyle(
-                      fontWeight: FontWeight.w900,
-                      fontSize: 16,
-                    ),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            _buildAvatar(isAnon, author?['avatar_url'], size: 20),
+            const SizedBox(width: 12),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  isAnon ? "神秘路人" : (author?['username'] ?? "路人"),
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w600,
+                    fontSize: 15,
+                    color: Colors.black87,
                   ),
-                  Text(
-                    _formatDateTime(_currentPost['created_at']),
-                    style: const TextStyle(
-                      fontSize: 12,
-                      color: Colors.grey,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                ],
-              ),
-              const Spacer(),
-              if (_currentPost['tag'] != null) _buildTag(_currentPost['tag']),
-            ],
+                ),
+                Text(
+                  _formatDateTime(_currentPost['created_at']),
+                  style: const TextStyle(fontSize: 12, color: Colors.grey),
+                ),
+              ],
+            ),
+            const Spacer(),
+            if (_currentPost['tag'] != null) _buildTag(_currentPost['tag']),
+          ],
+        ),
+        const SizedBox(height: 16),
+        Text(
+          _currentPost['content'] ?? "",
+          style: const TextStyle(
+            fontSize: 16,
+            height: 1.6,
+            color: Colors.black87,
           ),
-          const SizedBox(height: 20),
-          Text(
-            _currentPost['content'] ?? "",
-            style: const TextStyle(
-              fontSize: 18,
-              fontWeight: FontWeight.bold,
-              height: 1.6,
+        ),
+        if (images.isNotEmpty) ...[
+          const SizedBox(height: 16),
+          _buildImageGrid(images.cast<String>()),
+        ],
+        const SizedBox(height: 20),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.end,
+          children: [
+            _buildInteractionItem(
+              _currentPost['isLiked'] == true
+                  ? Icons.favorite
+                  : Icons.favorite_border,
+              (_currentPost['like_count'] ?? 0).toString(),
+              _currentPost['isLiked'] == true
+                  ? Colors.redAccent
+                  : Colors.grey.shade600,
+              _toggleLike,
+            ),
+            const SizedBox(width: 20),
+            _buildInteractionItem(
+              Icons.chat_bubble_outline,
+              (_currentPost['comment_count'] ?? 0).toString(),
+              Colors.grey.shade600,
+              () {},
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget _buildImageGrid(List<String> images) {
+    if (images.isEmpty) return const SizedBox.shrink();
+
+    int crossAxisCount = images.length == 1
+        ? 1
+        : (images.length == 2 || images.length == 4 ? 2 : 3);
+    double childAspectRatio = images.length == 1 ? 4 / 3 : 1.0;
+
+    return GridView.builder(
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: crossAxisCount,
+        crossAxisSpacing: 6,
+        mainAxisSpacing: 6,
+        childAspectRatio: childAspectRatio,
+      ),
+      itemCount: images.length,
+      itemBuilder: (context, index) {
+        return ClipRRect(
+          borderRadius: BorderRadius.circular(12),
+          child: Image.network(
+            images[index],
+            fit: BoxFit.cover,
+            errorBuilder: (context, error, stackTrace) => Container(
+              color: const Color(0xFFF5F5F5),
+              child: const Icon(Icons.broken_image, color: Colors.grey),
             ),
           ),
-          const SizedBox(height: 25),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.end,
-            children: [
-              _buildInteractionItem(
-                _currentPost['isLiked']
-                    ? Icons.favorite
-                    : Icons.favorite_border,
-                _currentPost['like_count'].toString(),
-                _currentPost['isLiked'] ? Colors.red : Colors.black,
-                _toggleLike,
-              ),
-              const SizedBox(width: 20),
-              _buildInteractionItem(
-                Icons.chat_bubble_outline,
-                _currentPost['comment_count'].toString(),
-                Colors.black,
-                () {},
-              ),
-            ],
-          ),
-        ],
-      ),
+        );
+      },
     );
   }
 
@@ -278,7 +322,7 @@ class _PostDetailPageState extends State<PostDetailPage> {
         child: Center(
           child: Text(
             "暂无评论，快来抢沙发~",
-            style: TextStyle(color: Colors.grey, fontWeight: FontWeight.bold),
+            style: TextStyle(color: Colors.grey, fontSize: 14),
           ),
         ),
       );
@@ -288,53 +332,65 @@ class _PostDetailPageState extends State<PostDetailPage> {
       shrinkWrap: true,
       physics: const NeverScrollableScrollPhysics(),
       itemCount: _comments.length,
-      separatorBuilder: (context, index) => const SizedBox(height: 15),
+      separatorBuilder: (context, index) => const SizedBox(height: 16),
       itemBuilder: (context, index) {
         final comment = _comments[index];
         final bool cAnon = comment['is_anonymous'] ?? true;
         final cAuthor = comment['profiles'];
 
-        return Container(
-          padding: const EdgeInsets.all(15),
-          decoration: BoxDecoration(
-            color: const Color(0xFFF9F9F9),
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(width: 2, color: Colors.black),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  _buildAvatar(cAnon, cAuthor?['avatar_url'], size: 14),
-                  const SizedBox(width: 8),
-                  Text(
-                    cAnon ? "神秘路人" : (cAuthor?['username'] ?? "路人"),
-                    style: const TextStyle(
-                      fontWeight: FontWeight.w900,
-                      fontSize: 13,
-                    ),
-                  ),
-                  const Spacer(),
-                  Text(
-                    _formatDateTime(comment['created_at']),
-                    style: const TextStyle(fontSize: 10, color: Colors.grey),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 10),
-              Padding(
-                padding: const EdgeInsets.only(left: 36),
-                child: Text(
-                  comment['content'] ?? "",
-                  style: const TextStyle(
-                    fontWeight: FontWeight.bold,
-                    fontSize: 15,
+        return Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _buildAvatar(cAnon, cAuthor?['avatar_url'], size: 16),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF5F5F5),
+                  borderRadius: const BorderRadius.only(
+                    topRight: Radius.circular(16),
+                    bottomLeft: Radius.circular(16),
+                    bottomRight: Radius.circular(16),
                   ),
                 ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Text(
+                          cAnon ? "神秘路人" : (cAuthor?['username'] ?? "路人"),
+                          style: const TextStyle(
+                            fontWeight: FontWeight.w600,
+                            fontSize: 13,
+                            color: Colors.black87,
+                          ),
+                        ),
+                        const Spacer(),
+                        Text(
+                          _formatDateTime(comment['created_at']),
+                          style: const TextStyle(
+                            fontSize: 11,
+                            color: Colors.grey,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      comment['content'] ?? "",
+                      style: const TextStyle(
+                        fontSize: 14,
+                        color: Colors.black87,
+                        height: 1.4,
+                      ),
+                    ),
+                  ],
+                ),
               ),
-            ],
-          ),
+            ),
+          ],
         );
       },
     );
@@ -344,33 +400,32 @@ class _PostDetailPageState extends State<PostDetailPage> {
     return Container(
       padding: EdgeInsets.fromLTRB(
         20,
-        15,
+        12,
         20,
-        MediaQuery.of(context).padding.bottom + 15,
+        MediaQuery.of(context).padding.bottom + 12,
       ),
       decoration: const BoxDecoration(
         color: Colors.white,
-        border: Border(top: BorderSide(color: Colors.black, width: 2)),
+        border: Border(top: BorderSide(color: Color(0xFFF5F5F5), width: 1)),
       ),
       child: Row(
         children: [
           Expanded(
             child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 15),
+              padding: const EdgeInsets.symmetric(horizontal: 16),
               decoration: BoxDecoration(
-                color: const Color(0xFFF0F0F0),
-                borderRadius: BorderRadius.circular(15),
-                border: Border.all(width: 2, color: Colors.black),
+                color: const Color(0xFFF5F5F5),
+                borderRadius: BorderRadius.circular(24),
               ),
               child: TextField(
                 controller: _commentController,
+                style: const TextStyle(fontSize: 14),
                 decoration: const InputDecoration(
-                  hintText: "友善蛐蛐...",
+                  hintText: "友善评论...",
                   border: InputBorder.none,
-                  hintStyle: TextStyle(
-                    fontWeight: FontWeight.bold,
-                    color: Colors.grey,
-                  ),
+                  isDense: true,
+                  contentPadding: EdgeInsets.symmetric(vertical: 12),
+                  hintStyle: TextStyle(color: Colors.grey, fontSize: 14),
                 ),
               ),
             ),
@@ -379,12 +434,16 @@ class _PostDetailPageState extends State<PostDetailPage> {
           GestureDetector(
             onTap: _submitComment,
             child: Container(
-              padding: const EdgeInsets.all(12),
+              padding: const EdgeInsets.all(10),
               decoration: const BoxDecoration(
-                color: Colors.black,
+                color: Colors.black87,
                 shape: BoxShape.circle,
               ),
-              child: const Icon(Icons.send, color: Colors.white, size: 20),
+              child: const Icon(
+                Icons.send_rounded,
+                color: Colors.white,
+                size: 18,
+              ),
             ),
           ),
         ],
@@ -393,17 +452,13 @@ class _PostDetailPageState extends State<PostDetailPage> {
   }
 
   Widget _buildAvatar(bool isAnon, String? url, {double size = 18}) {
-    return Container(
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        border: Border.all(width: 2, color: Colors.black),
-      ),
-      child: CircleAvatar(
-        radius: size,
-        backgroundColor: Colors.white,
-        backgroundImage: (!isAnon && url != null) ? NetworkImage(url) : null,
-        child: isAnon ? Text("👤", style: TextStyle(fontSize: size)) : null,
-      ),
+    return CircleAvatar(
+      radius: size,
+      backgroundColor: const Color(0xFFF5F5F5),
+      backgroundImage: (!isAnon && url != null) ? NetworkImage(url) : null,
+      child: isAnon || url == null
+          ? Icon(Icons.person, color: Colors.grey.shade400, size: size * 1.2)
+          : null,
     );
   }
 
@@ -411,13 +466,16 @@ class _PostDetailPageState extends State<PostDetailPage> {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(
-        color: const Color(0xFFDCFCE7),
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(width: 1.5, color: Colors.black),
+        color: const Color(0xFFF5F5F5),
+        borderRadius: BorderRadius.circular(12),
       ),
       child: Text(
         tag,
-        style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w900),
+        style: TextStyle(
+          fontSize: 11,
+          color: Colors.grey.shade700,
+          fontWeight: FontWeight.w500,
+        ),
       ),
     );
   }
@@ -432,11 +490,15 @@ class _PostDetailPageState extends State<PostDetailPage> {
       onTap: onTap,
       child: Row(
         children: [
-          Icon(icon, size: 22, color: color),
-          const SizedBox(width: 6),
+          Icon(icon, size: 20, color: color),
+          const SizedBox(width: 4),
           Text(
             count,
-            style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 14),
+            style: TextStyle(
+              color: color,
+              fontSize: 13,
+              fontWeight: FontWeight.w500,
+            ),
           ),
         ],
       ),
@@ -444,17 +506,16 @@ class _PostDetailPageState extends State<PostDetailPage> {
   }
 }
 
-// --- 新增：底部分享弹窗组件 ---
-class _ShareBottomSheet extends StatefulWidget {
+class ShareBottomSheet extends StatefulWidget {
   final Map<String, dynamic> post;
 
-  const _ShareBottomSheet({required this.post});
+  const ShareBottomSheet({super.key, required this.post});
 
   @override
-  State<_ShareBottomSheet> createState() => _ShareBottomSheetState();
+  State<ShareBottomSheet> createState() => ShareBottomSheetState();
 }
 
-class _ShareBottomSheetState extends State<_ShareBottomSheet> {
+class ShareBottomSheetState extends State<ShareBottomSheet> {
   List<Map<String, dynamic>> _recentConversations = [];
   bool _isLoading = true;
 
@@ -468,20 +529,13 @@ class _ShareBottomSheetState extends State<_ShareBottomSheet> {
     final myId = supabase.auth.currentUser?.id;
     if (myId == null) return;
 
-    // 获取最近参与的 5 个对话
     try {
       final data = await supabase
           .from('conversation_participants')
           .select('conversation:conversations(*)')
           .eq('user_id', myId)
-          .order(
-            'last_read_at',
-            ascending: false,
-          ) // 假设有字段记录活跃度，或用 conversations.updated_at 排序
+          .order('last_read_at', ascending: false)
           .limit(5);
-
-      // 注意：这里 Supabase 关联查询返回的结构可能需要适配
-      // 假设 data = [{ 'conversation': { 'id': ..., 'name': ..., 'avatar_url': ... } }, ...]
 
       setState(() {
         _recentConversations = List<Map<String, dynamic>>.from(data);
@@ -498,20 +552,18 @@ class _ShareBottomSheetState extends State<_ShareBottomSheet> {
     final convId = conversation['id'];
 
     try {
-      // 1. 发送特殊类型的消息 post_share
       await supabase.from('messages').insert({
         'conversation_id': convId,
         'sender_id': myId,
         'message_type': 'post_share',
-        'content': '[分享] ${widget.post['content'] ?? '一段蛐蛐'}',
-        'metadata': widget.post, // 将帖子完整数据存入 metadata，便于展示和跳转
+        'content': '[分享] ${widget.post['content'] ?? '帖子'}',
+        'metadata': widget.post,
       });
 
-      // 2. 更新会话最后一条消息
       await supabase
           .from('conversations')
           .update({
-            'last_message': '[分享] 蛐蛐帖子',
+            'last_message': '[分享] 帖子',
             'updated_at': DateTime.now().toIso8601String(),
           })
           .eq('id', convId);
@@ -532,63 +584,77 @@ class _ShareBottomSheetState extends State<_ShareBottomSheet> {
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: const BoxDecoration(
-        color: Color(0xFFFDFDF0),
-        borderRadius: BorderRadius.vertical(top: Radius.circular(30)),
-        border: Border(top: BorderSide(width: 3, color: Colors.black)),
+        color: Colors.white,
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Center(
-            child: Container(
-              width: 40,
-              height: 4,
-              decoration: BoxDecoration(
-                color: Colors.grey.shade300,
-                borderRadius: BorderRadius.circular(2),
+      child: SafeArea(
+        top: false,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Center(
+              child: Container(
+                width: 40,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: const Color(0xFFE0E0E0),
+                  borderRadius: BorderRadius.circular(2),
+                ),
               ),
             ),
-          ),
-          const SizedBox(height: 20),
-          const Text(
-            "分享至",
-            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900),
-          ),
-          const SizedBox(height: 15),
-          // Row 1: Conversations
-          SizedBox(
-            height: 90,
-            child: _isLoading
-                ? const Center(child: CircularProgressIndicator())
-                : ListView.separated(
-                    scrollDirection: Axis.horizontal,
-                    itemCount: _recentConversations.length,
-                    separatorBuilder: (context, index) =>
-                        const SizedBox(width: 15),
-                    itemBuilder: (context, index) {
-                      final item = _recentConversations[index];
-                      final conv = item['conversation'] as Map<String, dynamic>;
-                      return _buildShareAvatar(
-                        conv['name'] ?? '未知',
-                        conv['avatar_url'] ?? '💬',
-                        () => _shareToConversation(conv),
-                      );
-                    },
-                  ),
-          ),
-          const Divider(height: 30, thickness: 1),
-          // Row 2: Actions
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceAround,
-            children: [
-              _buildActionBtn(Icons.flag_outlined, "举报", () {}),
-              _buildActionBtn(Icons.thumb_down_off_alt_outlined, "不喜欢", () {}),
-              _buildActionBtn(Icons.link, "复制链接", () {}),
-              _buildActionBtn(Icons.download_outlined, "保存图片", () {}),
-            ],
-          ),
-        ],
+            const SizedBox(height: 24),
+            const Text(
+              "分享至",
+              style: TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.bold,
+                color: Colors.black87,
+              ),
+            ),
+            const SizedBox(height: 16),
+            SizedBox(
+              height: 90,
+              child: _isLoading
+                  ? const Center(
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: Colors.grey,
+                      ),
+                    )
+                  : ListView.separated(
+                      scrollDirection: Axis.horizontal,
+                      itemCount: _recentConversations.length,
+                      separatorBuilder: (context, index) =>
+                          const SizedBox(width: 16),
+                      itemBuilder: (context, index) {
+                        final item = _recentConversations[index];
+                        final conv =
+                            item['conversation'] as Map<String, dynamic>;
+                        return _buildShareAvatar(
+                          conv['name'] ?? '未知',
+                          conv['avatar_url'] ?? '',
+                          () => _shareToConversation(conv),
+                        );
+                      },
+                    ),
+            ),
+            const Divider(height: 32, color: Color(0xFFF5F5F5)),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceAround,
+              children: [
+                _buildActionBtn(Icons.flag_outlined, "举报", () {}),
+                _buildActionBtn(
+                  Icons.thumb_down_off_alt_outlined,
+                  "不喜欢",
+                  () {},
+                ),
+                _buildActionBtn(Icons.link, "复制链接", () {}),
+                _buildActionBtn(Icons.download_outlined, "保存图片", () {}),
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -598,23 +664,17 @@ class _ShareBottomSheetState extends State<_ShareBottomSheet> {
       onTap: onTap,
       child: Column(
         children: [
-          Container(
-            width: 55,
-            height: 55,
-            decoration: BoxDecoration(
-              color: Colors.white,
-              shape: BoxShape.circle,
-              border: Border.all(width: 2, color: Colors.black),
-            ),
-            alignment: Alignment.center,
-            child: avatar.startsWith('http')
-                ? CircleAvatar(
-                    backgroundImage: NetworkImage(avatar),
-                    radius: 24,
-                  )
-                : Text(avatar, style: const TextStyle(fontSize: 24)),
+          CircleAvatar(
+            radius: 26,
+            backgroundColor: const Color(0xFFF5F5F5),
+            backgroundImage: avatar.startsWith('http')
+                ? NetworkImage(avatar)
+                : null,
+            child: !avatar.startsWith('http')
+                ? Icon(Icons.group, color: Colors.grey.shade400)
+                : null,
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: 8),
           SizedBox(
             width: 60,
             child: Text(
@@ -622,7 +682,7 @@ class _ShareBottomSheetState extends State<_ShareBottomSheet> {
               textAlign: TextAlign.center,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold),
+              style: const TextStyle(fontSize: 11, color: Colors.black87),
             ),
           ),
         ],
@@ -636,18 +696,17 @@ class _ShareBottomSheetState extends State<_ShareBottomSheet> {
       child: Column(
         children: [
           Container(
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(width: 2, color: Colors.black),
+            padding: const EdgeInsets.all(14),
+            decoration: const BoxDecoration(
+              color: Color(0xFFF5F5F5),
+              shape: BoxShape.circle,
             ),
-            child: Icon(icon, size: 24),
+            child: Icon(icon, size: 24, color: Colors.black87),
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: 8),
           Text(
             label,
-            style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold),
+            style: const TextStyle(fontSize: 11, color: Colors.black87),
           ),
         ],
       ),

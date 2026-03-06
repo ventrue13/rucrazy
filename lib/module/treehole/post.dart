@@ -1,5 +1,6 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
-
+import 'package:image_picker/image_picker.dart';
 import '../../data.dart';
 
 class PostPage extends StatefulWidget {
@@ -11,50 +12,97 @@ class PostPage extends StatefulWidget {
 
 class _PostPageState extends State<PostPage> {
   final _contentController = TextEditingController();
+  final ImagePicker _picker = ImagePicker();
 
-  String selectedTag = "温和吐槽";
-  final List<String> tags = ["温和吐槽", "疯狂输出", "破防碎碎念", "日常打卡"];
+  String selectedTag = "日常分享";
+  final List<String> tags = ["日常分享", "求助", "专业发疯", "温和吐槽", "碎碎念", "干饭"];
 
-  String selectedTime = "永久";
-  final List<String> timeOptions = ["永久", "3天", "7天", "1个月"];
-
-  bool isAnonymous = true; // 新增：匿名状态
+  bool isAnonymous = false;
   bool _isSubmitting = false;
 
-  DateTime? _calculateExpiry(String option) {
-    final now = DateTime.now();
-    switch (option) {
-      case "3天":
-        return now.add(const Duration(days: 3));
-      case "7天":
-        return now.add(const Duration(days: 7));
-      case "1个月":
-        return now.add(const Duration(days: 30));
-      default:
-        return null;
+  List<File> _selectedImages = [];
+  String? _location;
+
+  Future<void> _pickImages() async {
+    if (_selectedImages.length >= 9) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text("最多选择9张图片")));
+      return;
     }
+
+    final List<XFile> images = await _picker.pickMultiImage(imageQuality: 80);
+
+    if (images.isNotEmpty) {
+      setState(() {
+        _selectedImages.addAll(images.map((x) => File(x.path)));
+        if (_selectedImages.length > 9) {
+          _selectedImages = _selectedImages.sublist(0, 9);
+        }
+      });
+    }
+  }
+
+  void _removeImage(int index) {
+    setState(() {
+      _selectedImages.removeAt(index);
+    });
+  }
+
+  Future<List<String>> _uploadImages() async {
+    List<String> urls = [];
+    final userId = supabase.auth.currentUser?.id;
+    if (userId == null) return urls;
+
+    for (var file in _selectedImages) {
+      try {
+        final ext = file.path.split('.').last;
+        final fileName =
+            '${DateTime.now().millisecondsSinceEpoch}_${urls.length}.$ext';
+        final path = '$userId/$fileName';
+
+        await supabase.storage.from('post_images').upload(path, file);
+        final publicUrl = supabase.storage
+            .from('post_images')
+            .getPublicUrl(path);
+        urls.add(publicUrl);
+      } catch (e) {
+        debugPrint('Image upload failed: $e');
+      }
+    }
+    return urls;
   }
 
   Future<void> _handlePublish() async {
     final content = _contentController.text.trim();
-    if (content.isEmpty || _isSubmitting) return;
+    if (content.isEmpty && _selectedImages.isEmpty) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text("内容不能为空")));
+      return;
+    }
+    if (_isSubmitting) return;
 
     setState(() => _isSubmitting = true);
 
     try {
       final userId = supabase.auth.currentUser?.id;
-      final expiry = _calculateExpiry(selectedTime);
 
-      debugPrint("Publishing post.");
+      // 先上传图片
+      List<String> imageUrls = [];
+      if (_selectedImages.isNotEmpty) {
+        imageUrls = await _uploadImages();
+      }
 
       await supabase.from('ququ_posts').insert({
         'user_id': userId,
         'content': content,
-        'tag': selectedTag, //
-        'expires_at': expiry?.toIso8601String(), //
-        'is_anonymous': isAnonymous, //
-        'like_count': 0, //
-        'comment_count': 0, //
+        'tag': selectedTag,
+        'is_anonymous': isAnonymous,
+        'image_urls': imageUrls.isEmpty ? null : imageUrls,
+        // 如果数据库还没有 image_urls 列，这行可能会报错，可以在后台添加该列
+        'like_count': 0,
+        'comment_count': 0,
       });
 
       if (mounted) Navigator.pop(context);
@@ -63,7 +111,7 @@ class _PostPageState extends State<PostPage> {
       if (mounted) {
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(const SnackBar(content: Text("发布失败")));
+        ).showSnackBar(SnackBar(content: Text("发布失败: $e")));
       }
     } finally {
       if (mounted) setState(() => _isSubmitting = false);
@@ -73,234 +121,264 @@ class _PostPageState extends State<PostPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFFDFDF0),
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 20),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const SizedBox(height: 10),
-              _buildTopBar(context),
-              const SizedBox(height: 25),
-              const Text(
-                "选择分类",
-                style: TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.bold,
-                  color: Colors.grey,
-                ),
-              ),
-              const SizedBox(height: 12),
-              _buildTagSelector(),
-              const SizedBox(height: 25),
-              _buildAnonymousToggle(), // 新增开关
-              const SizedBox(height: 25),
-              _buildInputArea(),
-              const SizedBox(height: 30),
-              const Text(
-                "发布存留时间",
-                style: TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.bold,
-                  color: Colors.grey,
-                ),
-              ),
-              const SizedBox(height: 15),
-              _buildTimeOptions(),
-              const SizedBox(height: 40),
-            ],
+      backgroundColor: Colors.white,
+      appBar: AppBar(
+        backgroundColor: Colors.white,
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        leading: IconButton(
+          icon: const Icon(Icons.close, color: Colors.black),
+          onPressed: () => Navigator.pop(context),
+        ),
+        title: const Text(
+          "振翅",
+          style: TextStyle(
+            color: Colors.black,
+            fontWeight: FontWeight.bold,
+            fontSize: 18,
           ),
         ),
+        centerTitle: true,
+        actions: [
+          Padding(
+            padding: const EdgeInsets.only(right: 16, top: 10, bottom: 10),
+            child: ElevatedButton(
+              onPressed: _isSubmitting ? null : _handlePublish,
+              style: ElevatedButton.styleFrom(
+                backgroundColor: Colors.black,
+                foregroundColor: Colors.white,
+                elevation: 0,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                padding: const EdgeInsets.symmetric(horizontal: 20),
+              ),
+              child: _isSubmitting
+                  ? const SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(
+                        color: Colors.white,
+                        strokeWidth: 2,
+                      ),
+                    )
+                  : const Text(
+                      "发布",
+                      style: TextStyle(fontWeight: FontWeight.bold),
+                    ),
+            ),
+          ),
+        ],
       ),
-    );
-  }
-
-  Widget _buildTopBar(BuildContext context) {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: [
-        GestureDetector(
-          onTap: () => Navigator.pop(context),
-          child: const Text(
-            "取消",
-            style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-          ),
-        ),
-        Column(
-          children: [
-            Text(
-              "发起蛐蛐",
-              style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900),
-            ),
-            SizedBox(height: 4),
-            Container(height: 4, width: 60, color: Color(0xFFFDE047)),
-          ],
-        ),
-        GestureDetector(
-          onTap: _handlePublish,
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 25, vertical: 10),
-            decoration: BoxDecoration(
-              color: _isSubmitting ? Colors.grey : Colors.black,
-              borderRadius: BorderRadius.circular(20),
-              boxShadow: [
-                BoxShadow(
-                  offset: const Offset(3, 3),
-                  color: Colors.grey.shade400,
-                ),
-              ],
-            ),
-            child: Text(
-              _isSubmitting ? "..." : "发布",
-              style: const TextStyle(
-                color: Colors.white,
-                fontWeight: FontWeight.w900,
-              ),
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildAnonymousToggle() {
-    return GestureDetector(
-      onTap: () => setState(() => isAnonymous = !isAnonymous),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 15),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(width: 3, color: Colors.black),
-          boxShadow: const [
-            BoxShadow(offset: Offset(4, 4), color: Colors.black),
-          ],
-        ),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Row(
-              children: [
-                Icon(
-                  isAnonymous ? Icons.visibility_off : Icons.visibility,
-                  color: Colors.black,
-                ),
-                const SizedBox(width: 12),
-                const Text(
-                  "匿名发布",
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900),
-                ),
-              ],
-            ),
-            Switch(
-              value: isAnonymous,
-              activeThumbColor: Colors.green,
-              onChanged: (val) => setState(() => isAnonymous = val),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildTagSelector() {
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      physics: const BouncingScrollPhysics(),
-      child: Row(
-        children: tags.map((tag) {
-          bool isSelected = selectedTag == tag;
-          return Padding(
-            padding: const EdgeInsets.only(right: 12),
-            child: GestureDetector(
-              onTap: () => setState(() => selectedTag = tag),
-              child: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 18,
-                  vertical: 8,
-                ),
-                decoration: BoxDecoration(
-                  color: isSelected ? const Color(0xFF3B82F6) : Colors.white,
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(width: 2, color: Colors.black),
-                  boxShadow: isSelected
-                      ? null
-                      : [
-                          const BoxShadow(
-                            offset: Offset(3, 3),
-                            color: Colors.black,
-                          ),
-                        ],
-                ),
-                child: Text(
-                  tag,
-                  style: TextStyle(
-                    color: isSelected ? Colors.white : Colors.black,
-                    fontWeight: FontWeight.bold,
+      body: Column(
+        children: [
+          Expanded(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(20),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _buildInputArea(),
+                  const SizedBox(height: 20),
+                  _buildImageGrid(),
+                  const SizedBox(height: 30),
+                  const Text(
+                    "选择标签",
+                    style: TextStyle(
+                      fontSize: 14,
+                      color: Colors.grey,
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
-                ),
+                  const SizedBox(height: 12),
+                  _buildTagSelector(),
+                ],
               ),
             ),
-          );
-        }).toList(),
+          ),
+          _buildBottomToolBar(),
+        ],
       ),
     );
   }
 
   Widget _buildInputArea() {
-    return Container(
-      height: 240,
-      width: double.infinity,
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(30),
-        border: Border.all(width: 3, color: Colors.black),
-      ),
-      child: TextField(
-        controller: _contentController,
-        maxLines: null,
-        style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-        decoration: const InputDecoration(
-          hintText: "此刻尽情输出...",
-          border: InputBorder.none,
-        ),
+    return TextField(
+      controller: _contentController,
+      maxLines: null,
+      minLines: 5,
+      maxLength: 500,
+      style: const TextStyle(fontSize: 16, height: 1.5),
+      decoration: const InputDecoration(
+        hintText: "此刻尽情输出...",
+        hintStyle: TextStyle(color: Colors.grey, fontSize: 16),
+        border: InputBorder.none,
+        counterStyle: TextStyle(color: Colors.grey),
       ),
     );
   }
 
-  Widget _buildTimeOptions() {
+  Widget _buildImageGrid() {
+    return GridView.builder(
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: 3,
+        crossAxisSpacing: 8,
+        mainAxisSpacing: 8,
+      ),
+      itemCount: _selectedImages.length < 9 ? _selectedImages.length + 1 : 9,
+      itemBuilder: (context, index) {
+        if (index == _selectedImages.length) {
+          // 添加按钮
+          return GestureDetector(
+            onTap: _pickImages,
+            child: Container(
+              decoration: BoxDecoration(
+                color: const Color(0xFFF5F5F5),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: const Icon(
+                Icons.add_photo_alternate_outlined,
+                size: 32,
+                color: Colors.grey,
+              ),
+            ),
+          );
+        }
+
+        // 图片预览
+        return Stack(
+          fit: StackFit.expand,
+          children: [
+            ClipRRect(
+              borderRadius: BorderRadius.circular(12),
+              child: Image.file(_selectedImages[index], fit: BoxFit.cover),
+            ),
+            Positioned(
+              top: 4,
+              right: 4,
+              child: GestureDetector(
+                onTap: () => _removeImage(index),
+                child: Container(
+                  padding: const EdgeInsets.all(4),
+                  decoration: const BoxDecoration(
+                    color: Colors.black54,
+                    shape: BoxShape.circle,
+                  ),
+                  child: const Icon(Icons.close, size: 14, color: Colors.white),
+                ),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _buildTagSelector() {
     return Wrap(
-      spacing: 12,
-      runSpacing: 15,
-      children: timeOptions.map((time) {
-        bool isSelected = selectedTime == time;
+      spacing: 10,
+      runSpacing: 10,
+      children: tags.map((tag) {
+        bool isSelected = selectedTag == tag;
         return GestureDetector(
-          onTap: () => setState(() => selectedTime = time),
+          onTap: () => setState(() => selectedTag = tag),
           child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 12),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
             decoration: BoxDecoration(
-              color: isSelected ? Colors.black : Colors.white,
-              borderRadius: BorderRadius.circular(18),
-              border: Border.all(width: 2.5, color: Colors.black),
-              boxShadow: isSelected
-                  ? null
-                  : const [
-                      BoxShadow(offset: Offset(4, 4), color: Colors.black),
-                    ],
+              color: isSelected
+                  ? const Color(0xFFE0F2FE)
+                  : const Color(0xFFF5F5F5),
+              borderRadius: BorderRadius.circular(20),
             ),
             child: Text(
-              time,
+              tag,
               style: TextStyle(
-                color: isSelected ? Colors.white : Colors.black,
-                fontWeight: FontWeight.w900,
-                fontSize: 14,
+                color: isSelected ? Colors.blue : Colors.black87,
+                fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+                fontSize: 13,
               ),
             ),
           ),
         );
       }).toList(),
+    );
+  }
+
+  Widget _buildBottomToolBar() {
+    return Container(
+      padding: EdgeInsets.only(
+        left: 20,
+        right: 20,
+        top: 12,
+        bottom: MediaQuery.of(context).padding.bottom + 12,
+      ),
+      decoration: const BoxDecoration(
+        color: Colors.white,
+        border: Border(top: BorderSide(color: Color(0xFFF0F0F0))),
+      ),
+      child: Row(
+        children: [
+          // 位置选择 (Mock)
+          GestureDetector(
+            onTap: () {
+              setState(() => _location = _location == null ? "西安交通大学" : null);
+            },
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+              decoration: BoxDecoration(
+                color: _location != null
+                    ? const Color(0xFFE0F2FE)
+                    : const Color(0xFFF5F5F5),
+                borderRadius: BorderRadius.circular(16),
+              ),
+              child: Row(
+                children: [
+                  Icon(
+                    Icons.location_on,
+                    size: 14,
+                    color: _location != null ? Colors.blue : Colors.grey,
+                  ),
+                  const SizedBox(width: 4),
+                  Text(
+                    _location ?? "你在哪里？",
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: _location != null ? Colors.blue : Colors.grey,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const Spacer(),
+          // 匿名开关
+          Row(
+            children: [
+              Text(
+                "匿名",
+                style: TextStyle(
+                  fontSize: 14,
+                  color: isAnonymous ? Colors.black : Colors.grey,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              const SizedBox(width: 8),
+              SizedBox(
+                height: 24,
+                child: Switch(
+                  value: isAnonymous,
+                  activeTrackColor: Colors.black,
+                  activeThumbColor: Colors.white,
+                  onChanged: (v) => setState(() => isAnonymous = v),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
     );
   }
 }
