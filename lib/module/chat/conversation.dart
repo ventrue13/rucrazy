@@ -22,6 +22,8 @@ class _ConversationPageState extends BaseChatPageState<ConversationPage> {
   // 保存 Stream 订阅句柄
   dynamic _streamSubscription;
   String? _targetUserId;
+  String? _displayName;
+  String? _displayAvatar;
 
   @override
   void initChat() {
@@ -67,11 +69,39 @@ class _ConversationPageState extends BaseChatPageState<ConversationPage> {
         setState(() {
           _targetUserId = data['user_id'];
         });
+        // Fetch profile to update title/avatar
+        _fetchTargetProfile();
       }
     } catch (e) {
       debugPrint("Could not fetch target user: $e");
     }
   }
+
+  Future<void> _fetchTargetProfile() async {
+    if (_targetUserId == null) return;
+    try {
+      final prof = await supabase
+          .from('profiles')
+          .select('username,avatar_url,gender,birthday')
+          .eq('id', _targetUserId!)
+          .maybeSingle();
+
+      if (prof != null && mounted) {
+        setState(() {
+          _displayName = prof['username'] ?? _displayName;
+          _displayAvatar = prof['avatar_url'] ?? _displayAvatar;
+        });
+      }
+    } catch (e) {
+      debugPrint('Failed to fetch target profile: $e');
+    }
+  }
+
+  @override
+  String getTitle() => _displayName ?? widget.name;
+
+  @override
+  String getAvatarForHeader() => _displayAvatar ?? widget.avatar;
 
   @override
   void disposeChat() {
@@ -93,6 +123,7 @@ class _ConversationPageState extends BaseChatPageState<ConversationPage> {
       content: text,
       messageType: 'text',
       createdAt: DateTime.now(),
+      status: 'sending',
     );
     addMessageToUI(tempMsg);
 
@@ -114,13 +145,51 @@ class _ConversationPageState extends BaseChatPageState<ConversationPage> {
           })
           .eq('id', widget.conversationId);
 
-      // 不需要手动删除 tempMsg，Stream 会自动同步最新数据覆盖列表
+      // 4. Update local message status upon success: Stream will push real message
+      //    but in case of delay, mark temp messages as sent.
+      if (mounted) {
+        setState(() {
+          displayMessages = displayMessages.map((m) {
+            if (m.id == -1 && m.content == text) {
+              return ChatMessage(
+                id: m.id,
+                conversationId: m.conversationId,
+                senderId: m.senderId,
+                content: m.content,
+                messageType: m.messageType,
+                createdAt: m.createdAt,
+                metadata: m.metadata,
+                status: 'sent',
+              );
+            }
+            return m;
+          }).toList();
+        });
+      }
     } catch (e) {
       debugPrint("发送失败: $e");
       if (mounted) {
         ScaffoldMessenger.of(
           context,
         ).showSnackBar(const SnackBar(content: Text("发送失败，请检查网络")));
+        // mark message as failed locally
+        setState(() {
+          displayMessages = displayMessages.map((m) {
+            if (m.id == -1 && m.content == text) {
+              return ChatMessage(
+                id: m.id,
+                conversationId: m.conversationId,
+                senderId: m.senderId,
+                content: m.content,
+                messageType: m.messageType,
+                createdAt: m.createdAt,
+                metadata: m.metadata,
+                status: 'failed',
+              );
+            }
+            return m;
+          }).toList();
+        });
       }
     }
   }
@@ -143,8 +212,8 @@ class _ConversationPageState extends BaseChatPageState<ConversationPage> {
         builder: (context) => ChatSettingsPage(
           conversationId: widget.conversationId,
           targetUserId: _targetUserId!,
-          targetName: widget.name,
-          targetAvatar: widget.avatar,
+          targetName: _displayName ?? widget.name,
+          targetAvatar: _displayAvatar ?? widget.avatar,
         ),
       ),
     );

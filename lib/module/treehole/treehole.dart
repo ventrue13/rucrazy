@@ -140,11 +140,10 @@ class TreeholeContentState extends State<TreeholeContent> {
     setState(() => _isLoading = true);
     final userId = supabase.auth.currentUser?.id;
     try {
+      // Use a join to fetch the author's profile in the same query.
       var query = supabase
           .from('ququ_posts')
-          .select(
-            '*, profiles!ququ_posts_user_id_fkey(*), post_likes(user_id)',
-          );
+          .select('*, profiles(*), post_likes(user_id)');
       if (selectedFilter != "全部") query = query.eq('tag', selectedFilter);
       final data = await query.order('created_at', ascending: false);
       setState(() {
@@ -436,6 +435,24 @@ class TreeholeContentState extends State<TreeholeContent> {
   Widget _buildPostCard(Map<String, dynamic> post) {
     final bool isAnon = post['is_anonymous'] ?? true;
     final author = post['profiles'];
+    // Calculate simple tag (gender/age) for non-anonymous users
+    String? tagLabel;
+    if (!isAnon && author != null) {
+      final g = (author['gender'] ?? '').toString();
+      String genderSymbol = '';
+      if (g.toLowerCase().startsWith('m')) genderSymbol = '♂';
+      if (g.toLowerCase().startsWith('f')) genderSymbol = '♀';
+      int? age;
+      try {
+        if (author['birthday'] != null) {
+          final bd = DateTime.parse(author['birthday'].toString());
+          final now = DateTime.now();
+          age = now.year - bd.year - ((now.month < bd.month || (now.month == bd.month && now.day < bd.day)) ? 1 : 0);
+        }
+      } catch (_) {}
+      tagLabel = ((genderSymbol.isNotEmpty ? '$genderSymbol ' : '') + (age != null ? age.toString() : '')).trim();
+      if (tagLabel == '') tagLabel = null;
+    }
 
     return GestureDetector(
       onTap: () {
@@ -500,7 +517,7 @@ class TreeholeContentState extends State<TreeholeContent> {
                   ],
                 ),
                 const Spacer(),
-                if (post['tag'] != null)
+                if (tagLabel != null)
                   Container(
                     padding: const EdgeInsets.symmetric(
                       horizontal: 10,
@@ -512,7 +529,7 @@ class TreeholeContentState extends State<TreeholeContent> {
                       border: Border.all(width: 1.5, color: Colors.black),
                     ),
                     child: Text(
-                      post['tag'],
+                      tagLabel,
                       style: const TextStyle(
                         fontSize: 10,
                         fontWeight: FontWeight.w900,

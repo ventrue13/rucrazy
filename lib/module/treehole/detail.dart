@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../../data.dart';
+import '../chat/conversation.dart';
 
 class PostDetailPage extends StatefulWidget {
   final Map<String, dynamic> post;
@@ -212,6 +213,24 @@ class _PostDetailPageState extends State<PostDetailPage> {
     final bool isAnon = _currentPost['is_anonymous'] ?? true;
     final author = _currentPost['profiles'];
     final List<dynamic> images = _currentPost['images'] ?? [];
+    // compute tagLabel similar to list view
+    String? tagLabel;
+    if (!isAnon && author != null) {
+      final g = (author['gender'] ?? '').toString();
+      String genderSymbol = '';
+      if (g.toLowerCase().startsWith('m')) genderSymbol = '♂';
+      if (g.toLowerCase().startsWith('f')) genderSymbol = '♀';
+      int? age;
+      try {
+        if (author['birthday'] != null) {
+          final bd = DateTime.parse(author['birthday'].toString());
+          final now = DateTime.now();
+          age = now.year - bd.year - ((now.month < bd.month || (now.month == bd.month && now.day < bd.day)) ? 1 : 0);
+        }
+      } catch (_) {}
+      tagLabel = ((genderSymbol.isNotEmpty ? '$genderSymbol ' : '') + (age != null ? age.toString() : '')).trim();
+      if (tagLabel == '') tagLabel = null;
+    }
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -238,7 +257,41 @@ class _PostDetailPageState extends State<PostDetailPage> {
               ],
             ),
             const Spacer(),
-            if (_currentPost['tag'] != null) _buildTag(_currentPost['tag']),
+            if (!isAnon && author?['id'] != null)
+              IconButton(
+                icon: const Icon(
+                  Icons.chat_bubble_outline,
+                  color: Colors.black87,
+                ),
+                onPressed: () async {
+                  final targetId = author!['id'] as String;
+                  final convId = await getOrCreatePrivateConversation(targetId);
+                  if (convId != null) {
+                    if (!mounted) return;
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (context) => ConversationPage(
+                          name: author['username'] ?? '私聊',
+                          avatar: author['avatar_url'] ?? '👤',
+                          conversationId: convId,
+                        ),
+                      ),
+                    );
+                  } else {
+                    if (mounted) {
+                      ScaffoldMessenger.of(
+                        context,
+                      ).showSnackBar(const SnackBar(content: Text('无法创建会话')));
+                    }
+                  }
+                },
+              ),
+            const Spacer(),
+            if (tagLabel != null)
+              _buildTag(tagLabel)
+            else if (_currentPost['tag'] != null)
+              _buildTag(_currentPost['tag']),
           ],
         ),
         const SizedBox(height: 16),

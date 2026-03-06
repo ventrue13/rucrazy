@@ -94,16 +94,16 @@ class _PostPageState extends State<PostPage> {
         imageUrls = await _uploadImages();
       }
 
-      await supabase.from('ququ_posts').insert({
-        'user_id': userId,
-        'content': content,
-        'tag': selectedTag,
-        'is_anonymous': isAnonymous,
-        'image_urls': imageUrls.isEmpty ? null : imageUrls,
-        // 如果数据库还没有 image_urls 列，这行可能会报错，可以在后台添加该列
-        'like_count': 0,
-        'comment_count': 0,
-      });
+        // ququ_posts schema uses `images` column (text array). Use that.
+        await supabase.from('ququ_posts').insert({
+          'user_id': userId,
+          'content': content,
+          'tag': selectedTag,
+          'is_anonymous': isAnonymous,
+          'images': imageUrls.isEmpty ? null : imageUrls,
+          'like_count': 0,
+          'comment_count': 0,
+        });
 
       if (mounted) Navigator.pop(context);
     } catch (e) {

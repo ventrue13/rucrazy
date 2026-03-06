@@ -111,7 +111,7 @@ abstract class BaseChatPageState<T extends BaseChatPage> extends State<T> {
           contentBubble = _buildChatBubble(
             text: msg.content,
             isMe: isMe,
-            avatar: isMe ? "👤" : widget.avatar,
+            avatar: isMe ? "👤" : getAvatarForHeader(),
           );
         }
 
@@ -149,7 +149,7 @@ abstract class BaseChatPageState<T extends BaseChatPage> extends State<T> {
             : MainAxisAlignment.start,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          if (!isMe) _buildAvatar(widget.avatar),
+          if (!isMe) _buildAvatar(getAvatarForHeader()),
           const SizedBox(width: 8),
           GestureDetector(
             onTap: () {
@@ -239,7 +239,7 @@ abstract class BaseChatPageState<T extends BaseChatPage> extends State<T> {
         onPressed: () => Navigator.pop(context),
       ),
       title: Text(
-        widget.name,
+        getTitle(),
         style: const TextStyle(
           color: Colors.black,
           fontWeight: FontWeight.bold,
@@ -259,10 +259,18 @@ abstract class BaseChatPageState<T extends BaseChatPage> extends State<T> {
     );
   }
 
+  /// Override this in subclasses to provide a dynamic title (e.g., fetched profile)
+  String getTitle() => widget.name;
+
+  /// Override to provide a dynamic avatar for header-related UI
+  String getAvatarForHeader() => widget.avatar;
+
   Widget _buildChatBubble({
     required String text,
     required bool isMe,
     required String avatar,
+    String? status,
+    ChatMessage? message,
   }) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 16),
@@ -272,7 +280,7 @@ abstract class BaseChatPageState<T extends BaseChatPage> extends State<T> {
             : MainAxisAlignment.start,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          if (!isMe) _buildAvatar(avatar),
+          if (!isMe) _buildAvatar(getAvatarForHeader()),
           const SizedBox(width: 8),
           Flexible(
             child: Container(
@@ -297,10 +305,41 @@ abstract class BaseChatPageState<T extends BaseChatPage> extends State<T> {
             ),
           ),
           const SizedBox(width: 8),
-          if (isMe) _buildAvatar("👤"),
+          // status indicator for messages sent by me
+          if (isMe) ...[
+            if (status == 'sending')
+              const SizedBox(
+                width: 20,
+                height: 20,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              )
+            else if (status == 'failed')
+              GestureDetector(
+                onTap: () {
+                  if (message != null) _retryMessage(message);
+                },
+                child: const Icon(Icons.error, color: Colors.red, size: 18),
+              )
+            else
+              _buildAvatar("👤"),
+          ] else ...[
+            if (isMe) _buildAvatar("👤"),
+          ],
         ],
       ),
     );
+  }
+
+  void _retryMessage(ChatMessage msg) {
+    // remove failed temporary message(s) matching content
+    if (!mounted) return;
+    setState(() {
+      displayMessages.removeWhere(
+        (m) => m.id == -1 && m.content == msg.content && m.status == 'failed',
+      );
+    });
+    // re-send using subclass implementation
+    onSendMessage(msg.content);
   }
 
   Widget _buildAvatar(String content) {

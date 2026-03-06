@@ -265,6 +265,18 @@ class _ChatSettingsPageState extends State<ChatSettingsPage> {
                   child: Column(
                     children: [
                       _buildActionTile(
+                        label: "查看用户资料",
+                        trailingText: widget.targetName,
+                        onTap: () async {
+                          // TODO: open a profile viewer if you have one
+                        },
+                      ),
+                      const Divider(
+                        height: 1,
+                        indent: 16,
+                        color: Color(0xFFF0F0F0),
+                      ),
+                      _buildActionTile(
                         label: "设置备注和标签",
                         trailingText: _alias ?? widget.targetName,
                         onTap: _updateAlias,

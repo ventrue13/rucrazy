@@ -39,6 +39,7 @@ class ChatMessage {
   final String messageType; // 'text', 'image', etc.
   final Map<String, dynamic>? metadata;
   final DateTime createdAt;
+  final String? status; // local status: 'sending', 'sent', 'failed'
 
   ChatMessage({
     required this.id,
@@ -48,6 +49,7 @@ class ChatMessage {
     required this.messageType,
     required this.createdAt,
     this.metadata,
+    this.status,
   });
 
   factory ChatMessage.fromJson(Map<String, dynamic> json) {
@@ -63,6 +65,7 @@ class ChatMessage {
       metadata: json['metadata'] != null
           ? Map<String, dynamic>.from(json['metadata'])
           : null,
+      status: json['status'],
     );
   }
 }
