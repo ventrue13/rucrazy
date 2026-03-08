@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../widgets/crazy_ui.dart';
+
 class VentPage extends StatefulWidget {
   const VentPage({super.key});
 
@@ -49,7 +51,11 @@ class _VentPageState extends State<VentPage> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             const SizedBox(height: 20),
-            _buildBackBtn(() => Navigator.pop(context)),
+            CrazyIconButton(
+              icon: Icons.arrow_back_ios_new,
+              onTap: () => Navigator.pop(context),
+              size: 20,
+            ),
             const SizedBox(height: 40),
             // 标题带红底色装饰
             Column(
@@ -59,7 +65,7 @@ class _VentPageState extends State<VentPage> {
                   "受气包专区 🥊",
                   style: TextStyle(
                     fontSize: 32,
-                    fontWeight: FontWeight.w900,
+                    fontWeight: FontWeight.w600,
                     fontStyle: FontStyle.italic,
                   ),
                 ),
@@ -167,7 +173,11 @@ class _VentPageState extends State<VentPage> {
           const SizedBox(height: 20),
           Align(
             alignment: Alignment.centerLeft,
-            child: _buildBackBtn(() => setState(() => step = 0)),
+            child: CrazyIconButton(
+              icon: Icons.arrow_back_ios_new,
+              onTap: () => setState(() => step = 0),
+              size: 20,
+            ),
           ),
           const SizedBox(height: 30),
           Expanded(
@@ -175,82 +185,51 @@ class _VentPageState extends State<VentPage> {
               clipBehavior: Clip.none,
               children: [
                 // 虚线边框大输入框
-                Container(
-                  padding: const EdgeInsets.all(25),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFFFF1F0), // 浅红色背景
-                    borderRadius: BorderRadius.circular(40),
-                    border: Border.all(
-                      width: 3,
-                      color: Colors.black,
-                      style: BorderStyle.solid,
-                    ),
-                  ),
+                CrazyCard(
+                  color: const Color(0xFFFEE2E2), // 浅红色背景
+                  borderRadius: 24,
+                  padding: const EdgeInsets.all(24),
                   child: const TextField(
                     maxLines: null,
                     autofocus: true,
                     style: TextStyle(
-                      fontSize: 22,
-                      fontWeight: FontWeight.w900,
-                      color: Color(0xFFFCA5A5),
+                      fontSize: 20,
+                      fontWeight: FontWeight.w600,
+                      color: Color(0xFFEF4444),
                     ),
                     decoration: InputDecoration(
                       hintText: "在这里疯狂发泄，输入的一切都将化为粉末，无人知晓...",
-                      hintStyle: TextStyle(color: Color(0xFFFECACA)),
+                      hintStyle: TextStyle(color: Color(0xFFFCA5A5)),
                       border: InputBorder.none,
                     ),
                   ),
                 ),
                 // 顶部绝对保密标签
                 Positioned(
-                  top: -15,
-                  left: 30,
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 15,
-                      vertical: 5,
-                    ),
-                    decoration: BoxDecoration(
-                      color: Colors.black,
-                      borderRadius: BorderRadius.circular(20),
-                      boxShadow: const [
-                        BoxShadow(offset: Offset(2, 2), color: Colors.red),
-                      ],
-                    ),
-                    child: const Text(
-                      "绝对保密模式已开启",
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 12,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
+                  top: -12,
+                  left: 24,
+                  child: const CrazyBadge(
+                    label: "绝对保密模式已开启",
+                    color: Colors.black54,
+                    fontSize: 11,
                   ),
                 ),
               ],
             ),
           ),
-          const SizedBox(height: 30),
+          const SizedBox(height: 32),
           // 彻底粉碎按钮
-          GestureDetector(
+          CrazyButton(
             onTap: () => _handleCrush(),
-            child: Container(
-              width: double.infinity,
-              padding: const EdgeInsets.symmetric(vertical: 22),
-              decoration: BoxDecoration(
-                color: Colors.black,
-                borderRadius: BorderRadius.circular(35),
-                boxShadow: const [
-                  BoxShadow(offset: Offset(0, 6), color: Colors.red),
-                ],
-              ),
-              alignment: Alignment.center,
-              child: const Text(
+            color: Colors.black,
+            padding: 20,
+            child: const Center(
+              child: Text(
                 "彻底粉碎情绪 💥",
                 style: TextStyle(
                   color: Colors.white,
-                  fontSize: 24,
-                  fontWeight: FontWeight.bold,
+                  fontSize: 20,
+                  fontWeight: FontWeight.w600,
                 ),
               ),
             ),
@@ -263,45 +242,23 @@ class _VentPageState extends State<VentPage> {
 
   // 辅助：打击对象卡片
   Widget _buildTargetCard(String label) {
-    return GestureDetector(
+    return CrazyCard(
       onTap: () => setState(() {
         selectedTarget = label;
         step = 1;
       }),
-      child: Container(
-        decoration: BoxDecoration(
-          color: const Color(0xFFFFF1F0),
-          borderRadius: BorderRadius.circular(30),
-          border: Border.all(width: 3, color: Colors.black),
-          boxShadow: const [
-            BoxShadow(offset: Offset(6, 6), color: Color(0xFFEF4444)),
-          ],
-        ),
-        alignment: Alignment.center,
+      color: const Color(0xFFFEE2E2),
+      borderRadius: 16,
+      child: Center(
         child: Text(
           label,
-          style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
         ),
       ),
     );
   }
 
   // 辅助：返回按钮
-  Widget _buildBackBtn(VoidCallback onTap) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.all(10),
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(width: 2, color: Colors.black),
-        ),
-        child: const Icon(Icons.arrow_back_ios_new, size: 20),
-      ),
-    );
-  }
-
-  // 处理“粉碎”逻辑
   void _handleCrush() {
     ScaffoldMessenger.of(
       context,

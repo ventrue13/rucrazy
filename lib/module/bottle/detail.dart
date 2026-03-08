@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'dart:math' as math;
 import 'package:intl/intl.dart';
+import '../../widgets/crazy_ui.dart';
 
 class BottleDetailPage extends StatelessWidget {
   final Map<String, dynamic> bottle;
@@ -54,20 +55,23 @@ class BottleDetailPage extends StatelessWidget {
     final displayContent = _applyRotText(content, age);
 
     return Scaffold(
-      backgroundColor: const Color(0xFFFDFCF0), // Paper background
+      backgroundColor: Colors.white,
       appBar: AppBar(
-        backgroundColor: Colors.transparent,
+        backgroundColor: Colors.white,
         elevation: 0,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new, color: Colors.black),
-          onPressed: () => Navigator.pop(context),
+        leading: Center(
+          child: CrazyIconButton(
+            icon: Icons.arrow_back_ios_new,
+            onTap: () => Navigator.pop(context),
+            size: 18,
+          ),
         ),
         title: Text(
           isMine ? "我的漂流瓶" : "捕获的漂流瓶",
           style: const TextStyle(
             color: Colors.black,
-            fontWeight: FontWeight.w900,
-            fontSize: 18,
+            fontWeight: FontWeight.w600,
+            fontSize: 16,
           ),
         ),
         centerTitle: true,
@@ -78,16 +82,8 @@ class BottleDetailPage extends StatelessWidget {
           child: Column(
             children: [
               Expanded(
-                child: Container(
-                  width: double.infinity,
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFFCF8E8), // Inner paper color
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(width: 4, color: Colors.black),
-                    boxShadow: const [
-                      BoxShadow(offset: Offset(8, 8), color: Colors.black),
-                    ],
-                  ),
+                child: CrazyCard(
+                  color: const Color(0xFFF9FAFB),
                   padding: const EdgeInsets.all(24),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -97,7 +93,7 @@ class BottleDetailPage extends StatelessWidget {
                         children: [
                           Icon(
                             isMine ? Icons.outbound : Icons.inbox,
-                            size: 20,
+                            size: 16,
                             color: Colors.grey,
                           ),
                           const SizedBox(width: 8),
@@ -107,16 +103,18 @@ class BottleDetailPage extends StatelessWidget {
                             ),
                             style: const TextStyle(
                               color: Colors.grey,
-                              fontWeight: FontWeight.bold,
-                              fontSize: 14,
+                              fontSize: 13,
                             ),
                           ),
                         ],
                       ),
-                      const Divider(
-                        height: 30,
-                        thickness: 2,
-                        color: Colors.black12,
+                      const Padding(
+                        padding: EdgeInsets.symmetric(vertical: 20),
+                        child: Divider(
+                          height: 1,
+                          thickness: 1,
+                          color: Color(0xFFEEEEEE),
+                        ),
                       ),
 
                       // Main Content
@@ -126,9 +124,9 @@ class BottleDetailPage extends StatelessWidget {
                           child: Text(
                             "“ $displayContent ”",
                             style: const TextStyle(
-                              fontSize: 22,
-                              fontWeight: FontWeight.bold,
-                              height: 1.8,
+                              fontSize: 18,
+                              fontWeight: FontWeight.w500,
+                              height: 1.6,
                               fontStyle: FontStyle.italic,
                               color: Color(0xFF333333),
                             ),
@@ -140,57 +138,25 @@ class BottleDetailPage extends StatelessWidget {
 
                       // Footer / Status
                       if (!isMine && age > 30)
-                        Container(
-                          padding: const EdgeInsets.all(12),
-                          decoration: BoxDecoration(
-                            color: Colors.red.withValues(alpha: 0.1),
-                            borderRadius: BorderRadius.circular(8),
-                            border: Border.all(
-                              color: Colors.red.withValues(alpha: 0.3),
-                            ),
-                          ),
-                          child: Row(
-                            children: [
-                              const Icon(
-                                Icons.warning_amber_rounded,
-                                color: Colors.red,
-                              ),
-                              const SizedBox(width: 8),
-                              const Expanded(
-                                child: Text(
-                                  "由于存放时间过长，部分字迹已模糊不清...",
-                                  style: TextStyle(
-                                    color: Colors.red,
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
+                        CrazyBadge(
+                          label: "字迹由于存放过长已模糊",
+                          color: Colors.orange,
                         ),
                     ],
                   ),
                 ),
               ),
-              const SizedBox(height: 20),
-              // Bottom Action Button (Optional, e.g., Delete or Share)
-              GestureDetector(
+              const SizedBox(height: 24),
+              CrazyButton(
                 onTap: () => Navigator.pop(context),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    vertical: 16,
-                    horizontal: 40,
-                  ),
-                  decoration: BoxDecoration(
-                    color: Colors.black,
-                    borderRadius: BorderRadius.circular(30),
-                  ),
-                  child: const Text(
+                color: Colors.black,
+                padding: 16,
+                child: const Center(
+                  child: Text(
                     "收起信纸",
                     style: TextStyle(
                       color: Colors.white,
-                      fontWeight: FontWeight.bold,
+                      fontWeight: FontWeight.w600,
                       fontSize: 16,
                     ),
                   ),

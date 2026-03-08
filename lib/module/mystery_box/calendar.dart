@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../../data.dart';
+import '../../services/auth.dart';
 
 class CalendarPage extends StatefulWidget {
   const CalendarPage({super.key});
@@ -96,7 +96,7 @@ class _CalendarPageState extends State<CalendarPage> {
         children: [
           Text(
             "${DateTime.now().month}月状态记录",
-            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900),
+            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
           ),
           const SizedBox(height: 20),
           GridView.builder(
@@ -158,7 +158,7 @@ class _CalendarPageState extends State<CalendarPage> {
         style: const TextStyle(
           color: Color(0xFFA855F7),
           fontSize: 14,
-          fontWeight: FontWeight.w900,
+          fontWeight: FontWeight.w600,
           fontStyle: FontStyle.italic,
         ),
       ),

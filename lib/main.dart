@@ -7,8 +7,8 @@ import 'page/explore.dart';
 import 'page/profile.dart';
 import 'page/treehole.dart';
 import 'login.dart';
-import 'data.dart';
-import 'page/profile_onboarding.dart';
+import 'services/auth.dart';
+import 'page/onboarding.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -93,9 +93,7 @@ class _MainNavigationState extends State<MainNavigation> {
       if (!completed) {
         await Navigator.push(
           context,
-          MaterialPageRoute(
-            builder: (context) => const ProfileOnboardingPage(),
-          ),
+          MaterialPageRoute(builder: (context) => const OnboardingPage()),
         );
       }
     } catch (e) {
@@ -110,7 +108,7 @@ class _MainNavigationState extends State<MainNavigation> {
     final List<Widget> pages = [
       const HomePage(),
       const TreeholePage(), // 树洞
-      const HealingSpacePage(), // 发现空间 (以前叫蜂鸟的地方)
+      const ExplorePage(), // 发现空间 (以前叫蜂鸟的地方)
       ChatPage(key: chatKey, initialActiveTab: 'private'), // 蛐蛐
       ProfilePage(onBack: () => setState(() => _selectedIndex = 0)), // 我
     ];

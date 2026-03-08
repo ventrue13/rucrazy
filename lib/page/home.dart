@@ -5,6 +5,7 @@ import '../module/mental/trend.dart';
 import '../module/pets/pets.dart';
 import '../module/fortune.dart';
 import '../module/mental/check.dart';
+import '../widgets/crazy_ui.dart';
 
 class HomePage extends StatefulWidget {
   const HomePage({super.key});
@@ -103,7 +104,7 @@ class _HomePageState extends State<HomePage> {
         style: TextStyle(
           color: Colors.black,
           fontSize: 24,
-          fontWeight: FontWeight.w900,
+          fontWeight: FontWeight.w600,
           fontStyle: FontStyle.italic,
           letterSpacing: -0.5,
         ),
@@ -133,24 +134,7 @@ class _HomePageState extends State<HomePage> {
   Widget _buildProfileHeader() {
     return Row(
       children: [
-        Container(
-          width: 55,
-          height: 55,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            color: Colors.grey.shade200,
-            image: _avatarUrl != null
-                ? DecorationImage(
-                    image: NetworkImage(_avatarUrl!),
-                    fit: BoxFit.cover,
-                  )
-                : null,
-            border: Border.all(color: Colors.grey.shade100, width: 1),
-          ),
-          child: _avatarUrl == null
-              ? const Icon(Icons.person, color: Colors.grey)
-              : null,
-        ),
+        CrazyAvatar(avatarUrl: _avatarUrl, size: 55, borderRadius: 27.5),
         const SizedBox(width: 15),
         Expanded(
           child: Column(
@@ -186,7 +170,7 @@ class _HomePageState extends State<HomePage> {
               Text(
                 "$_points",
                 style: const TextStyle(
-                  fontWeight: FontWeight.w900,
+                  fontWeight: FontWeight.w600,
                   fontSize: 14,
                 ),
               ),
@@ -248,7 +232,7 @@ class _HomePageState extends State<HomePage> {
                   "$_crazyValue",
                   style: const TextStyle(
                     fontSize: 64,
-                    fontWeight: FontWeight.w900,
+                    fontWeight: FontWeight.w600,
                     color: Colors.white,
                     height: 1.0,
                   ),
@@ -445,7 +429,7 @@ class _HomePageState extends State<HomePage> {
               style: TextStyle(
                 color: iconColor,
                 fontSize: 15,
-                fontWeight: FontWeight.w900,
+                fontWeight: FontWeight.w600,
               ),
             ),
             Text(

@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
-import '../../data.dart';
+import '../../services/auth.dart';
 import '../chat/conversation.dart';
+import '../../services/chat.dart';
+import '../../widgets/crazy_ui.dart';
 
 class PostDetailPage extends StatefulWidget {
   final Map<String, dynamic> post;
@@ -182,13 +184,12 @@ class _PostDetailPageState extends State<PostDetailPage> {
       backgroundColor: Colors.white,
       elevation: 0,
       scrolledUnderElevation: 0,
-      leading: IconButton(
-        icon: const Icon(
-          Icons.arrow_back_ios_new,
-          color: Colors.black87,
-          size: 20,
+      leading: Center(
+        child: CrazyIconButton(
+          icon: Icons.arrow_back_ios_new,
+          onTap: () => Navigator.pop(context, _currentPost),
+          size: 18,
         ),
-        onPressed: () => Navigator.pop(context, _currentPost),
       ),
       title: const Text(
         "详情",
@@ -200,11 +201,12 @@ class _PostDetailPageState extends State<PostDetailPage> {
       ),
       centerTitle: true,
       actions: [
-        IconButton(
-          icon: const Icon(Icons.more_horiz, color: Colors.black87),
-          onPressed: _showShareModal,
+        CrazyIconButton(
+          icon: Icons.more_horiz,
+          onTap: _showShareModal,
+          size: 20,
         ),
-        const SizedBox(width: 8),
+        const SizedBox(width: 16),
       ],
     );
   }
@@ -225,10 +227,19 @@ class _PostDetailPageState extends State<PostDetailPage> {
         if (author['birthday'] != null) {
           final bd = DateTime.parse(author['birthday'].toString());
           final now = DateTime.now();
-          age = now.year - bd.year - ((now.month < bd.month || (now.month == bd.month && now.day < bd.day)) ? 1 : 0);
+          age =
+              now.year -
+              bd.year -
+              ((now.month < bd.month ||
+                      (now.month == bd.month && now.day < bd.day))
+                  ? 1
+                  : 0);
         }
       } catch (_) {}
-      tagLabel = ((genderSymbol.isNotEmpty ? '$genderSymbol ' : '') + (age != null ? age.toString() : '')).trim();
+      tagLabel =
+          ((genderSymbol.isNotEmpty ? '$genderSymbol ' : '') +
+                  (age != null ? age.toString() : ''))
+              .trim();
       if (tagLabel == '') tagLabel = null;
     }
 
@@ -237,7 +248,11 @@ class _PostDetailPageState extends State<PostDetailPage> {
       children: [
         Row(
           children: [
-            _buildAvatar(isAnon, author?['avatar_url'], size: 20),
+            CrazyAvatar(
+              avatarUrl: !isAnon ? (author != null ? author['avatar_url'] : null) : null,
+              fallbackText: isAnon ? "👤" : (author != null ? author['username'] : null),
+              size: 40,
+            ),
             const SizedBox(width: 12),
             Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -258,14 +273,14 @@ class _PostDetailPageState extends State<PostDetailPage> {
             ),
             const Spacer(),
             if (!isAnon && author?['id'] != null)
-              IconButton(
-                icon: const Icon(
-                  Icons.chat_bubble_outline,
-                  color: Colors.black87,
-                ),
-                onPressed: () async {
+              CrazyIconButton(
+                icon: Icons.chat_bubble_outline,
+                onTap: () async {
                   final targetId = author!['id'] as String;
-                  final convId = await getOrCreatePrivateConversation(targetId);
+                  final convId =
+                      await ChatService.getOrCreatePrivateConversation(
+                        targetId,
+                      );
                   if (convId != null) {
                     if (!mounted) return;
                     Navigator.push(
@@ -286,12 +301,13 @@ class _PostDetailPageState extends State<PostDetailPage> {
                     }
                   }
                 },
+                size: 20,
               ),
-            const Spacer(),
+            const SizedBox(width: 8),
             if (tagLabel != null)
-              _buildTag(tagLabel)
+              CrazyBadge(label: tagLabel, color: Colors.green)
             else if (_currentPost['tag'] != null)
-              _buildTag(_currentPost['tag']),
+              CrazyBadge(label: _currentPost['tag'], color: Colors.blue),
           ],
         ),
         const SizedBox(height: 16),
@@ -394,18 +410,18 @@ class _PostDetailPageState extends State<PostDetailPage> {
         return Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            _buildAvatar(cAnon, cAuthor?['avatar_url'], size: 16),
+            CrazyAvatar(
+              avatarUrl: !cAnon ? (cAuthor != null ? cAuthor['avatar_url'] : null) : null,
+              fallbackText: cAnon ? "👤" : (cAuthor != null ? cAuthor['username'] : null),
+              size: 32,
+            ),
             const SizedBox(width: 12),
             Expanded(
               child: Container(
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFF5F5F5),
-                  borderRadius: const BorderRadius.only(
-                    topRight: Radius.circular(16),
-                    bottomLeft: Radius.circular(16),
-                    bottomRight: Radius.circular(16),
-                  ),
+                  color: const Color(0xFFF9FAFB),
+                  borderRadius: BorderRadius.circular(16),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -459,7 +475,7 @@ class _PostDetailPageState extends State<PostDetailPage> {
       ),
       decoration: const BoxDecoration(
         color: Colors.white,
-        border: Border(top: BorderSide(color: Color(0xFFF5F5F5), width: 1)),
+        border: Border(top: BorderSide(color: Color(0xFFF3F4F6), width: 1)),
       ),
       child: Row(
         children: [
@@ -467,7 +483,7 @@ class _PostDetailPageState extends State<PostDetailPage> {
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 16),
               decoration: BoxDecoration(
-                color: const Color(0xFFF5F5F5),
+                color: const Color(0xFFF3F4F6),
                 borderRadius: BorderRadius.circular(24),
               ),
               child: TextField(
@@ -484,51 +500,14 @@ class _PostDetailPageState extends State<PostDetailPage> {
             ),
           ),
           const SizedBox(width: 12),
-          GestureDetector(
+          CrazyIconButton(
+            icon: Icons.send_rounded,
             onTap: _submitComment,
-            child: Container(
-              padding: const EdgeInsets.all(10),
-              decoration: const BoxDecoration(
-                color: Colors.black87,
-                shape: BoxShape.circle,
-              ),
-              child: const Icon(
-                Icons.send_rounded,
-                color: Colors.white,
-                size: 18,
-              ),
-            ),
+            bgColor: Colors.black,
+            iconColor: Colors.white,
+            size: 18,
           ),
         ],
-      ),
-    );
-  }
-
-  Widget _buildAvatar(bool isAnon, String? url, {double size = 18}) {
-    return CircleAvatar(
-      radius: size,
-      backgroundColor: const Color(0xFFF5F5F5),
-      backgroundImage: (!isAnon && url != null) ? NetworkImage(url) : null,
-      child: isAnon || url == null
-          ? Icon(Icons.person, color: Colors.grey.shade400, size: size * 1.2)
-          : null,
-    );
-  }
-
-  Widget _buildTag(String tag) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-      decoration: BoxDecoration(
-        color: const Color(0xFFF5F5F5),
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Text(
-        tag,
-        style: TextStyle(
-          fontSize: 11,
-          color: Colors.grey.shade700,
-          fontWeight: FontWeight.w500,
-        ),
       ),
     );
   }

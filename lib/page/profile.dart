@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
-import '../data.dart'; // 确保这里引用了你的 supabase 实例
+import '../widgets/crazy_ui.dart';
+import '../services/auth.dart';
 
 class ProfilePage extends StatefulWidget {
   final VoidCallback onBack;
@@ -21,14 +22,11 @@ class _ProfilePageState extends State<ProfilePage> {
   }
 
   Future<Map<String, dynamic>> _fetchProfile() async {
-    final user = supabase.auth.currentUser;
+    final user = AuthService.currentUser;
     if (user == null) throw Exception("未登录");
 
-    final data = await supabase
-        .from('profiles')
-        .select()
-        .eq('id', user.id)
-        .single();
+    final data = await AuthService.getProfile(user.id);
+    if (data == null) throw Exception("获取 Profile 失败");
 
     return data;
   }
@@ -36,7 +34,7 @@ class _ProfilePageState extends State<ProfilePage> {
   // 退出登录
   Future<void> _handleLogout() async {
     try {
-      await supabase.auth.signOut();
+      await AuthService.signOut();
       // main.dart 的 StreamBuilder 会自动感知并处理跳转，这里无需手动 push
     } catch (e) {
       if (mounted) {
@@ -50,7 +48,7 @@ class _ProfilePageState extends State<ProfilePage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFFDFDF0),
+      backgroundColor: const Color(0xFFF9FAFB),
       body: SafeArea(
         child: Column(
           children: [
@@ -73,9 +71,6 @@ class _ProfilePageState extends State<ProfilePage> {
                   final points = profile['points'] ?? 0;
                   final level = profile['level'] ?? 1;
                   final gender = profile['gender'] ?? 'other';
-                  // 这里假设数据库 stats 字段存的是 JSON，如果没有则用默认值
-                  // 你可以根据实际数据库结构调整 stats 的获取方式
-                  // final stats = profile['stats_post_count'] ?? 0;
 
                   return SingleChildScrollView(
                     padding: const EdgeInsets.symmetric(horizontal: 20),
@@ -84,65 +79,72 @@ class _ProfilePageState extends State<ProfilePage> {
                         const SizedBox(height: 30),
                         // 1. 头像区域
                         _buildAvatarSection(username),
-                        const SizedBox(height: 25),
+                        const SizedBox(height: 20),
 
                         // 2. 昵称与标签
                         Text(
                           username,
                           style: const TextStyle(
-                            fontSize: 26,
-                            fontWeight: FontWeight.w900,
-                            fontStyle: FontStyle.italic,
+                            fontSize: 24,
+                            fontWeight: FontWeight.bold,
+                            color: Color(0xFF111827),
                           ),
                         ),
                         const SizedBox(height: 8),
-                        Text(
-                          bio,
-                          textAlign: TextAlign.center,
-                          style: const TextStyle(
-                            color: Colors.grey,
-                            fontSize: 14,
-                            fontWeight: FontWeight.w600,
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 40),
+                          child: Text(
+                            bio,
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(
+                              color: Color(0xFF6B7280),
+                              fontSize: 14,
+                              fontWeight: FontWeight.w400,
+                            ),
                           ),
                         ),
-                        const SizedBox(height: 15),
+                        const SizedBox(height: 16),
                         Row(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
-                            _buildBadge(
-                              "Lv.$level 发疯家",
-                              const Color(0xFFFDE047),
+                            CrazyBadge(
+                              label: "Lv.$level 发疯家",
+                              color: const Color(0xFFD97706),
                             ),
-                            const SizedBox(width: 12),
+                            const SizedBox(width: 8),
                             _buildGenderBadge(gender),
                           ],
                         ),
-                        const SizedBox(height: 40),
+                        const SizedBox(height: 32),
 
-                        // 3. 数据统计方块
+                        // 3. 数据统计区域
                         Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            _buildStatBox(points.toString(), "疯点"), // 积分
-                            _buildStatBox("0", "蛐蛐"), // 暂无真实数据
-                            _buildStatBox("0", "海藏"), // 暂无真实数据
+                            Expanded(
+                              child: _buildStatBox(points.toString(), "疯点"),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(child: _buildStatBox("0", "蛐蛐")),
+                            const SizedBox(width: 12),
+                            Expanded(child: _buildStatBox("0", "海藏")),
                           ],
                         ),
-                        const SizedBox(height: 40),
+                        const SizedBox(height: 32),
 
-                        // 4. 历史记录列表
+                        // 4. 功能列表
                         const Align(
                           alignment: Alignment.centerLeft,
                           child: Text(
                             "账号设置",
                             style: TextStyle(
-                              color: Colors.grey,
-                              fontWeight: FontWeight.w900,
-                              fontSize: 14,
+                              color: Color(0xFF9CA3AF),
+                              fontWeight: FontWeight.w600,
+                              fontSize: 13,
+                              letterSpacing: 0.5,
                             ),
                           ),
                         ),
-                        const SizedBox(height: 15),
+                        const SizedBox(height: 16),
                         _buildListTile(
                           Icons.edit_note_rounded,
                           "编辑资料",
@@ -150,7 +152,7 @@ class _ProfilePageState extends State<ProfilePage> {
                           const Color(0xFFF3E8FF),
                           onTap: () {},
                         ),
-                        const SizedBox(height: 20),
+                        const SizedBox(height: 12),
                         _buildListTile(
                           Icons.history_rounded,
                           "我的动态",
@@ -158,11 +160,11 @@ class _ProfilePageState extends State<ProfilePage> {
                           const Color(0xFFE0F2FE),
                           onTap: () {},
                         ),
-                        const SizedBox(height: 20),
+                        const SizedBox(height: 12),
                         _buildListTile(
                           Icons.settings_outlined,
                           "偏好设置",
-                          "",
+                          "隐私与应用设置",
                           const Color(0xFFF0FDF4),
                           onTap: () {},
                         ),
@@ -185,39 +187,38 @@ class _ProfilePageState extends State<ProfilePage> {
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          _buildSquareBtn(Icons.arrow_back_ios_new, () => widget.onBack()),
+          CrazyIconButton(
+            icon: Icons.arrow_back_ios_new,
+            bgColor: Colors.white,
+            onTap: () => widget.onBack(),
+            size: 20,
+          ),
           const Text(
             "疯友档案",
-            style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900),
+            style: TextStyle(
+              fontSize: 18,
+              fontWeight: FontWeight.bold,
+              color: Color(0xFF111827),
+            ),
           ),
-          _buildSquareBtn(
-            Icons.logout_rounded,
-            _handleLogout, // 绑定退出逻辑
-            bgColor: const Color(0xFFF87171),
-            iconColor: Colors.white,
+          CrazyIconButton(
+            icon: Icons.logout_rounded,
+            onTap: _handleLogout,
+            bgColor: const Color(0xFFFEE2E2),
+            iconColor: const Color(0xFFEF4444),
+            size: 22,
           ),
         ],
       ),
     );
   }
 
-  // 头像显示逻辑：有头像显示头像，没有显示首字母
+  // 头像显示逻辑
   Widget _buildAvatarSection(String username) {
-    return Container(
-      width: 140,
-      height: 140,
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(40),
-        border: Border.all(width: 4, color: Colors.black),
-        boxShadow: const [BoxShadow(offset: Offset(8, 8), color: Colors.black)],
-      ),
-      child: Center(
-        child: Text(
-          username.isNotEmpty ? username[0].toUpperCase() : "?",
-          style: const TextStyle(fontSize: 60, fontWeight: FontWeight.bold),
-        ),
-      ),
+    return CrazyAvatar(
+      fallbackText: username,
+      size: 100,
+      borderRadius: 50,
     );
   }
 
@@ -227,57 +228,41 @@ class _ProfilePageState extends State<ProfilePage> {
     switch (gender) {
       case 'male':
         label = "♂ 男";
-        color = const Color(0xFF93C5FD);
+        color = const Color(0xFF2563EB);
         break;
       case 'female':
         label = "♀ 女";
-        color = const Color(0xFFF9A8D4);
+        color = const Color(0xFFDB2777);
         break;
       default:
         label = "👽 神秘生物";
-        color = const Color(0xFFD8B4FE);
+        color = const Color(0xFF7C3AED);
     }
-    return _buildBadge(label, color);
-  }
-
-  Widget _buildBadge(String label, Color color) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-      decoration: BoxDecoration(
-        color: color,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(width: 2.5, color: Colors.black),
-      ),
-      child: Text(
-        label,
-        style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 13),
-      ),
-    );
+    return CrazyBadge(label: label, color: color);
   }
 
   Widget _buildStatBox(String value, String label) {
-    return Container(
-      width: 105,
-      padding: const EdgeInsets.symmetric(vertical: 20),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(25),
-        border: Border.all(width: 3, color: Colors.black),
-        boxShadow: const [BoxShadow(offset: Offset(4, 4), color: Colors.black)],
-      ),
+    return CrazyCard(
+      borderRadius: 16,
+      color: Colors.white,
+      padding: const EdgeInsets.symmetric(vertical: 16),
       child: Column(
         children: [
           Text(
             value,
-            style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w900),
+            style: const TextStyle(
+              fontSize: 20,
+              fontWeight: FontWeight.bold,
+              color: Color(0xFF111827),
+            ),
           ),
-          const SizedBox(height: 5),
+          const SizedBox(height: 4),
           Text(
             label,
             style: const TextStyle(
-              color: Colors.grey,
-              fontWeight: FontWeight.bold,
-              fontSize: 11,
+              color: Color(0xFF6B7280),
+              fontWeight: FontWeight.w500,
+              fontSize: 12,
             ),
           ),
         ],
@@ -292,80 +277,55 @@ class _ProfilePageState extends State<ProfilePage> {
     Color iconBg, {
     required VoidCallback onTap,
   }) {
-    return GestureDetector(
+    return CrazyCard(
       onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.all(18),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(25),
-          border: Border.all(width: 3, color: Colors.black),
-          boxShadow: const [
-            BoxShadow(offset: Offset(4, 4), color: Colors.black),
-          ],
-        ),
-        child: Row(
-          children: [
-            Container(
-              padding: const EdgeInsets.all(10),
-              decoration: BoxDecoration(
-                color: iconBg,
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(width: 2, color: Colors.black),
-              ),
-              child: Icon(icon, size: 22, color: Colors.black),
+      borderRadius: 16,
+      color: Colors.white,
+      padding: const EdgeInsets.all(12),
+      child: Row(
+        children: [
+          Container(
+            padding: const EdgeInsets.all(10),
+            decoration: BoxDecoration(
+              color: iconBg,
+              borderRadius: BorderRadius.circular(12),
             ),
-            const SizedBox(width: 15),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
+            child: Icon(icon, size: 22, color: Colors.black87),
+          ),
+          const SizedBox(width: 16),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w600,
+                    fontSize: 16,
+                    color: Color(0xFF111827),
+                  ),
+                ),
+                if (subtitle.isNotEmpty)
                   Text(
-                    title,
+                    subtitle,
                     style: const TextStyle(
-                      fontWeight: FontWeight.w900,
-                      fontSize: 16,
+                      color: Color(0xFF9CA3AF),
+                      fontSize: 12,
+                      fontWeight: FontWeight.w400,
                     ),
                   ),
-                  if (subtitle.isNotEmpty)
-                    Text(
-                      subtitle,
-                      style: const TextStyle(
-                        color: Colors.grey,
-                        fontSize: 12,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                ],
-              ),
+              ],
             ),
-            const Icon(Icons.arrow_forward_ios, size: 16, color: Colors.grey),
-          ],
-        ),
+          ),
+          const Icon(
+            Icons.arrow_forward_ios,
+            size: 14,
+            color: Color(0xFFD1D5DB),
+          ),
+        ],
       ),
     );
   }
 
-  Widget _buildSquareBtn(
-    IconData icon,
-    VoidCallback onTap, {
-    Color bgColor = Colors.white,
-    Color iconColor = Colors.black,
-  }) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.all(10),
-        decoration: BoxDecoration(
-          color: bgColor,
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(width: 2.5, color: Colors.black),
-          boxShadow: const [
-            BoxShadow(offset: Offset(2, 2), color: Colors.black),
-          ],
-        ),
-        child: Icon(icon, size: 22, color: iconColor),
-      ),
-    );
-  }
+  // Remove unused _buildSquareBtn
 }

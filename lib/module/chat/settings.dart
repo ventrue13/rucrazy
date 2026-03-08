@@ -267,9 +267,7 @@ class _ChatSettingsPageState extends State<ChatSettingsPage> {
                       _buildActionTile(
                         label: "查看用户资料",
                         trailingText: widget.targetName,
-                        onTap: () async {
-                          // TODO: open a profile viewer if you have one
-                        },
+                        onTap: () {},
                       ),
                       const Divider(
                         height: 1,

@@ -1,11 +1,12 @@
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart'; // 需要在 pubspec.yaml 中添加 intl 依赖
+import 'package:intl/intl.dart';
 import 'package:flutter/services.dart';
-// 'post.dart' is used by other treehole modules; keep import when needed.
+import '../../widgets/crazy_ui.dart';
 import '../bottle/bottle.dart';
 import 'detail.dart';
-
-import '../../data.dart';
+import '../../services/auth.dart';
+import '../../services/social.dart';
+// import '../../services/post.dart';
 
 class TreeholeContent extends StatefulWidget {
   const TreeholeContent({super.key});
@@ -84,18 +85,15 @@ class TreeholeContentState extends State<TreeholeContent> {
 
     if (ok != true) return;
 
-    try {
-      if (!mounted) return;
-      await supabase.from('reports').insert({
-        'reporter_id': reporterId,
-        'target_type': targetType,
-        'target_id': targetId,
-        'reason': selected,
-        'details': detailsCtrl.text.trim(),
-        'status': 'open',
-        'created_at': DateTime.now().toIso8601String(),
-      });
-      // If we just reported a post that's in the current list, mark it locally
+    final success = await SocialService.reportContent(
+      reporterId: reporterId,
+      targetType: targetType,
+      targetId: targetId,
+      reason: selected,
+      details: detailsCtrl.text,
+    );
+
+    if (success) {
       if (!mounted) return;
       setState(() {
         for (var p in _posts) {
@@ -107,8 +105,7 @@ class TreeholeContentState extends State<TreeholeContent> {
       ScaffoldMessenger.of(
         context,
       ).showSnackBar(const SnackBar(content: Text('已收到举报，我们会尽快处理')));
-    } catch (e) {
-      debugPrint('report failed: $e');
+    } else {
       if (mounted) {
         ScaffoldMessenger.of(
           context,
@@ -165,132 +162,76 @@ class TreeholeContentState extends State<TreeholeContent> {
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
-        backgroundColor: const Color(0xFFFDFDF0),
+        backgroundColor: Colors.white,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(30),
-          side: const BorderSide(width: 4, color: Colors.black),
+          borderRadius: BorderRadius.circular(24),
         ),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Container(
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                border: Border.all(width: 3, color: Colors.black),
-              ),
-              child: CircleAvatar(
-                radius: 40,
-                backgroundImage: profile['avatar_url'] != null
-                    ? NetworkImage(profile['avatar_url'])
-                    : null,
-                child: profile['avatar_url'] == null
-                    ? const Icon(Icons.person, size: 40)
-                    : null,
-              ),
+            CrazyAvatar(
+              avatarUrl: profile['avatar_url'],
+              fallbackText: profile['username'],
+              size: 80,
             ),
-            const SizedBox(height: 15),
+            const SizedBox(height: 16),
             Text(
               profile['username'] ?? "神秘路人",
-              style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900),
+              style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w600),
             ),
             const SizedBox(height: 8),
             Text(
               profile['bio'] ?? "这个家伙很懒...",
+              textAlign: TextAlign.center,
               style: const TextStyle(
                 color: Colors.grey,
-                fontWeight: FontWeight.bold,
+                fontSize: 14,
               ),
             ),
-            const SizedBox(height: 25),
+            const SizedBox(height: 24),
             Builder(
               builder: (context) {
                 final receiverId = profile['id']?.toString();
                 final alreadySent =
                     receiverId != null &&
                     _sentFriendRequests[receiverId] == true;
-                return GestureDetector(
+                return CrazyButton(
                   onTap: alreadySent
-                      ? null
+                      ? () {}
                       : () async {
                           final myId = supabase.auth.currentUser?.id;
                           if (myId == null) return;
                           final receiver = profile['id']?.toString();
-                          if (myId == receiver) {
-                            Navigator.pop(context);
-                            if (mounted) {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(content: Text("不能添加自己为好友")),
-                              );
-                            }
-                            return;
-                          }
+                          if (receiver == null) return;
+
                           Navigator.pop(context); // close profile dialog
-                          // Capture messenger to avoid using BuildContext across async gaps
                           final messenger = ScaffoldMessenger.of(context);
                           messenger.showSnackBar(
                             const SnackBar(content: Text("发送中...")),
                           );
-                          try {
-                            if (receiver == null) return;
-                            final existing = await supabase
-                                .from('friend_requests')
-                                .select()
-                                .match({
-                                  'sender_id': myId,
-                                  'receiver_id': receiver,
-                                })
-                                .maybeSingle();
-                            if (existing != null &&
-                                existing['status'] == 'pending') {
-                              messenger.showSnackBar(
-                                const SnackBar(content: Text("请求已发送，等待对方处理")),
-                              );
-                              setState(() {
-                                _sentFriendRequests[receiver] = true;
-                              });
-                              return;
-                            }
-                            await supabase.from('friend_requests').insert({
-                              'sender_id': myId,
-                              'receiver_id': receiver,
-                              'status': 'pending',
-                              'created_at': DateTime.now().toIso8601String(),
-                            });
-                            setState(() {
+
+                          final result = await SocialService.sendFriendRequest(
+                            senderId: myId,
+                            receiverId: receiver,
+                          );
+
+                          setState(() {
+                            if (result != "发送失败，请稍后重试") {
                               _sentFriendRequests[receiver] = true;
-                            });
-                            messenger.showSnackBar(
-                              const SnackBar(content: Text("好友请求已发送")),
-                            );
-                          } catch (e) {
-                            debugPrint("send friend request failed: $e");
-                            // if (mounted) {
-                            //   ScaffoldMessenger.of(context).showSnackBar(
-                            //     const SnackBar(content: Text("发送失败，请稍后重试")),
-                            //   );
-                            // }
-                          }
+                            }
+                          });
+                          messenger.showSnackBar(
+                            SnackBar(content: Text(result)),
+                          );
                         },
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 25,
-                      vertical: 12,
-                    ),
-                    decoration: BoxDecoration(
-                      color: Colors.black,
-                      borderRadius: BorderRadius.circular(15),
-                      boxShadow: const [
-                        BoxShadow(
-                          offset: Offset(4, 4),
-                          color: Colors.blueAccent,
-                        ),
-                      ],
-                    ),
+                  color: alreadySent ? Colors.grey.shade200 : Colors.black,
+                  padding: 14,
+                  child: Center(
                     child: Text(
                       alreadySent ? '已发送' : '添加好友',
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontWeight: FontWeight.w900,
+                      style: TextStyle(
+                        color: alreadySent ? Colors.grey : Colors.white,
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
                   ),
@@ -321,9 +262,10 @@ class TreeholeContentState extends State<TreeholeContent> {
             children: [
               const Text(
                 "评论区 💬",
-                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900),
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
               ),
-              const Divider(height: 30),
+              const SizedBox(height: 16),
+              const Divider(height: 1),
               Expanded(
                 child: FutureBuilder(
                   future: supabase
@@ -343,24 +285,33 @@ class TreeholeContentState extends State<TreeholeContent> {
                         final bool cAnon = comment['is_anonymous'] ?? true;
                         final cAuthor = comment['profiles'];
                         return ListTile(
+                          contentPadding: const EdgeInsets.symmetric(vertical: 8),
                           leading: GestureDetector(
                             onTap: cAnon
                                 ? null
                                 : () => _showUserProfile(cAuthor),
-                            child: CircleAvatar(
-                              backgroundImage:
-                                  (!cAnon && cAuthor?['avatar_url'] != null)
-                                  ? NetworkImage(cAuthor['avatar_url'])
-                                  : null,
-                              child: cAnon ? const Text("👤") : null,
+                            child: CrazyAvatar(
+                              avatarUrl: !cAnon ? (cAuthor != null ? cAuthor['avatar_url'] : null) : null,
+                              fallbackText: cAnon ? "👤" : (cAuthor != null ? cAuthor['username'] : null),
+                              size: 40,
                             ),
                           ),
                           title: Text(
                             cAnon ? "神秘路人" : (cAuthor?['username'] ?? "路人"),
-                            style: const TextStyle(fontWeight: FontWeight.bold),
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w600,
+                              fontSize: 14,
+                            ),
                           ),
-                          subtitle: Text(comment['content']),
+                          subtitle: Padding(
+                            padding: const EdgeInsets.only(top: 4.0),
+                            child: Text(
+                              comment['content'],
+                              style: const TextStyle(fontSize: 14, color: Colors.black87),
+                            ),
+                          ),
                           trailing: PopupMenuButton<String>(
+                            icon: const Icon(Icons.more_horiz, size: 20),
                             onSelected: (v) {
                               if (v == 'report') {
                                 _showReportDialog(
@@ -447,10 +398,19 @@ class TreeholeContentState extends State<TreeholeContent> {
         if (author['birthday'] != null) {
           final bd = DateTime.parse(author['birthday'].toString());
           final now = DateTime.now();
-          age = now.year - bd.year - ((now.month < bd.month || (now.month == bd.month && now.day < bd.day)) ? 1 : 0);
+          age =
+              now.year -
+              bd.year -
+              ((now.month < bd.month ||
+                      (now.month == bd.month && now.day < bd.day))
+                  ? 1
+                  : 0);
         }
       } catch (_) {}
-      tagLabel = ((genderSymbol.isNotEmpty ? '$genderSymbol ' : '') + (age != null ? age.toString() : '')).trim();
+      tagLabel =
+          ((genderSymbol.isNotEmpty ? '$genderSymbol ' : '') +
+                  (age != null ? age.toString() : ''))
+              .trim();
       if (tagLabel == '') tagLabel = null;
     }
 
@@ -462,17 +422,9 @@ class TreeholeContentState extends State<TreeholeContent> {
           MaterialPageRoute(builder: (context) => PostDetailPage(post: post)),
         );
       },
-      child: Container(
-        margin: const EdgeInsets.only(bottom: 25),
+      child: CrazyCard(
+        margin: const EdgeInsets.only(bottom: 20),
         padding: const EdgeInsets.all(20),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(30),
-          border: Border.all(width: 3.5, color: Colors.black),
-          boxShadow: const [
-            BoxShadow(offset: Offset(8, 8), color: Colors.black),
-          ],
-        ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -480,19 +432,10 @@ class TreeholeContentState extends State<TreeholeContent> {
               children: [
                 GestureDetector(
                   onTap: isAnon ? null : () => _showUserProfile(author),
-                  child: Container(
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      border: Border.all(width: 2, color: Colors.black),
-                    ),
-                    child: CircleAvatar(
-                      radius: 18,
-                      backgroundImage:
-                          (!isAnon && author?['avatar_url'] != null)
-                          ? NetworkImage(author['avatar_url'])
-                          : null,
-                      child: isAnon ? const Text("👤") : null,
-                    ),
+                  child: CrazyAvatar(
+                    avatarUrl: !isAnon ? (author != null ? author['avatar_url'] : null) : null,
+                    fallbackText: isAnon ? "👤" : (author != null ? author['username'] : null),
+                    size: 40,
                   ),
                 ),
                 const SizedBox(width: 12),
@@ -502,7 +445,7 @@ class TreeholeContentState extends State<TreeholeContent> {
                     Text(
                       isAnon ? "神秘路人" : (author?['username'] ?? "无名大侠"),
                       style: const TextStyle(
-                        fontWeight: FontWeight.w900,
+                        fontWeight: FontWeight.w600,
                         fontSize: 15,
                       ),
                     ),
@@ -511,38 +454,23 @@ class TreeholeContentState extends State<TreeholeContent> {
                       style: const TextStyle(
                         fontSize: 11,
                         color: Colors.grey,
-                        fontWeight: FontWeight.bold,
                       ),
                     ),
                   ],
                 ),
                 const Spacer(),
                 if (tagLabel != null)
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 4,
-                    ),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFDCFCE7),
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(width: 1.5, color: Colors.black),
-                    ),
-                    child: Text(
-                      tagLabel,
-                      style: const TextStyle(
-                        fontSize: 10,
-                        fontWeight: FontWeight.w900,
-                      ),
-                    ),
+                  CrazyBadge(
+                    label: tagLabel,
+                    color: Colors.green,
                   ),
                 if (post['isReported'] == true)
-                  Padding(
-                    padding: const EdgeInsets.only(left: 8.0),
+                  const Padding(
+                    padding: EdgeInsets.only(left: 8.0),
                     child: Row(
-                      children: const [
+                      children: [
                         Icon(Icons.flag, color: Colors.orange, size: 14),
-                        SizedBox(width: 6),
+                        SizedBox(width: 4),
                         Text(
                           '已举报',
                           style: TextStyle(fontSize: 12, color: Colors.orange),
@@ -552,13 +480,14 @@ class TreeholeContentState extends State<TreeholeContent> {
                   ),
               ],
             ),
-            const SizedBox(height: 15),
+            const SizedBox(height: 16),
             Text(
               post['content'] ?? "",
               style: const TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.bold,
-                height: 1.6,
+                fontSize: 17,
+                fontWeight: FontWeight.w500,
+                height: 1.5,
+                color: Colors.black87,
               ),
             ),
             const SizedBox(height: 20),
@@ -585,7 +514,7 @@ class TreeholeContentState extends State<TreeholeContent> {
           children: [
             Text(
               "蛐蛐 🦗",
-              style: TextStyle(fontSize: 24, fontWeight: FontWeight.w900),
+              style: TextStyle(fontSize: 24, fontWeight: FontWeight.w600),
             ),
             SizedBox(height: 4),
             Divider(height: 4, thickness: 4, color: Colors.blueAccent),
@@ -615,26 +544,23 @@ class TreeholeContentState extends State<TreeholeContent> {
           bool isSelected = selectedFilter == filter;
           return Padding(
             padding: const EdgeInsets.only(right: 12),
-            child: GestureDetector(
+            child: CrazyButton(
               onTap: () {
                 setState(() => selectedFilter = filter);
                 _fetchPosts();
               },
+              color: isSelected ? Colors.black : Colors.grey.shade100,
+              padding: 0,
               child: Container(
                 padding: const EdgeInsets.symmetric(
                   horizontal: 20,
                   vertical: 10,
                 ),
-                decoration: BoxDecoration(
-                  color: isSelected ? Colors.black : Colors.white,
-                  borderRadius: BorderRadius.circular(25),
-                  border: Border.all(width: 2.5, color: Colors.black),
-                ),
                 child: Text(
                   filter,
                   style: TextStyle(
                     color: isSelected ? Colors.white : Colors.black,
-                    fontWeight: FontWeight.bold,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
               ),
@@ -716,21 +642,15 @@ class TreeholeContentState extends State<TreeholeContent> {
   Widget _buildSquareBtn(
     IconData icon,
     VoidCallback onTap, {
-    Color bgColor = Colors.white,
+    Color bgColor = const Color(0xFFF3F4F6),
     Color iconColor = Colors.black,
   }) {
-    return GestureDetector(
+    return CrazyIconButton(
+      icon: icon,
       onTap: onTap,
-      child: Container(
-        width: 48,
-        height: 48,
-        decoration: BoxDecoration(
-          color: bgColor,
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(width: 2.5, color: Colors.black),
-        ),
-        child: Icon(icon, size: 20, color: iconColor),
-      ),
+      bgColor: bgColor,
+      iconColor: iconColor,
+      size: 20,
     );
   }
 

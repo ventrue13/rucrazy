@@ -1,7 +1,7 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
-import '../../data.dart';
+import '../../services/auth.dart';
 
 class PostPage extends StatefulWidget {
   const PostPage({super.key});
@@ -94,16 +94,16 @@ class _PostPageState extends State<PostPage> {
         imageUrls = await _uploadImages();
       }
 
-        // ququ_posts schema uses `images` column (text array). Use that.
-        await supabase.from('ququ_posts').insert({
-          'user_id': userId,
-          'content': content,
-          'tag': selectedTag,
-          'is_anonymous': isAnonymous,
-          'images': imageUrls.isEmpty ? null : imageUrls,
-          'like_count': 0,
-          'comment_count': 0,
-        });
+      // ququ_posts schema uses `images` column (text array). Use that.
+      await supabase.from('ququ_posts').insert({
+        'user_id': userId,
+        'content': content,
+        'tag': selectedTag,
+        'is_anonymous': isAnonymous,
+        'images': imageUrls.isEmpty ? null : imageUrls,
+        'like_count': 0,
+        'comment_count': 0,
+      });
 
       if (mounted) Navigator.pop(context);
     } catch (e) {

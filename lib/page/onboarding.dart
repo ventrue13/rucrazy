@@ -6,16 +6,16 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
 import '../utils/zodiac.dart';
-import '../data.dart';
+import '../services/auth.dart';
 
-class ProfileOnboardingPage extends StatefulWidget {
-  const ProfileOnboardingPage({super.key});
+class OnboardingPage extends StatefulWidget {
+  const OnboardingPage({super.key});
 
   @override
-  State<ProfileOnboardingPage> createState() => _ProfileOnboardingPageState();
+  State<OnboardingPage> createState() => _OnboardingPageState();
 }
 
-class _ProfileOnboardingPageState extends State<ProfileOnboardingPage> {
+class _OnboardingPageState extends State<OnboardingPage> {
   final _formKey = GlobalKey<FormState>();
   final _usernameController = TextEditingController();
   File? _avatarFile;

@@ -1,0 +1,77 @@
+import 'package:flutter/material.dart';
+import 'auth.dart';
+
+class SocialService {
+  /// Submit a report for a post or comment.
+  static Future<bool> reportContent({
+    required String reporterId,
+    required String targetType,
+    required String targetId,
+    required String reason,
+    String? details,
+  }) async {
+    try {
+      await supabase.from('reports').insert({
+        'reporter_id': reporterId,
+        'target_type': targetType,
+        'target_id': targetId,
+        'reason': reason,
+        'details': details?.trim(),
+        'status': 'open',
+        'created_at': DateTime.now().toIso8601String(),
+      });
+      return true;
+    } catch (e) {
+      debugPrint('Report failed: $e');
+      return false;
+    }
+  }
+
+  /// Send a friend request to [receiverId].
+  static Future<String> sendFriendRequest({
+    required String senderId,
+    required String receiverId,
+  }) async {
+    if (senderId == receiverId) return "不能添加自己为好友";
+
+    try {
+      final existing = await supabase
+          .from('friend_requests')
+          .select()
+          .match({
+            'sender_id': senderId,
+            'receiver_id': receiverId,
+          })
+          .maybeSingle();
+
+      if (existing != null && existing['status'] == 'pending') {
+        return "请求已发送，等待对方处理";
+      }
+
+      await supabase.from('friend_requests').insert({
+        'sender_id': senderId,
+        'receiver_id': receiverId,
+        'status': 'pending',
+        'created_at': DateTime.now().toIso8601String(),
+      });
+      return "好友请求已发送";
+    } catch (e) {
+      debugPrint("Send friend request failed: $e");
+      return "发送失败，请稍后重试";
+    }
+  }
+
+  /// Check if a friend request is already sent.
+  static Future<bool> hasSentRequest(String senderId, String receiverId) async {
+    try {
+      final res = await supabase
+          .from('friend_requests')
+          .select('id')
+          .match({'sender_id': senderId, 'receiver_id': receiverId})
+          .maybeSingle();
+      return res != null;
+    } catch (_) {
+      return false;
+    }
+  }
+}

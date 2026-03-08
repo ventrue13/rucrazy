@@ -64,7 +64,7 @@ class _FortunePageState extends State<FortunePage> {
                 "赛博运势 🔮",
                 style: TextStyle(
                   fontSize: 24,
-                  fontWeight: FontWeight.w900,
+                  fontWeight: FontWeight.w600,
                   fontStyle: FontStyle.italic,
                 ),
               ),
@@ -108,7 +108,7 @@ class _FortunePageState extends State<FortunePage> {
                   tag,
                   style: TextStyle(
                     color: isSelected ? Colors.white : Colors.black,
-                    fontWeight: FontWeight.w900,
+                    fontWeight: FontWeight.w600,
                     fontSize: 14,
                   ),
                 ),
@@ -242,7 +242,7 @@ class _FortunePageState extends State<FortunePage> {
           SizedBox(height: 10),
           Text(
             "霸总音：听着，今天你只管发呆，天塌下来我顶着。",
-            style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14),
+            style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
           ),
         ],
       ),

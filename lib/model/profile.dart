@@ -1,4 +1,4 @@
-import '../data.dart';
+import '../services/auth.dart';
 import 'package:intl/intl.dart' show DateFormat;
 
 Future<void> updateCrazyStats(int value, String text) async {

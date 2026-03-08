@@ -1,9 +1,10 @@
-// import 'dart:math'; (unused now)
 import 'package:flutter/material.dart';
 
 import '../module/chat/bot.dart';
 import '../module/chat/conversation.dart';
-import '../data.dart';
+import '../services/auth.dart';
+import '../services/chat.dart';
+import '../widgets/crazy_ui.dart';
 
 class ChatPage extends StatefulWidget {
   final String initialActiveTab;
@@ -101,13 +102,8 @@ class ChatPageState extends State<ChatPage>
     final myId = supabase.auth.currentUser?.id;
     if (myId == null) return const SizedBox();
 
-    final participantsStream = supabase
-        .from('conversation_participants')
-        .stream(primaryKey: ['conversation_id', 'user_id'])
-        .eq('user_id', myId);
-
     return StreamBuilder<List<Map<String, dynamic>>>(
-      stream: participantsStream,
+      stream: ChatService.getParticipantsStream(myId),
       builder: (context, pSnap) {
         if (!pSnap.hasData) {
           return const Center(
@@ -128,13 +124,15 @@ class ChatPageState extends State<ChatPage>
                   msg: "今天情绪也很稳定呢...",
                   time: "刚刚",
                   avatar: "🐹",
-                  onTap: () => Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (context) =>
-                          const ChatBotPage(name: "卡皮巴拉", avatar: "🐹"),
-                    ),
-                  ),
+                  onTap:
+                      () => Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder:
+                              (context) =>
+                                  const ChatBotPage(name: "卡皮巴拉", avatar: "🐹"),
+                        ),
+                      ),
                 ),
               ],
             );
@@ -142,26 +140,14 @@ class ChatPageState extends State<ChatPage>
           return _buildEmptyState();
         }
 
-        final convIds = participants
-            .map((p) => p['conversation_id'] as String)
-            .toList();
-
-        final convStream = supabase
-            .from('conversations')
-            .stream(primaryKey: ['id'])
-            .order('updated_at', ascending: false)
-            .map(
-              (data) => data
-                  .where(
-                    (c) =>
-                        convIds.contains(c['id']) &&
-                        (c['type'] ?? 'private') == type,
-                  )
-                  .toList(),
-            );
+        final convIds =
+            participants.map((p) => p['conversation_id'] as String).toList();
 
         return StreamBuilder<List<Map<String, dynamic>>>(
-          stream: convStream,
+          stream: ChatService.getConversationsStream(
+            conversationIds: convIds,
+            type: type,
+          ),
           builder: (context, cSnap) {
             if (!cSnap.hasData) {
               return const Center(
@@ -179,32 +165,41 @@ class ChatPageState extends State<ChatPage>
                     msg: "今天情绪也很稳定呢...",
                     time: "刚刚",
                     avatar: "🐹",
-                    onTap: () => Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (context) =>
-                            const ChatBotPage(name: "卡皮巴拉", avatar: "🐹"),
-                      ),
-                    ),
+                    onTap:
+                        () => Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder:
+                                (context) => const ChatBotPage(
+                                  name: "卡皮巴拉",
+                                  avatar: "🐹",
+                                ),
+                          ),
+                        ),
                   ),
                 ],
               );
             }
             // We need to fetch other participants' profiles to display real names/avatars
             return FutureBuilder<Map<String, Map<String, dynamic>>>(
-              future: _fetchProfilesForConversations(convs, participants, myId),
+              future: ChatService.fetchProfilesForConversations(
+                convs,
+                participants,
+                myId,
+              ),
               builder: (context, profSnap) {
                 final profileMap = profSnap.data ?? {};
 
                 return ListView.separated(
                   padding: const EdgeInsets.symmetric(vertical: 10),
                   itemCount: convs.length,
-                  separatorBuilder: (context, index) => const Divider(
-                    height: 1,
-                    indent: 80, // 头像宽度后的偏移
-                    endIndent: 16,
-                    color: Color(0xFFF0F0F0),
-                  ),
+                  separatorBuilder:
+                      (context, index) => const Divider(
+                        height: 1,
+                        indent: 80, // 头像宽度后的偏移
+                        endIndent: 16,
+                        color: Color(0xFFF0F0F0),
+                      ),
                   itemBuilder: (context, index) {
                     final item = convs[index];
                     final pData = participants.firstWhere(
@@ -230,9 +225,10 @@ class ChatPageState extends State<ChatPage>
                     }
 
                     final lastMsg = (item['last_message'] ?? '暂无消息') as String;
-                    final time = item['updated_at'] != null
-                        ? _formatTime(DateTime.parse(item['updated_at']))
-                        : '';
+                    final time =
+                        item['updated_at'] != null
+                            ? _formatTime(DateTime.parse(item['updated_at']))
+                            : '';
 
                     return _buildChatItem(
                       name: displayName,
@@ -246,11 +242,12 @@ class ChatPageState extends State<ChatPage>
                         Navigator.push(
                           context,
                           MaterialPageRoute(
-                            builder: (context) => ConversationPage(
-                              name: displayName,
-                              avatar: displayAvatar,
-                              conversationId: convId,
-                            ),
+                            builder:
+                                (context) => ConversationPage(
+                                  name: displayName,
+                                  avatar: displayAvatar,
+                                  conversationId: convId,
+                                ),
                           ),
                         );
                       },
@@ -263,69 +260,6 @@ class ChatPageState extends State<ChatPage>
         );
       },
     );
-  }
-
-  /// Fetch other participants' profiles for given conversations.
-  /// Returns a map of conversation_id -> profile map (other participant)
-  Future<Map<String, Map<String, dynamic>>> _fetchProfilesForConversations(
-    List<Map<String, dynamic>> convs,
-    List<Map<String, dynamic>> participants,
-    String myId,
-  ) async {
-    try {
-      final convIds = convs.map((c) => c['id'] as String).toList();
-      if (convIds.isEmpty) return {};
-
-      // fetch participants in these conversations excluding current user
-      final idsQuoted = convIds.map((e) => '"$e"').join(',');
-      final cpResp = await supabase
-          .from('conversation_participants')
-          .select('conversation_id,user_id')
-          .filter('conversation_id', 'in', '($idsQuoted)')
-          .neq('user_id', myId);
-
-      final List cpRows = List<Map<String, dynamic>>.from(
-        cpResp as List<dynamic>,
-      );
-      final Map<String, String> convToOtherUser = {};
-      final Set<String> userIds = {};
-
-      for (final row in cpRows) {
-        final convId = row['conversation_id'] as String;
-        final userId = row['user_id'] as String;
-        convToOtherUser[convId] = userId;
-        userIds.add(userId);
-      }
-
-      if (userIds.isEmpty) return {};
-
-      // fetch profiles
-      final uidList = userIds.map((e) => '"$e"').join(',');
-      final profResp = await supabase
-          .from('profiles')
-          .select('id,username,avatar_url,gender,birthday')
-          .filter('id', 'in', '($uidList)');
-
-      final List profRows = List<Map<String, dynamic>>.from(
-        profResp as List<dynamic>,
-      );
-      final Map<String, Map<String, dynamic>> idToProfile = {};
-      for (final p in profRows) {
-        idToProfile[p['id'] as String] = Map<String, dynamic>.from(p as Map);
-      }
-
-      final Map<String, Map<String, dynamic>> convProfileMap = {};
-      convToOtherUser.forEach((convId, userId) {
-        if (idToProfile.containsKey(userId)) {
-          convProfileMap[convId] = idToProfile[userId]!;
-        }
-      });
-
-      return convProfileMap;
-    } catch (e) {
-      debugPrint('Failed to fetch profiles for convs: $e');
-      return {};
-    }
   }
 
   Widget _buildChatItem({
@@ -377,31 +311,38 @@ class ChatPageState extends State<ChatPage>
       }
     }
 
-    return InkWell(
+    return CrazyCard(
       onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // 左侧：头像及下方标签
-            Column(
+      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+      padding: const EdgeInsets.all(12),
+      borderRadius: 12,
+      color: Colors.white,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          // 左侧：头像
+          CrazyAvatar(
+            avatarUrl: avatar,
+            fallbackText: avatar,
+            size: 52,
+          ),
+          const SizedBox(width: 12),
+          // 中间：姓名与消息
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                CircleAvatar(
-                  radius: 28,
-                  backgroundColor: const Color(0xFFF5F5F5),
-                  backgroundImage: avatar.startsWith('http')
-                      ? NetworkImage(avatar)
-                      : null,
-                  child: !avatar.startsWith('http')
-                      ? Text(avatar, style: const TextStyle(fontSize: 24))
-                      : null,
-                ),
-                const SizedBox(height: 6),
-                // 胶囊标签栏 (显示真实性别/年龄)
                 Row(
-                  mainAxisSize: MainAxisSize.min,
                   children: [
+                    Text(
+                      name,
+                      style: const TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w600,
+                        color: Colors.black,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
                     if (genderIcon != null && age != null)
                       _buildTag(
                         "$genderIcon $age",
@@ -410,63 +351,47 @@ class ChatPageState extends State<ChatPage>
                       ),
                   ],
                 ),
-              ],
-            ),
-            const SizedBox(width: 16),
-            // 中间：姓名与消息
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const SizedBox(height: 4),
-                  Text(
-                    name,
-                    style: const TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.bold,
-                      color: Colors.black87,
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    msg,
-                    style: TextStyle(fontSize: 14, color: Colors.grey[500]),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ],
-              ),
-            ),
-            // 右侧：时间
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
                 const SizedBox(height: 4),
                 Text(
-                  time,
-                  style: TextStyle(fontSize: 12, color: Colors.grey[400]),
+                  msg,
+                  style: const TextStyle(
+                    fontSize: 14,
+                    color: Colors.black45,
+                    fontWeight: FontWeight.normal,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                 ),
               ],
             ),
-          ],
-        ),
+          ),
+          // 右侧：时间
+          Text(
+            time,
+            style: const TextStyle(
+              fontSize: 12,
+              color: Colors.black26,
+              fontWeight: FontWeight.normal,
+            ),
+          ),
+        ],
       ),
     );
   }
 
   Widget _buildTag(String text, Color bgColor, Color textColor) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
       decoration: BoxDecoration(
-        color: bgColor,
-        borderRadius: BorderRadius.circular(8),
+        color: bgColor.withValues(alpha: 0.15),
+        borderRadius: BorderRadius.circular(4),
       ),
       child: Text(
         text,
         style: TextStyle(
           fontSize: 10,
           color: textColor,
-          fontWeight: FontWeight.bold,
+          fontWeight: FontWeight.w600,
         ),
       ),
     );

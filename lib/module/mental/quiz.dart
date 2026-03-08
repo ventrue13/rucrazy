@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../../../data.dart';
+import '../../../services/auth.dart';
 import '../../../model/quiz.dart';
 
 enum QuizType { mentalFatigue, fishAdaptability }
@@ -177,7 +177,7 @@ class _QuizPageState extends State<QuizPage> {
               title,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900),
+              style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w600),
             ),
           ),
         ],
@@ -232,7 +232,7 @@ class _QuizPageState extends State<QuizPage> {
             textAlign: TextAlign.center,
             style: const TextStyle(
               fontSize: 22,
-              fontWeight: FontWeight.w900,
+              fontWeight: FontWeight.w600,
               height: 1.5,
             ),
           ),
@@ -278,7 +278,7 @@ class _QuizPageState extends State<QuizPage> {
         alignment: Alignment.center,
         child: Text(
           _currentIndex == _quizSet!.questionCount - 1 ? "完成测评" : "下一题",
-          style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900),
+          style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w600),
         ),
       ),
     );

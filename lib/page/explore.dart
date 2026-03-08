@@ -4,9 +4,11 @@ import '../module/counseling/counseling.dart';
 import '../module/meditation.dart';
 import '../module/pets/pets.dart';
 import '../module/mental/assessment.dart';
+import '../widgets/crazy_ui.dart';
 
-class HealingSpacePage extends StatelessWidget {
-  const HealingSpacePage({super.key});
+
+class ExplorePage extends StatelessWidget {
+  const ExplorePage({super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -114,17 +116,20 @@ class HealingSpacePage extends StatelessWidget {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new, size: 20),
-          onPressed: () => Navigator.pop(context),
+        CrazyIconButton(
+          icon: Icons.arrow_back_ios_new,
+          onTap: () => Navigator.pop(context),
+          size: 20,
         ),
-        IconButton(
-          icon: const Icon(Icons.history_toggle_off_rounded, size: 24),
-          onPressed: () {},
+        CrazyIconButton(
+          icon: Icons.history_toggle_off_rounded,
+          onTap: () {},
+          size: 24,
         ),
       ],
     );
   }
+
 
   // 标题组件：改为图片中的“年度目标”风格
   Widget _buildHeader() {
@@ -185,69 +190,52 @@ class HealingSpacePage extends StatelessWidget {
     required Color iconColor,
     required VoidCallback onTap,
   }) {
-    return GestureDetector(
+    return CrazyCard(
       onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(24), // 更圆润的角
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.04),
-              blurRadius: 15,
-              offset: const Offset(0, 8),
+      padding: const EdgeInsets.all(20),
+      borderRadius: 24,
+      color: Colors.white,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            title,
+            style: const TextStyle(
+              fontSize: 18,
+              fontWeight: FontWeight.w600,
+              color: Color(0xFF1F2937),
             ),
-          ],
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              title,
-              style: const TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.bold,
-                color: Color(0xFF333333),
-              ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            desc,
+            style: const TextStyle(
+              fontSize: 11,
+              color: Colors.black38,
+              fontWeight: FontWeight.w500,
             ),
-            const SizedBox(height: 4),
-            Text(
-              desc,
-              style: TextStyle(fontSize: 11, color: Colors.grey.shade400),
-            ),
-            const Spacer(),
-            Center(
-              child: Container(
-                width: 80,
-                height: 80,
-                decoration: BoxDecoration(
-                  color: iconColor,
-                  shape: BoxShape.circle, // 改为圆形背景更符合柔和风格
-                ),
-                alignment: Alignment.center,
-                child: Text(emoji, style: const TextStyle(fontSize: 40)),
-              ),
-            ),
-            const Spacer(),
-            // 模仿图片底部的“点击目标”标签
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+          ),
+          const Spacer(),
+          Center(
+            child: Container(
+              width: 72,
+              height: 72,
               decoration: BoxDecoration(
-                color: const Color(0xFFFFF8E1),
-                borderRadius: BorderRadius.circular(6),
+                color: iconColor,
+                shape: BoxShape.circle,
               ),
-              child: const Text(
-                "进入空间",
-                style: TextStyle(
-                  color: Color(0xFFFBC02D),
-                  fontSize: 10,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
+              alignment: Alignment.center,
+              child: Text(emoji, style: const TextStyle(fontSize: 36)),
             ),
-          ],
-        ),
+          ),
+          const Spacer(),
+          // 模仿图片底部的“点击目标”标签
+          CrazyBadge(
+            label: "进入空间",
+            color: const Color(0xFFD97706),
+            fontSize: 10,
+          ),
+        ],
       ),
     );
   }
@@ -258,22 +246,18 @@ class HealingSpacePage extends StatelessWidget {
       decoration: BoxDecoration(
         color: Colors.white.withValues(alpha: 0.5),
         borderRadius: BorderRadius.circular(24),
-        border: Border.all(
-          width: 1.5,
-          color: Colors.grey.shade200,
-          style: BorderStyle.solid,
-        ),
       ),
       child: Center(
         child: Text(
           "敬请期待",
           style: TextStyle(
-            fontSize: 16,
-            fontWeight: FontWeight.w600,
-            color: Colors.grey.shade300,
+            fontSize: 15,
+            fontWeight: FontWeight.w500,
+            color: Colors.black12,
           ),
         ),
       ),
     );
   }
+
 }

@@ -4,6 +4,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../model/chat.dart';
 import '../treehole/detail.dart';
+import '../../widgets/crazy_ui.dart';
 
 /// 抽象基类 Widget
 abstract class BaseChatPage extends StatefulWidget {
@@ -160,48 +161,46 @@ abstract class BaseChatPageState<T extends BaseChatPage> extends State<T> {
                 ),
               );
             },
-            child: Container(
-              width: MediaQuery.of(context).size.width * 0.65,
+            child: CrazyCard(
+              color: const Color(0xFFF3F4F6),
               padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: const Color(0xFFF5F5F5),
-                borderRadius: BorderRadius.only(
-                  topLeft: const Radius.circular(20),
-                  topRight: const Radius.circular(20),
-                  bottomLeft: Radius.circular(isMe ? 20 : 4),
-                  bottomRight: Radius.circular(isMe ? 4 : 20),
+              child: SizedBox(
+                width: MediaQuery.of(context).size.width * 0.6,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        const Icon(
+                          Icons.link,
+                          size: 14,
+                          color: Colors.blue,
+                        ),
+                        const SizedBox(width: 6),
+                        Text(
+                          "树洞分享",
+                          style: TextStyle(color: Colors.grey[600], fontSize: 12),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    Text(
+                      "“ $postContent ”",
+                      maxLines: 3,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 14,
+                        height: 1.5,
+                        color: Colors.black87,
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    Text(
+                      "来自: $authorName",
+                      style: const TextStyle(fontSize: 11, color: Colors.grey),
+                    ),
+                  ],
                 ),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      const Icon(
-                        Icons.link,
-                        size: 14,
-                        color: Colors.blueAccent,
-                      ),
-                      const SizedBox(width: 6),
-                      Text(
-                        "树洞分享",
-                        style: TextStyle(color: Colors.grey[600], fontSize: 12),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    "“ $postContent ”",
-                    maxLines: 3,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 15, height: 1.4),
-                  ),
-                  const SizedBox(height: 12),
-                  Text(
-                    "来自: $authorName",
-                    style: const TextStyle(fontSize: 11, color: Colors.grey),
-                  ),
-                ],
               ),
             ),
           ),
@@ -230,31 +229,32 @@ abstract class BaseChatPageState<T extends BaseChatPage> extends State<T> {
       elevation: 0,
       scrolledUnderElevation: 0,
       centerTitle: true,
-      leading: IconButton(
-        icon: const Icon(
-          Icons.arrow_back_ios_new,
-          color: Colors.black,
-          size: 20,
+      leading: Center(
+        child: CrazyIconButton(
+          icon: Icons.arrow_back_ios_new,
+          onTap: () => Navigator.pop(context),
+          size: 18,
         ),
-        onPressed: () => Navigator.pop(context),
       ),
       title: Text(
         getTitle(),
         style: const TextStyle(
           color: Colors.black,
-          fontWeight: FontWeight.bold,
-          fontSize: 18,
+          fontWeight: FontWeight.w600,
+          fontSize: 16,
         ),
       ),
       actions: [
-        IconButton(
-          icon: const Icon(Icons.more_horiz, color: Colors.black),
-          onPressed: onOpenSettings,
+        CrazyIconButton(
+          icon: Icons.more_horiz,
+          onTap: onOpenSettings,
+          size: 20,
         ),
+        const SizedBox(width: 16),
       ],
       bottom: PreferredSize(
         preferredSize: const Size.fromHeight(1.0),
-        child: Container(color: const Color(0xFFF0F0F0), height: 1.0),
+        child: Container(color: const Color(0xFFF3F4F6), height: 1.0),
       ),
     );
   }
@@ -286,18 +286,13 @@ abstract class BaseChatPageState<T extends BaseChatPage> extends State<T> {
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
               decoration: BoxDecoration(
-                color: isMe ? Colors.black : const Color(0xFFF5F5F5),
-                borderRadius: BorderRadius.only(
-                  topLeft: const Radius.circular(20),
-                  topRight: const Radius.circular(20),
-                  bottomLeft: Radius.circular(isMe ? 20 : 4),
-                  bottomRight: Radius.circular(isMe ? 4 : 20),
-                ),
+                color: isMe ? Colors.black : const Color(0xFFF3F4F6),
+                borderRadius: BorderRadius.circular(20),
               ),
               child: Text(
                 text,
                 style: TextStyle(
-                  fontSize: 16,
+                  fontSize: 15,
                   height: 1.4,
                   color: isMe ? Colors.white : Colors.black87,
                 ),
@@ -322,8 +317,6 @@ abstract class BaseChatPageState<T extends BaseChatPage> extends State<T> {
               )
             else
               _buildAvatar("👤"),
-          ] else ...[
-            if (isMe) _buildAvatar("👤"),
           ],
         ],
       ),
@@ -343,15 +336,10 @@ abstract class BaseChatPageState<T extends BaseChatPage> extends State<T> {
   }
 
   Widget _buildAvatar(String content) {
-    return CircleAvatar(
-      radius: 20,
-      backgroundColor: const Color(0xFFF0F0F0),
-      backgroundImage: content.startsWith('http')
-          ? NetworkImage(content)
-          : null,
-      child: !content.startsWith('http')
-          ? Text(content, style: const TextStyle(fontSize: 20))
-          : null,
+    return CrazyAvatar(
+      avatarUrl: content.startsWith('http') ? content : null,
+      fallbackText: !content.startsWith('http') ? content : null,
+      size: 40,
     );
   }
 
@@ -360,7 +348,7 @@ abstract class BaseChatPageState<T extends BaseChatPage> extends State<T> {
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 32), // 底部留出安全区
       decoration: const BoxDecoration(
         color: Colors.white,
-        border: Border(top: BorderSide(color: Color(0xFFF0F0F0), width: 1)),
+        border: Border(top: BorderSide(color: Color(0xFFF3F4F6), width: 1)),
       ),
       child: Row(
         children: [
@@ -369,7 +357,7 @@ abstract class BaseChatPageState<T extends BaseChatPage> extends State<T> {
               height: 48,
               padding: const EdgeInsets.symmetric(horizontal: 16),
               decoration: BoxDecoration(
-                color: const Color(0xFFF5F5F5),
+                color: const Color(0xFFF3F4F6),
                 borderRadius: BorderRadius.circular(24),
               ),
               child: TextField(
@@ -378,28 +366,19 @@ abstract class BaseChatPageState<T extends BaseChatPage> extends State<T> {
                 textInputAction: TextInputAction.send,
                 decoration: const InputDecoration(
                   hintText: "发消息...",
-                  hintStyle: TextStyle(color: Colors.grey, fontSize: 15),
+                  hintStyle: TextStyle(color: Colors.grey, fontSize: 14),
                   border: InputBorder.none,
                 ),
               ),
             ),
           ),
           const SizedBox(width: 12),
-          GestureDetector(
+          CrazyIconButton(
+            icon: Icons.arrow_upward,
             onTap: handleSendButton,
-            child: Container(
-              width: 40,
-              height: 40,
-              decoration: const BoxDecoration(
-                color: Colors.black,
-                shape: BoxShape.circle,
-              ),
-              child: const Icon(
-                Icons.arrow_upward,
-                color: Colors.white,
-                size: 20,
-              ),
-            ),
+            bgColor: Colors.black,
+            iconColor: Colors.white,
+            size: 20,
           ),
         ],
       ),

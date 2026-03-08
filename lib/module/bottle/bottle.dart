@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'dart:math' as math;
 
-import '../../data.dart'; // 确保路径正确
+import '../../services/bottle.dart';
+import '../../widgets/crazy_ui.dart';
 import 'detail.dart'; // 确保路径正确
+
 
 /// 漂流瓶交互状态枚举
 enum BottleInteraction {
@@ -57,32 +59,16 @@ class _BottlePageState extends State<BottlePage> with TickerProviderStateMixin {
 
   /// 获取历史记录 (新功能逻辑)
   Future<void> _fetchHistory() async {
-    final userId = supabase.auth.currentUser?.id;
-    if (userId == null) return;
-
     try {
-      // 查询我发布的瓶子
-      final published = await supabase
-          .from('drift_bottles')
-          .select()
-          .eq('sender_id', userId)
-          .order('created_at', ascending: false);
-
-      // 查询我捡到的瓶子
-      final picked = await supabase
-          .from('drift_bottles')
-          .select()
-          .eq('picked_by', userId)
-          .order('picked_at', ascending: false);
-
-      // 更新总数
-      final total = await supabase.from('drift_bottles').select('id').count();
+      final published = await BottleService.fetchMyPublishedBottles();
+      final picked = await BottleService.fetchMyPickedBottles();
+      final total = await BottleService.getTotalBottleCount();
 
       if (mounted) {
         setState(() {
-          myPublishedBottles = List<Map<String, dynamic>>.from(published);
-          myPickedBottles = List<Map<String, dynamic>>.from(picked);
-          totalBottles = total.count;
+          myPublishedBottles = published;
+          myPickedBottles = picked;
+          totalBottles = total;
         });
       }
     } catch (e) {
@@ -95,38 +81,15 @@ class _BottlePageState extends State<BottlePage> with TickerProviderStateMixin {
     setState(() => _currentStatus = BottleInteraction.fishing);
     _fishingController.repeat(); // 开始播放扩散动画循环
 
-    final userId = supabase.auth.currentUser?.id;
-
     try {
       await Future.delayed(const Duration(milliseconds: 1800));
-
-      // 寻找状态为 floating 的瓶子
-      final response = await supabase
-          .from('drift_bottles')
-          .select()
-          .eq('status', 'floating')
-          .neq('sender_id', userId as Object) // 不捞自己的
-          .limit(15);
-
-      final List bottles = response;
+      final selected = await BottleService.fishBottle();
 
       // 停止并重置动画
       _fishingController.stop();
       _fishingController.reset();
 
-      if (bottles.isNotEmpty) {
-        final selected = bottles[math.Random().nextInt(bottles.length)];
-
-        // 更新为已捡起状态
-        await supabase
-            .from('drift_bottles')
-            .update({
-              'status': 'picked',
-              'picked_by': userId,
-              'picked_at': DateTime.now().toIso8601String(),
-            })
-            .eq('id', selected['id']);
-
+      if (selected != null) {
         setState(() {
           currentBottle = selected;
           _currentStatus = BottleInteraction.caught;
@@ -153,15 +116,9 @@ class _BottlePageState extends State<BottlePage> with TickerProviderStateMixin {
   void _handleThrow() async {
     final content = _contentController.text.trim();
     if (content.isEmpty) return;
-    final userId = supabase.auth.currentUser?.id;
 
-    try {
-      await supabase.from('drift_bottles').insert({
-        'sender_id': userId,
-        'content': content,
-        'status': 'floating',
-      });
-
+    final success = await BottleService.throwBottle(content);
+    if (success) {
       _contentController.clear();
       setState(() => _currentStatus = BottleInteraction.idle);
       _fetchHistory();
@@ -170,12 +127,11 @@ class _BottlePageState extends State<BottlePage> with TickerProviderStateMixin {
           context,
         ).showSnackBar(const SnackBar(content: Text("瓶子带着你的秘密飘走了...")));
       }
-    } catch (e) {
-      debugPrint("扔瓶子失败: $e");
     }
   }
 
   // --- UI 构建 (恢复 bottle_old.dart 的样式结构) ---
+
 
   @override
   Widget build(BuildContext context) {
@@ -216,47 +172,49 @@ class _BottlePageState extends State<BottlePage> with TickerProviderStateMixin {
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          _buildSquareBtn(
-            Icons.arrow_back_ios_new,
-            () => Navigator.pop(context),
+          CrazyIconButton(
+            icon: Icons.arrow_back_ios_new,
+            onTap: () => Navigator.pop(context),
+            size: 20,
           ),
           const Text(
             "漂流瓶 🌊",
             style: TextStyle(
               fontSize: 20,
-              fontWeight: FontWeight.w900,
+              fontWeight: FontWeight.w600,
               fontStyle: FontStyle.italic,
             ),
           ),
-          _buildSquareBtn(isHistoryView ? Icons.waves : Icons.history, () {
-            setState(() {
-              isHistoryView = !isHistoryView;
-              // 切换视图时重置非关键状态
-              if (_currentStatus != BottleInteraction.fishing) {
-                _currentStatus = BottleInteraction.idle;
-              }
-            });
-          }, isPrimary: true),
+          CrazyIconButton(
+            icon: isHistoryView ? Icons.waves : Icons.history,
+            bgColor: isHistoryView ? const Color(0xFF3B82F6) : Colors.white,
+            iconColor: isHistoryView ? Colors.white : Colors.black,
+            onTap: () {
+              setState(() {
+                isHistoryView = !isHistoryView;
+                // 切换视图时重置非关键状态
+                if (_currentStatus != BottleInteraction.fishing) {
+                  _currentStatus = BottleInteraction.idle;
+                }
+              });
+            },
+            size: 20,
+          ),
         ],
       ),
     );
   }
 
+
   // 2. 统计面板 (旧版样式，对接新数据)
   Widget _buildStatsPanel() {
     return Align(
       alignment: Alignment.topRight,
-      child: Container(
+      child: CrazyCard(
         margin: const EdgeInsets.only(right: 20),
-        padding: const EdgeInsets.all(15),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(24),
-          border: Border.all(width: 4, color: Colors.black),
-          boxShadow: const [
-            BoxShadow(offset: Offset(4, 4), color: Colors.black),
-          ],
-        ),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        borderRadius: 16,
+        color: Colors.white,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.end,
           children: [
@@ -264,18 +222,19 @@ class _BottlePageState extends State<BottlePage> with TickerProviderStateMixin {
             _buildStatItem(
               "我的发布：",
               myPublishedBottles.length.toString(),
-              Colors.orange,
+              const Color(0xFFF97316),
             ),
             _buildStatItem(
               "已被捞起：",
               myPickedBottles.length.toString(),
-              Colors.green,
+              const Color(0xFF22C55E),
             ),
           ],
         ),
       ),
     );
   }
+
 
   // 3. 海洋主视图 (旧版样式，对接新状态)
   Widget _buildSeaView() {
@@ -297,24 +256,58 @@ class _BottlePageState extends State<BottlePage> with TickerProviderStateMixin {
             padding: const EdgeInsets.symmetric(horizontal: 40),
             child: Column(
               children: [
-                _buildLargeBtn(
-                  "开始垂钓",
-                  const Color(0xFF60A5FA),
-                  Icons.anchor,
-                  _handleFish,
+                CrazyButton(
+                  onTap: _handleFish,
+                  color: const Color(0xFF3B82F6),
+                  padding: 16,
+                  child: const Center(
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(Icons.anchor, color: Colors.white, size: 20),
+                        SizedBox(width: 10),
+                        Text(
+                          "开始垂钓",
+                          style: TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.w600,
+                            color: Colors.white,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
                 ),
-                const SizedBox(height: 20),
-                _buildLargeBtn(
-                  "投入瓶子",
-                  Colors.white,
-                  Icons.add,
-                  () => setState(
-                    () => _currentStatus = BottleInteraction.writing,
+                const SizedBox(height: 16),
+                CrazyButton(
+                  onTap:
+                      () => setState(
+                        () => _currentStatus = BottleInteraction.writing,
+                      ),
+                  color: Colors.white,
+                  padding: 16,
+                  child: const Center(
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(Icons.add, color: Colors.black54, size: 20),
+                        SizedBox(width: 10),
+                        Text(
+                          "投入瓶子",
+                          style: TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.w600,
+                            color: Colors.black87,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ],
             ),
           ),
+
       ],
     );
   }
@@ -322,46 +315,60 @@ class _BottlePageState extends State<BottlePage> with TickerProviderStateMixin {
   // 4. “勾住了”弹窗 (旧版样式)
   Widget _buildCaughtDialog() {
     return Container(
-      color: Colors.black.withValues(alpha: 0.4),
+      color: Colors.black26,
       alignment: Alignment.center,
-      child: Container(
-        margin: const EdgeInsets.all(40),
-        padding: const EdgeInsets.all(30),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(40),
-          border: Border.all(width: 4, color: Colors.black),
-          boxShadow: const [
-            BoxShadow(offset: Offset(12, 12), color: Colors.black),
-          ],
-        ),
+      child: CrazyCard(
+        margin: const EdgeInsets.all(32),
+        padding: const EdgeInsets.all(32),
+        borderRadius: 32,
+        color: Colors.white,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Text("🦈", style: TextStyle(fontSize: 70)),
-            const SizedBox(height: 20),
+            const Text("🦈", style: TextStyle(fontSize: 64)),
+            const SizedBox(height: 16),
             const Text(
               "勾住了一个瓶子！",
-              style: TextStyle(fontSize: 26, fontWeight: FontWeight.w900),
+              style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
             ),
-            const SizedBox(height: 40),
-            _buildDialogBtn(
-              "开启秘密 (是)",
-              const Color(0xFF60A5FA),
-              () => setState(() => _currentStatus = BottleInteraction.reading),
+            const SizedBox(height: 32),
+            CrazyButton(
+              onTap: () => setState(() => _currentStatus = BottleInteraction.reading),
+              color: const Color(0xFF3B82F6),
+              padding: 16,
+              child: const Center(
+                child: Text(
+                  "开启秘密",
+                  style: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w600,
+                    color: Colors.white,
+                  ),
+                ),
+              ),
             ),
-            const SizedBox(height: 15),
-            _buildDialogBtn(
-              "扔回大海 (否)",
-              Colors.white,
-              () => setState(() => _currentStatus = BottleInteraction.idle),
-              isPlain: true,
+            const SizedBox(height: 12),
+            CrazyButton(
+              onTap: () => setState(() => _currentStatus = BottleInteraction.idle),
+              color: Colors.transparent,
+              padding: 16,
+              child: const Center(
+                child: Text(
+                  "扔回大海",
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w500,
+                    color: Colors.black38,
+                  ),
+                ),
+              ),
             ),
           ],
         ),
       ),
     );
   }
+
 
   // 5. 纸张视图 (阅读/书写 复用旧版样式)
   Widget _buildPaperView() {
@@ -376,81 +383,99 @@ class _BottlePageState extends State<BottlePage> with TickerProviderStateMixin {
       color: const Color(0xFFFDFCF0), // 全屏纸张底色
       padding: const EdgeInsets.all(24),
       child: SafeArea(
-        child: Container(
-          decoration: BoxDecoration(
+          child: CrazyCard(
             color: const Color(0xFFFCF8E8), // 信纸颜色
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(width: 4, color: Colors.black),
-            boxShadow: const [
-              BoxShadow(offset: Offset(8, 8), color: Colors.black),
-            ],
-          ),
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(
-                    isReading ? "海洋的回响" : "书写心情",
-                    style: const TextStyle(
-                      fontSize: 22,
-                      fontWeight: FontWeight.w900,
-                      decoration: TextDecoration.underline,
+            borderRadius: 12,
+            shadowOffset: const Offset(8, 8),
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      isReading ? "海洋的回响" : "书写心情",
+                      style: const TextStyle(
+                        fontSize: 22,
+                        fontWeight: FontWeight.w600,
+                        decoration: TextDecoration.underline,
+                      ),
                     ),
-                  ),
-                  _buildCircleBtn(
-                    Icons.close,
-                    () =>
-                        setState(() => _currentStatus = BottleInteraction.idle),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 30),
-              Expanded(
-                child: isReading
-                    ? SingleChildScrollView(
-                        child: Text(
-                          "“ $displayText ”",
+                    CrazyIconButton(
+                      icon: Icons.close,
+                      onTap:
+                          () => setState(
+                            () => _currentStatus = BottleInteraction.idle,
+                          ),
+                      size: 18,
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 30),
+                Expanded(
+                  child:
+                      isReading
+                          ? SingleChildScrollView(
+                            child: Text(
+                              "“ $displayText ”",
+                              style: const TextStyle(
+                                fontSize: 20,
+                                fontWeight: FontWeight.bold,
+                                height: 1.8,
+                                fontStyle: FontStyle.italic,
+                              ),
+                            ),
+                          )
+                          : TextField(
+                            controller: _contentController,
+                            maxLines: 10,
+                            style: const TextStyle(
+                              fontSize: 20,
+                              fontWeight: FontWeight.bold,
+                              height: 1.8,
+                              fontStyle: FontStyle.italic,
+                            ),
+                            decoration: const InputDecoration(
+                              hintText: "在信纸上留下你的秘密...",
+                              border: InputBorder.none,
+                            ),
+                          ),
+                ),
+                Center(
+                  child: CrazyButton(
+                    onTap:
+                        isReading
+                            ? () => setState(
+                              () => _currentStatus = BottleInteraction.idle,
+                            )
+                            : _handleThrow,
+                    color: isReading ? Colors.black : const Color(0xFF60A5FA),
+                    padding: 20,
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(
+                          isReading ? Icons.check : Icons.send,
+                          color: Colors.white,
+                        ),
+                        const SizedBox(width: 10),
+                        Text(
+                          isReading ? "合上信纸" : "投掷出去",
                           style: const TextStyle(
-                            fontSize: 20,
-                            fontWeight: FontWeight.bold,
-                            height: 1.8,
-                            fontStyle: FontStyle.italic,
+                            fontSize: 22,
+                            fontWeight: FontWeight.w600,
+                            color: Colors.white,
                           ),
                         ),
-                      )
-                    : TextField(
-                        controller: _contentController,
-                        maxLines: 10,
-                        style: const TextStyle(
-                          fontSize: 20,
-                          fontWeight: FontWeight.bold,
-                          height: 1.8,
-                          fontStyle: FontStyle.italic,
-                        ),
-                        decoration: const InputDecoration(
-                          hintText: "在信纸上留下你的秘密...",
-                          border: InputBorder.none,
-                        ),
-                      ),
-              ),
-              Center(
-                child: _buildLargeBtn(
-                  isReading ? "合上信纸" : "投掷出去",
-                  isReading ? Colors.black : const Color(0xFF60A5FA),
-                  isReading ? Icons.check : Icons.send,
-                  isReading
-                      ? () => setState(
-                          () => _currentStatus = BottleInteraction.idle,
-                        )
-                      : _handleThrow, // 绑定发送事件
+                      ],
+                    ),
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
-        ),
+
       ),
     );
   }
@@ -491,7 +516,7 @@ class _BottlePageState extends State<BottlePage> with TickerProviderStateMixin {
       children: [
         const Text(
           "收集的历史记录",
-          style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900),
+          style: TextStyle(fontSize: 22, fontWeight: FontWeight.w600),
         ),
         const SizedBox(height: 20),
 
@@ -532,123 +557,116 @@ class _BottlePageState extends State<BottlePage> with TickerProviderStateMixin {
 
           bool isRotten = age > 30; // 超过30天显示腐烂警告
 
-          return GestureDetector(
-            // --- 修改点：添加点击跳转 ---
+          return CrazyCard(
             onTap: () {
               Navigator.push(
                 context,
                 MaterialPageRoute(
-                  builder: (context) => BottleDetailPage(
-                    bottle: b,
-                    isMine: false, // 既然是 picked list，就不是我写的
-                  ),
+                  builder:
+                      (context) => BottleDetailPage(
+                        bottle: b,
+                        isMine: false, // 既然是 picked list，就不是我写的
+                      ),
                 ),
               );
             },
-            child: Container(
-              margin: const EdgeInsets.only(bottom: 25),
-              padding: const EdgeInsets.all(20),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(30),
-                border: Border.all(width: 3, color: Colors.black),
-                boxShadow: const [
-                  BoxShadow(offset: Offset(6, 6), color: Colors.black),
-                ],
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // 头部：日期和保存天数
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text(
-                        "捡到日期: ${pickedAt.toString().split(' ')[0]}",
-                        style: const TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.bold,
-                          color: Colors.black26,
-                        ),
+            margin: const EdgeInsets.only(bottom: 25),
+            padding: const EdgeInsets.all(20),
+            borderRadius: 30,
+            shadowOffset: const Offset(6, 6),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // 头部：日期和保存天数
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      "捡到日期: ${pickedAt.toString().split(' ')[0]}",
+                      style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.bold,
+                        color: Colors.black26,
                       ),
-                      Text(
-                        "已保存 $age 天",
-                        style: const TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w900,
-                          color: Colors.orange,
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 15),
-
-                  // 正文内容：带左侧蓝色装饰条和腐烂文字
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Container(
-                        width: 4,
-                        height: 60,
-                        decoration: BoxDecoration(
-                          color: Colors.blue.withValues(alpha: 0.1),
-                          borderRadius: BorderRadius.circular(2),
-                        ),
-                      ),
-                      const SizedBox(width: 15),
-                      Expanded(
-                        child: Text(
-                          "“ ${_applyRotText(b['content'] ?? '', age)} ”",
-                          maxLines: 2, // 列表页限制行数
-                          overflow: TextOverflow.ellipsis, // 超出省略
-                          style: const TextStyle(
-                            fontSize: 18,
-                            fontWeight: FontWeight.bold,
-                            color: Color(0xFF4B5563),
-                            height: 1.5,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-
-                  // 腐烂警告标识
-                  if (isRotten) ...[
-                    const SizedBox(height: 15),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 5,
-                      ),
-                      decoration: BoxDecoration(
-                        color: Colors.red.withValues(alpha: 0.05),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: const Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            Icons.warning_amber_rounded,
-                            size: 14,
-                            color: Colors.redAccent,
-                          ),
-                          SizedBox(width: 5),
-                          Text(
-                            "内容已被腐烂了呢",
-                            style: TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w900,
-                              color: Colors.redAccent,
-                            ),
-                          ),
-                        ],
+                    ),
+                    Text(
+                      "已保存 $age 天",
+                      style: const TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                        color: Colors.orange,
                       ),
                     ),
                   ],
+                ),
+                const SizedBox(height: 15),
+
+                // 正文内容：带左侧蓝色装饰条和腐烂文字
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Container(
+                      width: 4,
+                      height: 60,
+                      decoration: BoxDecoration(
+                        color: Colors.blue.withValues(alpha: 0.1),
+                        borderRadius: BorderRadius.circular(2),
+                      ),
+                    ),
+                    const SizedBox(width: 15),
+                    Expanded(
+                      child: Text(
+                        "“ ${_applyRotText(b['content'] ?? '', age)} ”",
+                        maxLines: 2, // 列表页限制行数
+                        overflow: TextOverflow.ellipsis, // 超出省略
+                        style: const TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.bold,
+                          color: Color(0xFF4B5563),
+                          height: 1.5,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+
+                // 腐烂警告标识
+                if (isRotten) ...[
+                  const SizedBox(height: 15),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 5,
+                    ),
+                    decoration: BoxDecoration(
+                      color: Colors.red.withValues(alpha: 0.05),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: const Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          Icons.warning_amber_rounded,
+                          size: 14,
+                          color: Colors.redAccent,
+                        ),
+                        SizedBox(width: 5),
+                        Text(
+                          "内容已被腐烂了呢",
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
+                            color: Colors.redAccent,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
                 ],
-              ),
+              ],
             ),
           );
+
         }),
       ],
     );
@@ -694,12 +712,12 @@ class _BottlePageState extends State<BottlePage> with TickerProviderStateMixin {
         children: [
           Text(
             label,
-            style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 12),
+            style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12),
           ),
           Text(
             value,
             style: TextStyle(
-              fontWeight: FontWeight.w900,
+              fontWeight: FontWeight.w600,
               fontSize: 14,
               color: color,
             ),
@@ -708,111 +726,5 @@ class _BottlePageState extends State<BottlePage> with TickerProviderStateMixin {
       ),
     );
   }
-
-  Widget _buildLargeBtn(
-    String text,
-    Color bg,
-    IconData icon,
-    VoidCallback onTap,
-  ) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        height: 70,
-        decoration: BoxDecoration(
-          color: bg,
-          borderRadius: BorderRadius.circular(35),
-          border: Border.all(width: 4, color: Colors.black),
-          boxShadow: const [
-            BoxShadow(offset: Offset(6, 6), color: Colors.black),
-          ],
-        ),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(icon, color: bg == Colors.white ? Colors.black : Colors.white),
-            const SizedBox(width: 10),
-            Text(
-              text,
-              style: TextStyle(
-                fontSize: 22,
-                fontWeight: FontWeight.w900,
-                color: bg == Colors.white ? Colors.black : Colors.white,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildDialogBtn(
-    String text,
-    Color bg,
-    VoidCallback onTap, {
-    bool isPlain = false,
-  }) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        width: double.infinity,
-        padding: const EdgeInsets.symmetric(vertical: 15),
-        decoration: BoxDecoration(
-          color: bg,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(width: isPlain ? 2 : 4, color: Colors.black),
-        ),
-        alignment: Alignment.center,
-        child: Text(
-          text,
-          style: TextStyle(
-            fontSize: 18,
-            fontWeight: FontWeight.w900,
-            color: isPlain ? Colors.grey : Colors.white,
-            decoration: isPlain ? TextDecoration.underline : null,
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildSquareBtn(
-    IconData icon,
-    VoidCallback onTap, {
-    bool isPrimary = false,
-  }) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.all(10),
-        decoration: BoxDecoration(
-          color: isPrimary ? const Color(0xFF3B82F6) : Colors.white,
-          border: Border.all(width: 2, color: Colors.black),
-          borderRadius: BorderRadius.circular(12),
-          boxShadow: const [
-            BoxShadow(offset: Offset(2, 2), color: Colors.black),
-          ],
-        ),
-        child: Icon(
-          icon,
-          color: isPrimary ? Colors.white : Colors.black,
-          size: 20,
-        ),
-      ),
-    );
-  }
-
-  Widget _buildCircleBtn(IconData icon, VoidCallback onTap) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.all(8),
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          border: Border.all(width: 2, color: Colors.black),
-        ),
-        child: Icon(icon, size: 18),
-      ),
-    );
-  }
 }
+

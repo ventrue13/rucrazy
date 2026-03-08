@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import '../module/treehole/post.dart';
 import '../module/treehole/detail.dart';
-import '../data.dart';
+import '../services/auth.dart';
 
 class TreeholePage extends StatefulWidget {
   const TreeholePage({super.key});

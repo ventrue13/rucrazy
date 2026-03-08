@@ -49,7 +49,7 @@ class MentalCheckPage extends StatelessWidget {
                 "目测目前的精神/状态：",
                 style: TextStyle(
                   fontSize: 28,
-                  fontWeight: FontWeight.w900,
+                  fontWeight: FontWeight.w600,
                   color: Color(0xFF333333),
                 ),
               ),
@@ -108,7 +108,7 @@ class MentalCheckPage extends StatelessWidget {
                 opt['label'] as String,
                 style: const TextStyle(
                   fontSize: 32,
-                  fontWeight: FontWeight.w900,
+                  fontWeight: FontWeight.w600,
                 ),
               ),
               const SizedBox(height: 8),
@@ -173,7 +173,7 @@ class ProAssessmentDialog extends StatelessWidget {
               "初步判断已保存!",
               style: TextStyle(
                 fontSize: 22,
-                fontWeight: FontWeight.w900,
+                fontWeight: FontWeight.w600,
                 color: Colors.orange,
                 fontStyle: FontStyle.italic,
                 decoration: TextDecoration.underline,
@@ -207,7 +207,7 @@ class ProAssessmentDialog extends StatelessWidget {
                 alignment: Alignment.center,
                 child: const Text(
                   "开启专业测评",
-                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900),
+                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
                 ),
               ),
             ),
@@ -272,7 +272,7 @@ class CrazyResultDialog extends StatelessWidget {
               textAlign: TextAlign.center,
               style: const TextStyle(
                 fontSize: 24,
-                fontWeight: FontWeight.w900,
+                fontWeight: FontWeight.w600,
                 color: Colors.orange,
                 height: 1.2,
               ),
@@ -293,7 +293,7 @@ class CrazyResultDialog extends StatelessWidget {
                 style: const TextStyle(
                   color: Colors.white,
                   fontSize: 24,
-                  fontWeight: FontWeight.w900,
+                  fontWeight: FontWeight.w600,
                 ),
               ),
             ),
@@ -311,7 +311,7 @@ class CrazyResultDialog extends StatelessWidget {
                 alignment: Alignment.center,
                 child: const Text(
                   "朕知道了",
-                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900),
+                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
                 ),
               ),
             ),

@@ -5,7 +5,9 @@ import 'dart:math';
 
 import 'calendar.dart';
 
-import '../../data.dart';
+import '../../services/auth.dart';
+import '../../widgets/crazy_ui.dart';
+
 
 class MysteryBoxPage extends StatefulWidget {
   const MysteryBoxPage({super.key});
@@ -166,28 +168,34 @@ class _MysteryBoxPageState extends State<MysteryBoxPage> {
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          _buildSquareBtn(
-            Icons.arrow_back_ios_new,
-            () => Navigator.pop(context),
+          CrazyIconButton(
+            icon: Icons.arrow_back_ios_new,
+            onTap: () => Navigator.pop(context),
+            size: 20,
           ),
           const Text(
             "精神盲盒 🎁",
             style: TextStyle(
               fontSize: 22,
-              fontWeight: FontWeight.w900,
+              fontWeight: FontWeight.w600,
               fontStyle: FontStyle.italic,
             ),
           ),
-          _buildSquareBtn(Icons.calendar_month, () {
-            Navigator.push(
-              context,
-              MaterialPageRoute(builder: (context) => const CalendarPage()),
-            );
-          }),
+          CrazyIconButton(
+            icon: Icons.calendar_month,
+            onTap: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(builder: (context) => const CalendarPage()),
+              );
+            },
+            size: 20,
+          ),
         ],
       ),
     );
   }
+
 
   Widget _buildMainView() {
     bool isOpening = status == "opening";
@@ -221,14 +229,10 @@ class _MysteryBoxPageState extends State<MysteryBoxPage> {
           transform: isOpening
               ? (Matrix4.identity()..scaleByDouble(1.5, 1.5, 1.5, 1.0))
               : Matrix4.identity(),
-          child: Text(
+          child: const Text(
             "📦",
             style: TextStyle(
               fontSize: 120, // 超大尺寸 Emoji
-              shadows: [
-                // 硬核黑色硬阴影效果
-                Shadow(offset: Offset(10, 10), color: Colors.black),
-              ],
             ),
           ),
         ),
@@ -236,22 +240,16 @@ class _MysteryBoxPageState extends State<MysteryBoxPage> {
         Positioned(
           top: 0,
           right: 0,
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-            decoration: BoxDecoration(
-              color: const Color(0xFFFDE047),
-              borderRadius: BorderRadius.circular(20),
-              border: Border.all(width: 2.5, color: Colors.black),
-            ),
-            child: const Text(
-              "今日限定",
-              style: TextStyle(fontWeight: FontWeight.w900, fontSize: 12),
-            ),
+          child: const CrazyBadge(
+            label: "今日限定",
+            color: Color(0xFFEAB308), // Using a warmer yellow
+            fontSize: 12,
           ),
         ),
       ],
     );
   }
+
 
   Widget _buildCountBadge() {
     return Container(
@@ -264,7 +262,7 @@ class _MysteryBoxPageState extends State<MysteryBoxPage> {
         "今日已开启：$openedCount / $maxCount",
         style: const TextStyle(
           color: Colors.white,
-          fontWeight: FontWeight.w900,
+          fontWeight: FontWeight.w600,
         ),
       ),
     );
@@ -276,108 +274,77 @@ class _MysteryBoxPageState extends State<MysteryBoxPage> {
 
     return Center(
       key: const ValueKey("result"),
-      child: Container(
+      child: CrazyCard(
         margin: const EdgeInsets.symmetric(horizontal: 30),
-        padding: const EdgeInsets.all(30),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(40),
-          border: Border.all(width: 4, color: Colors.black),
-          boxShadow: const [
-            BoxShadow(offset: Offset(8, 8), color: Color(0xFFA855F7)),
-          ],
-        ),
+        padding: const EdgeInsets.all(32),
+        borderRadius: 32,
+        color: Colors.white,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Text("🎉", style: TextStyle(fontSize: 50)),
-            const SizedBox(height: 15),
+            const Text("🎉", style: TextStyle(fontSize: 64)),
+            const SizedBox(height: 16),
             Text(
               rewardType == 'points' ? "+100 积分" : "获得成就",
               style: const TextStyle(
                 color: Color(0xFFA855F7),
-                fontWeight: FontWeight.w900,
+                fontWeight: FontWeight.w600,
+                fontSize: 16,
               ),
             ),
             const SizedBox(height: 20),
             Text(
               "“ $rewardName ”",
               textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900),
+              style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 40),
-            _buildLargeBlackBtn("收下奖励", () => setState(() => status = "idle")),
+            CrazyButton(
+              onTap: () => setState(() => status = "idle"),
+              color: const Color(0xFFA855F7),
+              padding: 16,
+              child: const Center(
+                child: Text(
+                  "收下奖励",
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 18,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ),
           ],
         ),
       ),
     );
   }
 
+
   Widget _buildActionBtn(bool isOpening, bool isFull) {
-    Color btnColor = isFull ? Colors.grey : const Color(0xFFA855F7);
+    Color btnColor = isFull ? Colors.grey.shade300 : const Color(0xFFA855F7);
     String btnText = isOpening ? "拆解中..." : (isFull ? "今日额度已满" : "立即开箱");
 
-    return GestureDetector(
-      onTap: (isOpening || isFull) ? null : _handleOpenBox,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 50),
-        height: 75,
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: btnColor,
-          borderRadius: BorderRadius.circular(35),
-          border: Border.all(width: 4, color: Colors.black),
-          boxShadow: isOpening
-              ? null
-              : const [BoxShadow(offset: Offset(0, 6), color: Colors.black)],
-        ),
+    return CrazyButton(
+      onTap: (isOpening || isFull) ? () {} : _handleOpenBox,
+      color: btnColor,
+      padding: 20,
+      child: Center(
         child: Text(
           btnText,
-          style: const TextStyle(
-            color: Colors.white,
-            fontSize: 24,
-            fontWeight: FontWeight.w900,
+          style: TextStyle(
+            color: isFull ? Colors.black26 : Colors.white,
+            fontSize: 20,
+            fontWeight: FontWeight.w600,
           ),
         ),
       ),
     );
   }
 
-  Widget _buildSquareBtn(IconData icon, VoidCallback? onTap) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.all(10),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(15),
-          border: Border.all(width: 2.5, color: Colors.black),
-        ),
-        child: Icon(icon, size: 20),
-      ),
-    );
-  }
-
-  Widget _buildLargeBlackBtn(String text, VoidCallback onTap) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        width: double.infinity,
-        padding: const EdgeInsets.symmetric(vertical: 20),
-        decoration: BoxDecoration(
-          color: Colors.black,
-          borderRadius: BorderRadius.circular(30),
-        ),
-        alignment: Alignment.center,
-        child: Text(
-          text,
-          style: const TextStyle(
-            color: Colors.white,
-            fontSize: 18,
-            fontWeight: FontWeight.w900,
-          ),
-        ),
-      ),
-    );
+  @override
+  void dispose() {
+    super.dispose();
   }
 }
+

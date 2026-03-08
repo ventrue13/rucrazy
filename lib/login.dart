@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import 'data.dart';
+import 'services/auth.dart';
 
 class LoginPage extends StatefulWidget {
   const LoginPage({super.key});

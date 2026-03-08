@@ -53,7 +53,7 @@ class AssessmentPage extends StatelessWidget {
               '趣味测评实验室',
               style: TextStyle(
                 fontSize: 20,
-                fontWeight: FontWeight.w900,
+                fontWeight: FontWeight.w600,
                 color: Color(0xFF333333),
               ),
             ),

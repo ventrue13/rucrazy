@@ -1,0 +1,167 @@
+import 'package:flutter/material.dart';
+import 'auth.dart';
+
+class ChatService {
+  /// Create or get a private conversation between the current user and [targetUserId].
+  static Future<String?> getOrCreatePrivateConversation(
+    String targetUserId,
+  ) async {
+    final myId = supabase.auth.currentUser?.id;
+    if (myId == null) return null;
+
+    try {
+      try {
+        final rpcRes = await supabase.rpc(
+          'get_or_create_conversation',
+          params: {'target_user_id': targetUserId},
+        );
+
+        if (rpcRes != null) {
+          if (rpcRes is List && rpcRes.isNotEmpty) {
+            final first = rpcRes.first;
+            if (first is Map && first['id'] != null) {
+              return first['id'] as String;
+            }
+          } else if (rpcRes is Map && rpcRes['id'] != null) {
+            return rpcRes['id'] as String;
+          } else if (rpcRes is String) {
+            return rpcRes;
+          }
+        }
+      } catch (rpcErr) {
+        debugPrint(
+          'RPC get_or_create_conversation failed, falling back: $rpcErr',
+        );
+      }
+
+      final myConvs = await supabase
+          .from('conversation_participants')
+          .select('conversation_id')
+          .eq('user_id', myId);
+
+      final List myConvRows = List<dynamic>.from(myConvs);
+      final convIds = myConvRows
+          .map((r) => r['conversation_id'] as String)
+          .toList();
+
+      if (convIds.isNotEmpty) {
+        final idsQuoted = convIds.map((e) => '"$e"').join(',');
+        final common = await supabase
+            .from('conversation_participants')
+            .select('conversation_id')
+            .filter('conversation_id', 'in', '($idsQuoted)')
+            .eq('user_id', targetUserId);
+
+        final List commonRows = List<dynamic>.from(common);
+        if (commonRows.isNotEmpty) {
+          return commonRows.first['conversation_id'] as String;
+        }
+      }
+
+      final newConv = await supabase
+          .from('conversations')
+          .insert({'type': 'private'})
+          .select('id');
+      final List newConvRows = List<dynamic>.from(newConv);
+      if (newConvRows.isEmpty) return null;
+      final convId = newConvRows.first['id'] as String;
+
+      await supabase.from('conversation_participants').insert([
+        {'conversation_id': convId, 'user_id': myId},
+        {'conversation_id': convId, 'user_id': targetUserId},
+      ]);
+
+      return convId;
+    } catch (e) {
+      debugPrint('getOrCreatePrivateConversation failed: $e');
+      return null;
+    }
+  }
+
+  static Future<Map<String, Map<String, dynamic>>>
+  fetchProfilesForConversations(
+    List<Map<String, dynamic>> convs,
+    List<Map<String, dynamic>> participants,
+    String myId,
+  ) async {
+    try {
+      final convIds = convs.map((c) => c['id'] as String).toList();
+      if (convIds.isEmpty) return {};
+
+      final idsQuoted = convIds.map((e) => '"$e"').join(',');
+      final cpResp = await supabase
+          .from('conversation_participants')
+          .select('conversation_id,user_id')
+          .filter('conversation_id', 'in', '($idsQuoted)')
+          .neq('user_id', myId);
+
+      final List cpRows = List<Map<String, dynamic>>.from(
+        cpResp as List<dynamic>,
+      );
+      final Map<String, String> convToOtherUser = {};
+      final Set<String> userIds = {};
+
+      for (final row in cpRows) {
+        final convId = row['conversation_id'] as String;
+        final userId = row['user_id'] as String;
+        convToOtherUser[convId] = userId;
+        userIds.add(userId);
+      }
+
+      if (userIds.isEmpty) return {};
+
+      final uidList = userIds.map((e) => '"$e"').join(',');
+      final profResp = await supabase
+          .from('profiles')
+          .select('id,username,avatar_url,gender,birthday')
+          .filter('id', 'in', '($uidList)');
+
+      final List profRows = List<Map<String, dynamic>>.from(
+        profResp as List<dynamic>,
+      );
+      final Map<String, Map<String, dynamic>> idToProfile = {};
+      for (final p in profRows) {
+        idToProfile[p['id'] as String] = Map<String, dynamic>.from(p as Map);
+      }
+
+      final Map<String, Map<String, dynamic>> convProfileMap = {};
+      convToOtherUser.forEach((convId, userId) {
+        if (idToProfile.containsKey(userId)) {
+          convProfileMap[convId] = idToProfile[userId]!;
+        }
+      });
+
+      return convProfileMap;
+    } catch (e) {
+      debugPrint('Failed to fetch profiles for convs: $e');
+      return {};
+    }
+  }
+
+  static Stream<List<Map<String, dynamic>>> getParticipantsStream(String userId) {
+    return supabase
+        .from('conversation_participants')
+        .stream(primaryKey: ['conversation_id', 'user_id'])
+        .eq('user_id', userId);
+  }
+
+  static Stream<List<Map<String, dynamic>>> getConversationsStream({
+    required List<String> conversationIds,
+    required String type,
+  }) {
+    return supabase
+        .from('conversations')
+        .stream(primaryKey: ['id'])
+        .order('updated_at', ascending: false)
+        .map(
+          (data) =>
+              data
+                  .where(
+                    (c) =>
+                        conversationIds.contains(c['id']) &&
+                        (c['type'] ?? 'private') == type,
+                  )
+                  .toList(),
+        );
+  }
+}

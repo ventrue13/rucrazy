@@ -217,7 +217,7 @@ class _MentalTrendPageState extends State<MentalTrendPage> {
                 : "Select",
             style: const TextStyle(
               fontSize: 48,
-              fontWeight: FontWeight.w900,
+              fontWeight: FontWeight.w600,
               color: Colors.black,
               height: 1.0,
             ),

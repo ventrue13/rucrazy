@@ -324,7 +324,7 @@ class _PetsPageState extends State<PetsPage> with TickerProviderStateMixin {
             indicatorColor: const Color(0xFF4ADE80),
             indicatorWeight: 3,
             labelStyle: const TextStyle(
-              fontWeight: FontWeight.w900,
+              fontWeight: FontWeight.w600,
               fontSize: 16,
             ),
             tabs: const [
@@ -452,7 +452,7 @@ class _PetsPageState extends State<PetsPage> with TickerProviderStateMixin {
                           pet.name,
                           style: const TextStyle(
                             fontSize: 18,
-                            fontWeight: FontWeight.w900,
+                            fontWeight: FontWeight.w600,
                             color: Colors.black87,
                           ),
                         ),
@@ -570,7 +570,7 @@ class _PetsPageState extends State<PetsPage> with TickerProviderStateMixin {
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
                     fontSize: 24,
-                    fontWeight: FontWeight.w900,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
               ],

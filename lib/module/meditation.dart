@@ -143,7 +143,7 @@ class _MeditationPageState extends State<MeditationPage>
               _formatTime(),
               style: const TextStyle(
                 fontSize: 54,
-                fontWeight: FontWeight.w900,
+                fontWeight: FontWeight.w600,
                 letterSpacing: -2,
               ),
             ),
@@ -151,7 +151,7 @@ class _MeditationPageState extends State<MeditationPage>
               _isActive ? "呼~ 吸~" : "准备好了吗？",
               style: const TextStyle(
                 color: Color(0xFF60A5FA),
-                fontWeight: FontWeight.w900,
+                fontWeight: FontWeight.w600,
                 letterSpacing: 2,
               ),
             ),
@@ -204,7 +204,7 @@ class _MeditationPageState extends State<MeditationPage>
                     sound['name']!,
                     style: TextStyle(
                       fontSize: 12,
-                      fontWeight: FontWeight.w900,
+                      fontWeight: FontWeight.w600,
                       color: isSelected ? Colors.white : Colors.black,
                     ),
                   ),
@@ -244,7 +244,7 @@ class _MeditationPageState extends State<MeditationPage>
                 "${m}m",
                 style: TextStyle(
                   color: isSelected ? Colors.white : Colors.black,
-                  fontWeight: FontWeight.w900,
+                  fontWeight: FontWeight.w600,
                 ),
               ),
             ),
@@ -284,7 +284,7 @@ class _MeditationPageState extends State<MeditationPage>
               style: const TextStyle(
                 color: Colors.white,
                 fontSize: 22,
-                fontWeight: FontWeight.w900,
+                fontWeight: FontWeight.w600,
               ),
             ),
           ],
@@ -317,7 +317,7 @@ class _MeditationPageState extends State<MeditationPage>
           const SizedBox(width: 20),
           const Text(
             "放松冥想 🧘‍♂️",
-            style: TextStyle(fontSize: 24, fontWeight: FontWeight.w900),
+            style: TextStyle(fontSize: 24, fontWeight: FontWeight.w600),
           ),
         ],
       ),
@@ -334,14 +334,14 @@ class _MeditationPageState extends State<MeditationPage>
             title,
             style: const TextStyle(
               color: Colors.grey,
-              fontWeight: FontWeight.w900,
+              fontWeight: FontWeight.w600,
               fontSize: 13,
             ),
           ),
           Text(
             val,
             style: const TextStyle(
-              fontWeight: FontWeight.w900,
+              fontWeight: FontWeight.w600,
               color: Colors.black,
             ),
           ),
