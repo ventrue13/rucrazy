@@ -1,11 +1,9 @@
 import 'package:flutter/material.dart';
 
-import '../module/counseling/counseling.dart';
 import '../module/meditation.dart';
 import '../module/pets/pets.dart';
 import '../module/mental/assessment.dart';
 import '../widgets/crazy_ui.dart';
-
 
 class ExplorePage extends StatelessWidget {
   const ExplorePage({super.key});
@@ -47,19 +45,6 @@ class ExplorePage extends StatelessWidget {
                     mainAxisSpacing: 16,
                     childAspectRatio: 0.82,
                     children: [
-                      _buildHealingCard(
-                        context,
-                        title: "心理咨询",
-                        desc: "57,820 人坚持", // 仿照图片中的描述风格
-                        emoji: "👩‍⚕️",
-                        iconColor: const Color(0xFFE8F5E9),
-                        onTap: () => Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (context) => const CounselingPage(),
-                          ),
-                        ),
-                      ),
                       _buildHealingCard(
                         context,
                         title: "电子宠物",
@@ -129,7 +114,6 @@ class ExplorePage extends StatelessWidget {
       ],
     );
   }
-
 
   // 标题组件：改为图片中的“年度目标”风格
   Widget _buildHeader() {
@@ -259,5 +243,4 @@ class ExplorePage extends StatelessWidget {
       ),
     );
   }
-
 }
