@@ -1,6 +1,8 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'services/auth.dart';
+import 'widgets/crazy_ui.dart';
 
 class LoginPage extends StatefulWidget {
   const LoginPage({super.key});
@@ -16,6 +18,31 @@ class _LoginPageState extends State<LoginPage> {
   final TextEditingController _otpController = TextEditingController();
 
   bool _isLoading = false;
+  bool _showOtpField = false;
+  int _countdown = 0;
+  Timer? _timer;
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    _emailController.dispose();
+    _passwordController.dispose();
+    _phoneController.dispose();
+    _otpController.dispose();
+    super.dispose();
+  }
+
+  void _startTimer() {
+    _countdown = 60;
+    _timer?.cancel();
+    _timer = Timer.periodic(const Duration(seconds: 1), (timer) {
+      if (_countdown > 0) {
+        setState(() => _countdown--);
+      } else {
+        _timer?.cancel();
+      }
+    });
+  }
 
   // --- 通用工具：显示提示 ---
   void _showSnackBar(String msg, Color color) {
@@ -42,11 +69,7 @@ class _LoginPageState extends State<LoginPage> {
     setState(() => _isLoading = true);
     try {
       await supabase.auth.signInWithPassword(email: email, password: password);
-      // 登录成功后，Supabase 会更新 AuthState
-      // main.dart 的 StreamBuilder 会自动感知并切换到主页
-      // 这里只需要清理当前的 UI 状态（比如关闭键盘或弹窗）
       if (mounted) {
-        // 如果是在弹窗里登录的，尝试关闭弹窗
         if (Navigator.canPop(context)) Navigator.pop(context);
       }
     } on AuthException catch (e) {
@@ -75,7 +98,7 @@ class _LoginPageState extends State<LoginPage> {
           _showSnackBar("注册成功！请登录以继续", Colors.green);
           _emailController.clear();
           _passwordController.clear();
-          Navigator.pop(context); // 关闭注册 Sheet，回到登录主界面
+          Navigator.pop(context);
         }
       }
     } on AuthException catch (e) {
@@ -103,31 +126,35 @@ class _LoginPageState extends State<LoginPage> {
     try {
       await supabase.auth.signInWithOtp(phone: formattedPhone);
       if (mounted) {
-        Navigator.pop(context);
-        _showVerifyDialog(formattedPhone);
+        setState(() {
+          _showOtpField = true;
+          _startTimer();
+        });
+        _showSnackBar("验证码已发送", Colors.green);
       }
     } on AuthException catch (e) {
       _showSnackBar(e.message, Colors.red);
+      debugPrint("OTP发送失败: $e");
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }
   }
 
-  Future<void> _handleVerifyOtp(String phone) async {
+  Future<void> _handleVerifyOtp() async {
+    final phone = _phoneController.text.trim();
     final token = _otpController.text.trim();
-    if (token.length < 4) return;
+    if (phone.isEmpty || token.isEmpty) return;
 
+    final formattedPhone = _formatPhone(phone);
     setState(() => _isLoading = true);
     try {
       await supabase.auth.verifyOTP(
         type: OtpType.sms,
-        phone: phone,
+        phone: formattedPhone,
         token: token,
       );
-      // 验证成功，AuthState 改变，自动跳转主页
       if (mounted) {
         _otpController.clear();
-        Navigator.pop(context); // 关闭验证码弹窗
       }
     } on AuthException catch (e) {
       _showSnackBar(e.message, Colors.red);
@@ -138,40 +165,39 @@ class _LoginPageState extends State<LoginPage> {
 
   // ================= UI层：各种弹窗 =================
 
-  void _showPhoneSheet() {
-    _showAuthSheet(
-      title: "手机号登录/注册",
-      subtitle: "验证即登录，未注册将自动创建账号",
-      children: [
-        TextField(
-          controller: _phoneController,
-          keyboardType: TextInputType.phone,
-          decoration: _inputDecoration("手机号 (不含+86)", Icons.phone_iphone),
-        ),
-        const SizedBox(height: 20),
-        _sheetButton("获取验证码", _handleSendOtp),
-      ],
-    );
-  }
-
   void _showEmailLoginSheet() {
     _showAuthSheet(
       title: "邮箱登录",
       subtitle: "请输入您的账号密码",
       children: [
-        TextField(
+        _buildTextField(
           controller: _emailController,
+          hint: "邮箱地址",
+          icon: Icons.email_outlined,
           keyboardType: TextInputType.emailAddress,
-          decoration: _inputDecoration("邮箱地址", Icons.email_outlined),
         ),
         const SizedBox(height: 15),
-        TextField(
+        _buildTextField(
           controller: _passwordController,
+          hint: "密码",
+          icon: Icons.lock_outline,
           obscureText: true,
-          decoration: _inputDecoration("密码", Icons.lock_outline),
         ),
-        const SizedBox(height: 20),
-        _sheetButton("立即登录", _handleEmailLogin),
+        const SizedBox(height: 25),
+        _buildActionButton("立即登录", _handleEmailLogin),
+        const SizedBox(height: 15),
+        Center(
+          child: TextButton(
+            onPressed: () {
+              Navigator.pop(context);
+              _showEmailSignUpSheet();
+            },
+            child: const Text(
+              "还没有账号？去注册",
+              style: TextStyle(color: Color(0xFF6C63FF)),
+            ),
+          ),
+        ),
       ],
     );
   }
@@ -181,62 +207,22 @@ class _LoginPageState extends State<LoginPage> {
       title: "创建新账号",
       subtitle: "注册成功后请返回登录页登录",
       children: [
-        TextField(
+        _buildTextField(
           controller: _emailController,
+          hint: "注册邮箱",
+          icon: Icons.email_outlined,
           keyboardType: TextInputType.emailAddress,
-          decoration: _inputDecoration("注册邮箱", Icons.email_outlined),
         ),
         const SizedBox(height: 15),
-        TextField(
+        _buildTextField(
           controller: _passwordController,
+          hint: "设置密码 (至少6位)",
+          icon: Icons.lock_reset_outlined,
           obscureText: true,
-          decoration: _inputDecoration(
-            "设置密码 (至少6位)",
-            Icons.lock_reset_outlined,
-          ),
         ),
-        const SizedBox(height: 20),
-        _sheetButton("完成注册", _handleEmailSignUp),
+        const SizedBox(height: 25),
+        _buildActionButton("完成注册", _handleEmailSignUp),
       ],
-    );
-  }
-
-  void _showVerifyDialog(String phone) {
-    showDialog(
-      context: context,
-      barrierDismissible: false,
-      builder: (context) => StatefulBuilder(
-        builder: (context, setDialogState) {
-          return AlertDialog(
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(20),
-            ),
-            title: const Text("输入验证码"),
-            content: TextField(
-              controller: _otpController,
-              keyboardType: TextInputType.number,
-              textAlign: TextAlign.center,
-              autofocus: true,
-              style: const TextStyle(letterSpacing: 8, fontSize: 24),
-              decoration: const InputDecoration(hintText: "******"),
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(context),
-                child: const Text("取消"),
-              ),
-              ElevatedButton(
-                onPressed: () async {
-                  setDialogState(() => _isLoading = true);
-                  await _handleVerifyOtp(phone);
-                  if (mounted) setDialogState(() => _isLoading = false);
-                },
-                child: const Text("验证"),
-              ),
-            ],
-          );
-        },
-      ),
     );
   }
 
@@ -248,67 +234,105 @@ class _LoginPageState extends State<LoginPage> {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(30)),
-      ),
-      builder: (context) => Padding(
+      backgroundColor: Colors.transparent,
+      builder: (context) => Container(
         padding: EdgeInsets.only(
-          bottom: MediaQuery.of(context).viewInsets.bottom,
-          left: 30,
-          right: 30,
+          bottom: MediaQuery.of(context).viewInsets.bottom + 30,
+          left: 20,
+          right: 20,
           top: 30,
+        ),
+        decoration: const BoxDecoration(
+          color: Color(0xFFF9FAFB),
+          borderRadius: BorderRadius.vertical(top: Radius.circular(30)),
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            Center(
+              child: Container(
+                width: 40,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: Colors.grey.withValues(alpha: 0.3),
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+            ),
+            const SizedBox(height: 25),
             Text(
               title,
-              style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+              style: const TextStyle(
+                fontSize: 24,
+                fontWeight: FontWeight.bold,
+                color: Color(0xFF111827),
+              ),
             ),
             const SizedBox(height: 8),
             Text(
               subtitle,
-              style: const TextStyle(color: Colors.grey, fontSize: 13),
+              style: const TextStyle(color: Color(0xFF6B7280), fontSize: 14),
             ),
-            const SizedBox(height: 25),
+            const SizedBox(height: 30),
             ...children,
-            const SizedBox(height: 40),
           ],
         ),
       ),
     );
   }
 
-  InputDecoration _inputDecoration(String hint, IconData icon) {
-    return InputDecoration(
-      hintText: hint,
-      prefixIcon: Icon(icon, color: const Color(0xFF6C63FF)),
-      filled: true,
-      fillColor: const Color(0xFFF5F5F5),
-      border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(15),
-        borderSide: BorderSide.none,
+  Widget _buildTextField({
+    required TextEditingController controller,
+    required String hint,
+    required IconData icon,
+    bool obscureText = false,
+    TextInputType keyboardType = TextInputType.text,
+    Widget? suffix,
+  }) {
+    return CrazyCard(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+      color: Colors.white,
+      child: TextField(
+        controller: controller,
+        obscureText: obscureText,
+        keyboardType: keyboardType,
+        style: const TextStyle(fontSize: 16),
+        decoration: InputDecoration(
+          hintText: hint,
+          hintStyle: const TextStyle(color: Color(0xFF9CA3AF), fontSize: 15),
+          prefixIcon: Icon(icon, color: const Color(0xFF6C63FF), size: 20),
+          prefixIconConstraints: const BoxConstraints(minWidth: 40),
+          suffixIcon: suffix,
+          border: InputBorder.none,
+          isDense: true,
+        ),
       ),
     );
   }
 
-  Widget _sheetButton(String text, VoidCallback onPressed) {
-    return SizedBox(
-      width: double.infinity,
-      height: 55,
-      child: ElevatedButton(
-        onPressed: _isLoading ? null : onPressed,
-        style: ElevatedButton.styleFrom(
-          backgroundColor: const Color(0xFF6C63FF),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(15),
-          ),
-        ),
+  Widget _buildActionButton(String text, VoidCallback? onPressed) {
+    return CrazyButton(
+      onTap: _isLoading || onPressed == null ? () {} : onPressed,
+      color: const Color(0xFF6C63FF),
+      padding: 16,
+      child: Center(
         child: _isLoading
-            ? const CircularProgressIndicator(color: Colors.white)
+            ? const SizedBox(
+                height: 20,
+                width: 20,
+                child: CircularProgressIndicator(
+                  color: Colors.white,
+                  strokeWidth: 2,
+                ),
+              )
             : Text(
                 text,
-                style: const TextStyle(color: Colors.white, fontSize: 16),
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 16,
+                  fontWeight: FontWeight.bold,
+                ),
               ),
       ),
     );
@@ -317,91 +341,155 @@ class _LoginPageState extends State<LoginPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFFCFDED),
+      backgroundColor: const Color(0xFFF9FAFB),
       body: SafeArea(
-        child: Column(
-          children: [
-            const SizedBox(height: 60),
-            const Icon(
-              Icons.favorite_rounded,
-              size: 80,
-              color: Color(0xFF6C63FF),
-            ),
-            const SizedBox(height: 20),
-            const Text(
-              "CRAZY HUB",
-              style: TextStyle(
-                fontSize: 28,
-                fontWeight: FontWeight.bold,
-                letterSpacing: 2,
-              ),
-            ),
-            const SizedBox(height: 60),
-
-            _buildMainButton(
-              icon: Icons.phone_android_rounded,
-              text: "手机号登录/注册",
-              onTap: _showPhoneSheet,
-              primary: true,
-            ),
-            _buildMainButton(
-              icon: Icons.login_rounded,
-              text: "邮箱账号登录",
-              onTap: _showEmailLoginSheet,
-            ),
-            _buildMainButton(
-              icon: Icons.person_add_alt_1_rounded,
-              text: "还没有账号？去注册",
-              onTap: _showEmailSignUpSheet,
-            ),
-
-            const Spacer(),
-            const Text(
-              "继续操作即视为同意《用户协议》与《隐私政策》",
-              style: TextStyle(fontSize: 12, color: Colors.grey),
-            ),
-            const SizedBox(height: 30),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildMainButton({
-    required IconData icon,
-    required String text,
-    required VoidCallback onTap,
-    bool primary = false,
-  }) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 40, vertical: 8),
-      child: InkWell(
-        onTap: onTap,
-        child: Container(
-          height: 55,
-          decoration: BoxDecoration(
-            color: primary
-                ? const Color(0xFF6C63FF).withValues(alpha: 0.1)
-                : Colors.white,
-            borderRadius: BorderRadius.circular(15),
-            border: Border.all(
-              color: primary
-                  ? const Color(0xFF6C63FF).withValues(alpha: 0.3)
-                  : Colors.black12,
-            ),
-          ),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.symmetric(horizontal: 24),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Icon(icon, color: const Color(0xFF6C63FF), size: 20),
-              const SizedBox(width: 12),
-              Text(
-                text,
-                style: const TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.bold,
+              const SizedBox(height: 80),
+              // 顶部标题
+              const Center(
+                child: CrazyAvatar(
+                  fallbackText: "M",
+                  size: 80,
+                  borderRadius: 24,
                 ),
               ),
+              const SizedBox(height: 24),
+              const Center(
+                child: Text(
+                  "欢迎来到 CRAZY HUB",
+                  style: TextStyle(
+                    fontSize: 24,
+                    fontWeight: FontWeight.bold,
+                    color: Color(0xFF111827),
+                  ),
+                ),
+              ),
+              const Center(
+                child: Text(
+                  "发现有趣的生活与灵魂",
+                  style: TextStyle(color: Color(0xFF6B7280), fontSize: 14),
+                ),
+              ),
+              const SizedBox(height: 60),
+
+              // 手机号输入
+              _buildTextField(
+                controller: _phoneController,
+                hint: "请输入手机号",
+                icon: Icons.phone_android_rounded,
+                keyboardType: TextInputType.phone,
+                suffix: _countdown > 0
+                    ? Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 8,
+                        ),
+                        child: Text(
+                          "${_countdown}s",
+                          style: const TextStyle(
+                            color: Color(0xFF9CA3AF),
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      )
+                    : TextButton(
+                        onPressed: _isLoading ? null : _handleSendOtp,
+                        child: const Text(
+                          "获取验证码",
+                          style: TextStyle(
+                            color: Color(0xFF6C63FF),
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ),
+              ),
+
+              if (_showOtpField) ...[
+                const SizedBox(height: 16),
+                _buildTextField(
+                  controller: _otpController,
+                  hint: "请输入验证码",
+                  icon: Icons.verified_user_outlined,
+                  keyboardType: TextInputType.number,
+                ),
+                const SizedBox(height: 24),
+                _buildActionButton("登录 / 注册", _handleVerifyOtp),
+              ],
+
+              const SizedBox(height: 40),
+
+              // 分割线
+              Row(
+                children: [
+                  Expanded(
+                    child: Divider(color: Colors.grey.withValues(alpha: 0.2)),
+                  ),
+                  const Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 16),
+                    child: Text(
+                      "其他方式",
+                      style: TextStyle(color: Color(0xFF9CA3AF), fontSize: 12),
+                    ),
+                  ),
+                  Expanded(
+                    child: Divider(color: Colors.grey.withValues(alpha: 0.2)),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 24),
+
+              // 其他登录按钮
+              Center(
+                child: CrazyIconButton(
+                  icon: Icons.email_outlined,
+                  onTap: _showEmailLoginSheet,
+                  bgColor: Colors.white,
+                  iconColor: const Color(0xFF6C63FF),
+                  size: 24,
+                ),
+              ),
+
+              const SizedBox(height: 60),
+              Center(
+                child: Wrap(
+                  alignment: WrapAlignment.center,
+                  children: [
+                    const Text(
+                      "继续操作即视为同意",
+                      style: TextStyle(fontSize: 12, color: Color(0xFF9CA3AF)),
+                    ),
+                    GestureDetector(
+                      onTap: () {},
+                      child: const Text(
+                        "《用户协议》",
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: Color(0xFF6C63FF),
+                        ),
+                      ),
+                    ),
+                    const Text(
+                      "与",
+                      style: TextStyle(fontSize: 12, color: Color(0xFF9CA3AF)),
+                    ),
+                    GestureDetector(
+                      onTap: () {},
+                      child: const Text(
+                        "《隐私政策》",
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: Color(0xFF6C63FF),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 20),
             ],
           ),
         ),
@@ -409,3 +497,4 @@ class _LoginPageState extends State<LoginPage> {
     );
   }
 }
+
