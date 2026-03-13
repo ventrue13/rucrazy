@@ -120,13 +120,23 @@ class _ProfilePageState extends State<ProfilePage> {
                         // 3. 数据统计区域
                         Row(
                           children: [
+                            Expanded(child: _buildStatBox("0", "粉丝")),
+                            const SizedBox(width: 8),
+                            Expanded(child: _buildStatBox("0", "关注")),
+                            const SizedBox(width: 8),
                             Expanded(
                               child: _buildStatBox(points.toString(), "疯点"),
                             ),
-                            const SizedBox(width: 12),
-                            Expanded(child: _buildStatBox("0", "蛐蛐")),
-                            const SizedBox(width: 12),
-                            Expanded(child: _buildStatBox("0", "海藏")),
+                          ],
+                        ),
+                        const SizedBox(height: 12),
+                        Row(
+                          children: [
+                            Expanded(child: _buildStatBox("0", "赞/收藏")),
+                            const SizedBox(width: 8),
+                            Expanded(child: _buildStatBox("0", "浏览记录")),
+                            const SizedBox(width: 8),
+                            Expanded(child: _buildStatBox("0", "草稿箱")),
                           ],
                         ),
                         const SizedBox(height: 32),
@@ -166,7 +176,7 @@ class _ProfilePageState extends State<ProfilePage> {
                           "偏好设置",
                           "隐私与应用设置",
                           const Color(0xFFF0FDF4),
-                          onTap: () {},
+                          onTap: () => _showSettings(context),
                         ),
                         const SizedBox(height: 40),
                       ],
@@ -179,6 +189,79 @@ class _ProfilePageState extends State<ProfilePage> {
         ),
       ),
     );
+  }
+
+  void _showSettings(BuildContext context) {
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.transparent,
+      builder: (context) => Container(
+        padding: const EdgeInsets.all(24),
+        decoration: const BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.vertical(top: Radius.circular(32)),
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Text(
+              "设置",
+              style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+            ),
+            const SizedBox(height: 20),
+            _buildListTile(
+              Icons.no_accounts_outlined,
+              "注销账号",
+              "永久删除账号及所有数据",
+              const Color(0xFFFEE2E2),
+              onTap: () => _handleDeleteAccount(),
+            ),
+            const SizedBox(height: 20),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _handleDeleteAccount() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text("确认注销？"),
+        content: const Text("此操作不可逆，所有数据将被永久删除。"),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text("取消"),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text("确认注销", style: TextStyle(color: Colors.red)),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed == true) {
+      try {
+        final success = await AuthService.deleteAccount();
+        if (success) {
+          if (mounted) {
+            ScaffoldMessenger.of(
+              context,
+            ).showSnackBar(const SnackBar(content: Text("账号已注销")));
+          }
+        } else {
+          throw Exception("删除失败");
+        }
+      } catch (e) {
+        if (mounted) {
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(SnackBar(content: Text("注销失败: $e")));
+        }
+      }
+    }
   }
 
   Widget _buildAppBar(BuildContext context) {
@@ -215,11 +298,7 @@ class _ProfilePageState extends State<ProfilePage> {
 
   // 头像显示逻辑
   Widget _buildAvatarSection(String username) {
-    return CrazyAvatar(
-      fallbackText: username,
-      size: 100,
-      borderRadius: 50,
-    );
+    return CrazyAvatar(fallbackText: username, size: 100, borderRadius: 50);
   }
 
   Widget _buildGenderBadge(String gender) {

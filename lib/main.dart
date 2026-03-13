@@ -66,11 +66,15 @@ class MainNavigation extends StatefulWidget {
 class _MainNavigationState extends State<MainNavigation> {
   int _selectedIndex = 0;
 
+  bool _profileChecked = false;
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      _checkProfileCompletion();
+      if (!_profileChecked) {
+        _checkProfileCompletion();
+      }
     });
   }
 
@@ -91,10 +95,19 @@ class _MainNavigationState extends State<MainNavigation> {
           profile != null && (profile['profile_completed'] == true);
 
       if (!completed) {
-        await Navigator.push(
+        final result = await Navigator.push(
           context,
           MaterialPageRoute(builder: (context) => const OnboardingPage()),
         );
+        if (result == true) {
+          setState(() {
+            _profileChecked = true;
+          });
+        }
+      } else {
+        setState(() {
+          _profileChecked = true;
+        });
       }
     } catch (e) {
       debugPrint('Profile check failed: $e');

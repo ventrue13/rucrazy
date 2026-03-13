@@ -5,7 +5,6 @@ import '../../services/bottle.dart';
 import '../../widgets/crazy_ui.dart';
 import 'detail.dart'; // 确保路径正确
 
-
 /// 漂流瓶交互状态枚举
 enum BottleInteraction {
   idle, // 初始状态/主界面
@@ -132,7 +131,6 @@ class _BottlePageState extends State<BottlePage> with TickerProviderStateMixin {
 
   // --- UI 构建 (恢复 bottle_old.dart 的样式结构) ---
 
-
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -205,7 +203,6 @@ class _BottlePageState extends State<BottlePage> with TickerProviderStateMixin {
     );
   }
 
-
   // 2. 统计面板 (旧版样式，对接新数据)
   Widget _buildStatsPanel() {
     return Align(
@@ -234,7 +231,6 @@ class _BottlePageState extends State<BottlePage> with TickerProviderStateMixin {
       ),
     );
   }
-
 
   // 3. 海洋主视图 (旧版样式，对接新状态)
   Widget _buildSeaView() {
@@ -280,10 +276,9 @@ class _BottlePageState extends State<BottlePage> with TickerProviderStateMixin {
                 ),
                 const SizedBox(height: 16),
                 CrazyButton(
-                  onTap:
-                      () => setState(
-                        () => _currentStatus = BottleInteraction.writing,
-                      ),
+                  onTap: () => setState(
+                    () => _currentStatus = BottleInteraction.writing,
+                  ),
                   color: Colors.white,
                   padding: 16,
                   child: const Center(
@@ -307,7 +302,6 @@ class _BottlePageState extends State<BottlePage> with TickerProviderStateMixin {
               ],
             ),
           ),
-
       ],
     );
   }
@@ -333,7 +327,8 @@ class _BottlePageState extends State<BottlePage> with TickerProviderStateMixin {
             ),
             const SizedBox(height: 32),
             CrazyButton(
-              onTap: () => setState(() => _currentStatus = BottleInteraction.reading),
+              onTap: () =>
+                  setState(() => _currentStatus = BottleInteraction.reading),
               color: const Color(0xFF3B82F6),
               padding: 16,
               child: const Center(
@@ -349,7 +344,8 @@ class _BottlePageState extends State<BottlePage> with TickerProviderStateMixin {
             ),
             const SizedBox(height: 12),
             CrazyButton(
-              onTap: () => setState(() => _currentStatus = BottleInteraction.idle),
+              onTap: () =>
+                  setState(() => _currentStatus = BottleInteraction.idle),
               color: Colors.transparent,
               padding: 16,
               child: const Center(
@@ -369,7 +365,6 @@ class _BottlePageState extends State<BottlePage> with TickerProviderStateMixin {
     );
   }
 
-
   // 5. 纸张视图 (阅读/书写 复用旧版样式)
   Widget _buildPaperView() {
     bool isReading = _currentStatus == BottleInteraction.reading;
@@ -383,99 +378,94 @@ class _BottlePageState extends State<BottlePage> with TickerProviderStateMixin {
       color: const Color(0xFFFDFCF0), // 全屏纸张底色
       padding: const EdgeInsets.all(24),
       child: SafeArea(
-          child: CrazyCard(
-            color: const Color(0xFFFCF8E8), // 信纸颜色
-            borderRadius: 12,
-            shadowOffset: const Offset(8, 8),
-            padding: const EdgeInsets.all(24),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(
-                      isReading ? "海洋的回响" : "书写心情",
-                      style: const TextStyle(
-                        fontSize: 22,
-                        fontWeight: FontWeight.w600,
-                        decoration: TextDecoration.underline,
-                      ),
-                    ),
-                    CrazyIconButton(
-                      icon: Icons.close,
-                      onTap:
-                          () => setState(
-                            () => _currentStatus = BottleInteraction.idle,
-                          ),
-                      size: 18,
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 30),
-                Expanded(
-                  child:
-                      isReading
-                          ? SingleChildScrollView(
-                            child: Text(
-                              "“ $displayText ”",
-                              style: const TextStyle(
-                                fontSize: 20,
-                                fontWeight: FontWeight.bold,
-                                height: 1.8,
-                                fontStyle: FontStyle.italic,
-                              ),
-                            ),
-                          )
-                          : TextField(
-                            controller: _contentController,
-                            maxLines: 10,
-                            style: const TextStyle(
-                              fontSize: 20,
-                              fontWeight: FontWeight.bold,
-                              height: 1.8,
-                              fontStyle: FontStyle.italic,
-                            ),
-                            decoration: const InputDecoration(
-                              hintText: "在信纸上留下你的秘密...",
-                              border: InputBorder.none,
-                            ),
-                          ),
-                ),
-                Center(
-                  child: CrazyButton(
-                    onTap:
-                        isReading
-                            ? () => setState(
-                              () => _currentStatus = BottleInteraction.idle,
-                            )
-                            : _handleThrow,
-                    color: isReading ? Colors.black : const Color(0xFF60A5FA),
-                    padding: 20,
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(
-                          isReading ? Icons.check : Icons.send,
-                          color: Colors.white,
-                        ),
-                        const SizedBox(width: 10),
-                        Text(
-                          isReading ? "合上信纸" : "投掷出去",
-                          style: const TextStyle(
-                            fontSize: 22,
-                            fontWeight: FontWeight.w600,
-                            color: Colors.white,
-                          ),
-                        ),
-                      ],
+        child: CrazyCard(
+          color: const Color(0xFFFCF8E8), // 信纸颜色
+          borderRadius: 12,
+          shadowOffset: const Offset(8, 8),
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(
+                    isReading ? "海洋的回响" : "书写心情",
+                    style: const TextStyle(
+                      fontSize: 22,
+                      fontWeight: FontWeight.w600,
+                      decoration: TextDecoration.underline,
                     ),
                   ),
+                  CrazyIconButton(
+                    icon: Icons.close,
+                    onTap: () =>
+                        setState(() => _currentStatus = BottleInteraction.idle),
+                    size: 18,
+                  ),
+                ],
+              ),
+              const SizedBox(height: 30),
+              Expanded(
+                child: isReading
+                    ? SingleChildScrollView(
+                        child: Text(
+                          "“ $displayText ”",
+                          style: const TextStyle(
+                            fontSize: 20,
+                            fontWeight: FontWeight.bold,
+                            height: 1.8,
+                            fontStyle: FontStyle.italic,
+                          ),
+                        ),
+                      )
+                    : TextField(
+                        controller: _contentController,
+                        maxLines: 10,
+                        style: const TextStyle(
+                          fontSize: 20,
+                          fontWeight: FontWeight.bold,
+                          height: 1.8,
+                          fontStyle: FontStyle.italic,
+                        ),
+                        decoration: const InputDecoration(
+                          hintText: "在信纸上留下你的秘密...",
+                          border: InputBorder.none,
+                        ),
+                      ),
+              ),
+              Center(
+                child: CrazyButton(
+                  onTap: isReading
+                      ? () => setState(
+                          () => _currentStatus = BottleInteraction.idle,
+                        )
+                      : _handleThrow,
+                  color: isReading ? Colors.black : const Color(0xFF60A5FA),
+                  padding: 20,
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(
+                        isReading ? Icons.check : Icons.send,
+                        color: Colors.white,
+                      ),
+                      const SizedBox(width: 10),
+                      Text(
+                        isReading ? "合上信纸" : "投掷出去",
+                        style: const TextStyle(
+                          fontSize: 22,
+                          fontWeight: FontWeight.w600,
+                          color: Colors.white,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
-
+        ),
       ),
     );
   }
@@ -562,11 +552,10 @@ class _BottlePageState extends State<BottlePage> with TickerProviderStateMixin {
               Navigator.push(
                 context,
                 MaterialPageRoute(
-                  builder:
-                      (context) => BottleDetailPage(
-                        bottle: b,
-                        isMine: false, // 既然是 picked list，就不是我写的
-                      ),
+                  builder: (context) => BottleDetailPage(
+                    bottle: b,
+                    isMine: false, // 既然是 picked list，就不是我写的
+                  ),
                 ),
               );
             },
@@ -666,7 +655,6 @@ class _BottlePageState extends State<BottlePage> with TickerProviderStateMixin {
               ],
             ),
           );
-
         }),
       ],
     );
@@ -727,4 +715,3 @@ class _BottlePageState extends State<BottlePage> with TickerProviderStateMixin {
     );
   }
 }
-

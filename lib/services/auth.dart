@@ -28,4 +28,18 @@ class AuthService {
         .maybeSingle();
     return profile != null && profile['profile_completed'] == true;
   }
+
+  /// Delete the current user's account and all associated data.
+  static Future<bool> deleteAccount() async {
+    try {
+      final res = await supabase.rpc('delete_user_account');
+      final success = (res is Map && res['success'] == true);
+      if (success) {
+        await signOut();
+      }
+      return success;
+    } catch (e) {
+      return false;
+    }
+  }
 }

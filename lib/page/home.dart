@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../module/mental/check_in_module.dart';
 import '../module/mental/trend.dart';
 import '../module/pets/pets.dart';
 import '../module/fortune.dart';
@@ -79,6 +80,8 @@ class _HomePageState extends State<HomePage> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 _buildProfileHeader(),
+                const SizedBox(height: 24),
+                CheckInModule(onCheckInSuccess: _loadUserData),
                 const SizedBox(height: 24),
                 _buildMentalStatusCard(),
                 const SizedBox(height: 25),

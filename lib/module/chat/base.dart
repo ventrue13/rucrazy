@@ -171,15 +171,14 @@ abstract class BaseChatPageState<T extends BaseChatPage> extends State<T> {
                   children: [
                     Row(
                       children: [
-                        const Icon(
-                          Icons.link,
-                          size: 14,
-                          color: Colors.blue,
-                        ),
+                        const Icon(Icons.link, size: 14, color: Colors.blue),
                         const SizedBox(width: 6),
                         Text(
                           "树洞分享",
-                          style: TextStyle(color: Colors.grey[600], fontSize: 12),
+                          style: TextStyle(
+                            color: Colors.grey[600],
+                            fontSize: 12,
+                          ),
                         ),
                       ],
                     ),

@@ -103,6 +103,19 @@ class UserPet {
     );
   }
 
+  Map<String, dynamic> toMap() {
+    return {
+      'nickname': nickname,
+      'hunger': hunger,
+      'energy': energy,
+      'intimacy': intimacy,
+      'activity': activity,
+      'happiness': happiness,
+      'level': level,
+      'updated_at': DateTime.now().toIso8601String(),
+    };
+  }
+
   String get statusText {
     if (energy < 30) return "困倦中...💤";
     if (hunger < 50) return "饿饿饭饭...🥣";

@@ -41,7 +41,10 @@ class BottleService {
   /// Get the total number of bottles in the sea.
   static Future<int> getTotalBottleCount() async {
     try {
-      final response = await supabase.from('drift_bottles').select('id').count();
+      final response = await supabase
+          .from('drift_bottles')
+          .select('id')
+          .count();
       return response.count;
     } catch (e) {
       debugPrint("getTotalBottleCount failed: $e");
@@ -69,9 +72,10 @@ class BottleService {
       // Pick one randomly from the candidates
       final List<Map<String, dynamic>> candidates =
           List<Map<String, dynamic>>.from(bottles);
-      final selected = candidates[
-        (candidates.length > 1) ? (DateTime.now().millisecond % candidates.length) : 0
-      ];
+      final selected =
+          candidates[(candidates.length > 1)
+              ? (DateTime.now().millisecond % candidates.length)
+              : 0];
 
       // Update the bottle status to picked
       await supabase

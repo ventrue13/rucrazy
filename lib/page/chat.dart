@@ -23,7 +23,7 @@ class ChatPageState extends State<ChatPage>
   void initState() {
     super.initState();
     _tabController = TabController(
-      length: 2,
+      length: 3,
       vsync: this,
       initialIndex: widget.initialActiveTab == 'group' ? 1 : 0,
     );
@@ -42,6 +42,8 @@ class ChatPageState extends State<ChatPage>
       _tabController.animateTo(0);
     } else if (tab == 'group') {
       _tabController.animateTo(1);
+    } else if (tab == 'buddy') {
+      _tabController.animateTo(2);
     }
   }
 
@@ -78,14 +80,16 @@ class ChatPageState extends State<ChatPage>
           tabs: const [
             Tab(text: "私聊"),
             Tab(text: "群聊"),
+            Tab(text: "搭子"),
           ],
         ),
         centerTitle: true,
         actions: [
           IconButton(
-            icon: const Icon(Icons.search, color: Colors.grey),
-            onPressed: () {},
+            icon: const Icon(Icons.add_circle_outline, color: Colors.black),
+            onPressed: () => _showAddMenu(context),
           ),
+          const SizedBox(width: 8),
         ],
       ),
       body: TabBarView(
@@ -93,8 +97,139 @@ class ChatPageState extends State<ChatPage>
         children: [
           _buildConversationList('private'),
           _buildConversationList('group'),
+          _buildBuddyMatching(),
         ],
       ),
+    );
+  }
+
+  void _showAddMenu(BuildContext context) {
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.transparent,
+      builder: (context) => Container(
+        padding: const EdgeInsets.symmetric(vertical: 30, horizontal: 20),
+        decoration: const BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.vertical(top: Radius.circular(32)),
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            _buildMenuItem(Icons.person_add_outlined, "添加好友", () {}),
+            const Divider(),
+            _buildMenuItem(Icons.group_add_outlined, "发起群聊", () {}),
+            const Divider(),
+            _buildMenuItem(Icons.smart_toy_outlined, "与 AI 对话", () {
+              Navigator.pop(context);
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (context) =>
+                      const ChatBotPage(name: "卡皮巴拉", avatar: "🐹"),
+                ),
+              );
+            }),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildMenuItem(IconData icon, String label, VoidCallback onTap) {
+    return ListTile(
+      leading: Icon(icon, color: Colors.black),
+      title: Text(label, style: const TextStyle(fontWeight: FontWeight.w600)),
+      onTap: onTap,
+    );
+  }
+
+  Widget _buildBuddyMatching() {
+    final myId = supabase.auth.currentUser?.id;
+    if (myId == null) return const SizedBox();
+
+    return StreamBuilder<List<Map<String, dynamic>>>(
+      stream: ChatService.getMatchingStream(myId),
+      builder: (context, snap) {
+        final matches = snap.data ?? [];
+        final isSearching =
+            matches.isNotEmpty && matches.first['status'] == 'searching';
+        final hasMatch =
+            matches.isNotEmpty && matches.first['status'] == 'matched';
+
+        return Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              if (isSearching)
+                const SizedBox(
+                  width: 100,
+                  height: 100,
+                  child: CircularProgressIndicator(
+                    color: Colors.amber,
+                    strokeWidth: 8,
+                  ),
+                )
+              else
+                const Icon(
+                  Icons.people_alt_outlined,
+                  size: 80,
+                  color: Colors.amber,
+                ),
+              const SizedBox(height: 24),
+              Text(
+                isSearching ? "正在寻找发疯搭子..." : "寻找你的发疯搭子",
+                style: const TextStyle(
+                  fontSize: 22,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              const SizedBox(height: 12),
+              Text(
+                isSearching ? "匹配过程可能需要一点时间，请耐心等待~" : "不管是饭搭子还是疯搭子，这里都有！",
+                style: const TextStyle(color: Colors.grey, fontSize: 14),
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 40),
+              ElevatedButton(
+                onPressed: () async {
+                  if (isSearching) {
+                    await ChatService.cancelMatching(myId);
+                  } else {
+                    await ChatService.startMatching(myId, "疯搭子");
+                  }
+                },
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: isSearching ? Colors.grey : Colors.black,
+                  foregroundColor: Colors.white,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 40,
+                    vertical: 16,
+                  ),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                ),
+                child: Text(
+                  isSearching ? "取消匹配" : "立即开始匹配",
+                  style: const TextStyle(fontWeight: FontWeight.bold),
+                ),
+              ),
+              if (hasMatch) ...[
+                const SizedBox(height: 16),
+                const Text(
+                  "匹配成功！快去私聊看看吧~",
+                  style: TextStyle(
+                    color: Colors.green,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ],
+            ],
+          ),
+        );
+      },
     );
   }
 
@@ -124,15 +259,13 @@ class ChatPageState extends State<ChatPage>
                   msg: "今天情绪也很稳定呢...",
                   time: "刚刚",
                   avatar: "🐹",
-                  onTap:
-                      () => Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder:
-                              (context) =>
-                                  const ChatBotPage(name: "卡皮巴拉", avatar: "🐹"),
-                        ),
-                      ),
+                  onTap: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (context) =>
+                          const ChatBotPage(name: "卡皮巴拉", avatar: "🐹"),
+                    ),
+                  ),
                 ),
               ],
             );
@@ -140,8 +273,9 @@ class ChatPageState extends State<ChatPage>
           return _buildEmptyState();
         }
 
-        final convIds =
-            participants.map((p) => p['conversation_id'] as String).toList();
+        final convIds = participants
+            .map((p) => p['conversation_id'] as String)
+            .toList();
 
         return StreamBuilder<List<Map<String, dynamic>>>(
           stream: ChatService.getConversationsStream(
@@ -165,17 +299,13 @@ class ChatPageState extends State<ChatPage>
                     msg: "今天情绪也很稳定呢...",
                     time: "刚刚",
                     avatar: "🐹",
-                    onTap:
-                        () => Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder:
-                                (context) => const ChatBotPage(
-                                  name: "卡皮巴拉",
-                                  avatar: "🐹",
-                                ),
-                          ),
-                        ),
+                    onTap: () => Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (context) =>
+                            const ChatBotPage(name: "卡皮巴拉", avatar: "🐹"),
+                      ),
+                    ),
                   ),
                 ],
               );
@@ -193,13 +323,12 @@ class ChatPageState extends State<ChatPage>
                 return ListView.separated(
                   padding: const EdgeInsets.symmetric(vertical: 10),
                   itemCount: convs.length,
-                  separatorBuilder:
-                      (context, index) => const Divider(
-                        height: 1,
-                        indent: 80, // 头像宽度后的偏移
-                        endIndent: 16,
-                        color: Color(0xFFF0F0F0),
-                      ),
+                  separatorBuilder: (context, index) => const Divider(
+                    height: 1,
+                    indent: 80, // 头像宽度后的偏移
+                    endIndent: 16,
+                    color: Color(0xFFF0F0F0),
+                  ),
                   itemBuilder: (context, index) {
                     final item = convs[index];
                     final pData = participants.firstWhere(
@@ -225,10 +354,9 @@ class ChatPageState extends State<ChatPage>
                     }
 
                     final lastMsg = (item['last_message'] ?? '暂无消息') as String;
-                    final time =
-                        item['updated_at'] != null
-                            ? _formatTime(DateTime.parse(item['updated_at']))
-                            : '';
+                    final time = item['updated_at'] != null
+                        ? _formatTime(DateTime.parse(item['updated_at']))
+                        : '';
 
                     return _buildChatItem(
                       name: displayName,
@@ -242,12 +370,11 @@ class ChatPageState extends State<ChatPage>
                         Navigator.push(
                           context,
                           MaterialPageRoute(
-                            builder:
-                                (context) => ConversationPage(
-                                  name: displayName,
-                                  avatar: displayAvatar,
-                                  conversationId: convId,
-                                ),
+                            builder: (context) => ConversationPage(
+                              name: displayName,
+                              avatar: displayAvatar,
+                              conversationId: convId,
+                            ),
                           ),
                         );
                       },
@@ -321,11 +448,7 @@ class ChatPageState extends State<ChatPage>
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
           // 左侧：头像
-          CrazyAvatar(
-            avatarUrl: avatar,
-            fallbackText: avatar,
-            size: 52,
-          ),
+          CrazyAvatar(avatarUrl: avatar, fallbackText: avatar, size: 52),
           const SizedBox(width: 12),
           // 中间：姓名与消息
           Expanded(

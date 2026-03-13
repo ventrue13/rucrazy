@@ -163,9 +163,7 @@ class TreeholeContentState extends State<TreeholeContent> {
       context: context,
       builder: (context) => AlertDialog(
         backgroundColor: Colors.white,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(24),
-        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -183,10 +181,7 @@ class TreeholeContentState extends State<TreeholeContent> {
             Text(
               profile['bio'] ?? "这个家伙很懒...",
               textAlign: TextAlign.center,
-              style: const TextStyle(
-                color: Colors.grey,
-                fontSize: 14,
-              ),
+              style: const TextStyle(color: Colors.grey, fontSize: 14),
             ),
             const SizedBox(height: 24),
             Builder(
@@ -285,14 +280,24 @@ class TreeholeContentState extends State<TreeholeContent> {
                         final bool cAnon = comment['is_anonymous'] ?? true;
                         final cAuthor = comment['profiles'];
                         return ListTile(
-                          contentPadding: const EdgeInsets.symmetric(vertical: 8),
+                          contentPadding: const EdgeInsets.symmetric(
+                            vertical: 8,
+                          ),
                           leading: GestureDetector(
                             onTap: cAnon
                                 ? null
                                 : () => _showUserProfile(cAuthor),
                             child: CrazyAvatar(
-                              avatarUrl: !cAnon ? (cAuthor != null ? cAuthor['avatar_url'] : null) : null,
-                              fallbackText: cAnon ? "👤" : (cAuthor != null ? cAuthor['username'] : null),
+                              avatarUrl: !cAnon
+                                  ? (cAuthor != null
+                                        ? cAuthor['avatar_url']
+                                        : null)
+                                  : null,
+                              fallbackText: cAnon
+                                  ? "👤"
+                                  : (cAuthor != null
+                                        ? cAuthor['username']
+                                        : null),
                               size: 40,
                             ),
                           ),
@@ -307,7 +312,10 @@ class TreeholeContentState extends State<TreeholeContent> {
                             padding: const EdgeInsets.only(top: 4.0),
                             child: Text(
                               comment['content'],
-                              style: const TextStyle(fontSize: 14, color: Colors.black87),
+                              style: const TextStyle(
+                                fontSize: 14,
+                                color: Colors.black87,
+                              ),
                             ),
                           ),
                           trailing: PopupMenuButton<String>(
@@ -433,8 +441,12 @@ class TreeholeContentState extends State<TreeholeContent> {
                 GestureDetector(
                   onTap: isAnon ? null : () => _showUserProfile(author),
                   child: CrazyAvatar(
-                    avatarUrl: !isAnon ? (author != null ? author['avatar_url'] : null) : null,
-                    fallbackText: isAnon ? "👤" : (author != null ? author['username'] : null),
+                    avatarUrl: !isAnon
+                        ? (author != null ? author['avatar_url'] : null)
+                        : null,
+                    fallbackText: isAnon
+                        ? "👤"
+                        : (author != null ? author['username'] : null),
                     size: 40,
                   ),
                 ),
@@ -451,19 +463,13 @@ class TreeholeContentState extends State<TreeholeContent> {
                     ),
                     Text(
                       _formatDateTime(post['created_at']),
-                      style: const TextStyle(
-                        fontSize: 11,
-                        color: Colors.grey,
-                      ),
+                      style: const TextStyle(fontSize: 11, color: Colors.grey),
                     ),
                   ],
                 ),
                 const Spacer(),
                 if (tagLabel != null)
-                  CrazyBadge(
-                    label: tagLabel,
-                    color: Colors.green,
-                  ),
+                  CrazyBadge(label: tagLabel, color: Colors.green),
                 if (post['isReported'] == true)
                   const Padding(
                     padding: EdgeInsets.only(left: 8.0),

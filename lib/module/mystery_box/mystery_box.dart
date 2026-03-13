@@ -8,7 +8,6 @@ import 'calendar.dart';
 import '../../services/auth.dart';
 import '../../widgets/crazy_ui.dart';
 
-
 class MysteryBoxPage extends StatefulWidget {
   const MysteryBoxPage({super.key});
 
@@ -196,7 +195,6 @@ class _MysteryBoxPageState extends State<MysteryBoxPage> {
     );
   }
 
-
   Widget _buildMainView() {
     bool isOpening = status == "opening";
     bool isFull = openedCount >= maxCount;
@@ -249,7 +247,6 @@ class _MysteryBoxPageState extends State<MysteryBoxPage> {
       ],
     );
   }
-
 
   Widget _buildCountBadge() {
     return Container(
@@ -320,7 +317,6 @@ class _MysteryBoxPageState extends State<MysteryBoxPage> {
     );
   }
 
-
   Widget _buildActionBtn(bool isOpening, bool isFull) {
     Color btnColor = isFull ? Colors.grey.shade300 : const Color(0xFFA855F7);
     String btnText = isOpening ? "拆解中..." : (isFull ? "今日额度已满" : "立即开箱");
@@ -347,4 +343,3 @@ class _MysteryBoxPageState extends State<MysteryBoxPage> {
     super.dispose();
   }
 }
-

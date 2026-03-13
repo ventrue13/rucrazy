@@ -138,10 +138,7 @@ class BottleDetailPage extends StatelessWidget {
 
                       // Footer / Status
                       if (!isMine && age > 30)
-                        CrazyBadge(
-                          label: "字迹由于存放过长已模糊",
-                          color: Colors.orange,
-                        ),
+                        CrazyBadge(label: "字迹由于存放过长已模糊", color: Colors.orange),
                     ],
                   ),
                 ),

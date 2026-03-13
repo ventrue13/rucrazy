@@ -249,8 +249,12 @@ class _PostDetailPageState extends State<PostDetailPage> {
         Row(
           children: [
             CrazyAvatar(
-              avatarUrl: !isAnon ? (author != null ? author['avatar_url'] : null) : null,
-              fallbackText: isAnon ? "👤" : (author != null ? author['username'] : null),
+              avatarUrl: !isAnon
+                  ? (author != null ? author['avatar_url'] : null)
+                  : null,
+              fallbackText: isAnon
+                  ? "👤"
+                  : (author != null ? author['username'] : null),
               size: 40,
             ),
             const SizedBox(width: 12),
@@ -411,8 +415,12 @@ class _PostDetailPageState extends State<PostDetailPage> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             CrazyAvatar(
-              avatarUrl: !cAnon ? (cAuthor != null ? cAuthor['avatar_url'] : null) : null,
-              fallbackText: cAnon ? "👤" : (cAuthor != null ? cAuthor['username'] : null),
+              avatarUrl: !cAnon
+                  ? (cAuthor != null ? cAuthor['avatar_url'] : null)
+                  : null,
+              fallbackText: cAnon
+                  ? "👤"
+                  : (cAuthor != null ? cAuthor['username'] : null),
               size: 32,
             ),
             const SizedBox(width: 12),

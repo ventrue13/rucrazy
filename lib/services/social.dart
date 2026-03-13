@@ -11,7 +11,7 @@ class SocialService {
     String? details,
   }) async {
     try {
-      await supabase.from('reports').insert({
+      await supabase.from('post_reports').insert({
         'reporter_id': reporterId,
         'target_type': targetType,
         'target_id': targetId,
@@ -35,14 +35,10 @@ class SocialService {
     if (senderId == receiverId) return "不能添加自己为好友";
 
     try {
-      final existing = await supabase
-          .from('friend_requests')
-          .select()
-          .match({
-            'sender_id': senderId,
-            'receiver_id': receiverId,
-          })
-          .maybeSingle();
+      final existing = await supabase.from('friend_requests').select().match({
+        'sender_id': senderId,
+        'receiver_id': receiverId,
+      }).maybeSingle();
 
       if (existing != null && existing['status'] == 'pending') {
         return "请求已发送，等待对方处理";
@@ -64,11 +60,10 @@ class SocialService {
   /// Check if a friend request is already sent.
   static Future<bool> hasSentRequest(String senderId, String receiverId) async {
     try {
-      final res = await supabase
-          .from('friend_requests')
-          .select('id')
-          .match({'sender_id': senderId, 'receiver_id': receiverId})
-          .maybeSingle();
+      final res = await supabase.from('friend_requests').select('id').match({
+        'sender_id': senderId,
+        'receiver_id': receiverId,
+      }).maybeSingle();
       return res != null;
     } catch (_) {
       return false;
