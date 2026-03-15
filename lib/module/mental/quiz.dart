@@ -3,7 +3,14 @@ import 'package:flutter/material.dart';
 import '../../../services/auth.dart';
 import '../../../model/quiz.dart';
 
-enum QuizType { mentalFatigue, fishAdaptability }
+/// 精神测评页面：支持多种类型的心理测试
+enum QuizType {
+  /// 精神疲劳度
+  mentalFatigue,
+
+  /// 摸鱼适应力
+  fishAdaptability
+}
 
 class QuizPage extends StatefulWidget {
   final QuizType quizType;
@@ -30,9 +37,10 @@ class _QuizPageState extends State<QuizPage> {
     _fetchAllQuizSet();
   }
 
+  /// 获取测评套题数据
   Future<void> _fetchAllQuizSet() async {
     try {
-      // 获取所有激活的测评套题
+      // TODO: 建议移至 MentalService
       final response = await supabase
           .from('quiz_definitions')
           .select()
@@ -60,7 +68,7 @@ class _QuizPageState extends State<QuizPage> {
     }
   }
 
-  /// 测评结束：计算分数并写入 user_quiz_logs
+  /// 测评结束：计算分数并记录结果
   Future<void> _finishQuiz() async {
     final userId = supabase.auth.currentUser?.id;
 
@@ -70,6 +78,7 @@ class _QuizPageState extends State<QuizPage> {
     finalCrazyScore = finalCrazyScore.clamp(60, 100);
 
     try {
+      // TODO: 建议移至 MentalService
       await supabase.from('user_quiz_logs').insert({
         'user_id': userId,
         'quiz_id': _quizSet!.id,
@@ -85,12 +94,14 @@ class _QuizPageState extends State<QuizPage> {
     }
   }
 
+  /// 根据分数获取分析文本
   String _getAnalysisText(int score) {
     if (score > 90) return "精神状态极度不稳定";
     if (score > 75) return "表面没疯内心已炸";
     return "尚在人类理解范围内";
   }
 
+  /// 切换至下一题
   void _nextQuestion() {
     if (_selectedStars == 0) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -134,34 +145,34 @@ class _QuizPageState extends State<QuizPage> {
                 child: CircularProgressIndicator(color: Colors.purple),
               )
             : (_quizSet!.questions.isEmpty)
-            ? const Center(child: Text("暂无可用题目，请稍后再试"))
-            : Column(
-                children: [
-                  _buildAppBar(_quizSet!.title),
-                  _buildProgressSection(),
-                  Expanded(
-                    child: PageView.builder(
-                      controller: _pageController,
-                      physics: const NeverScrollableScrollPhysics(),
-                      itemCount: _quizSet!.questionCount,
-                      itemBuilder: (context, index) {
-                        final questionData =
-                            _quizSet!.questions[_questionIds[index]];
-                        return _buildQuestionContent(
-                          questionData['text'] ?? "题目加载出错",
-                        );
-                      },
-                    ),
+                ? const Center(child: Text("暂无可用题目，请稍后再试"))
+                : Column(
+                    children: [
+                      _buildAppBar(_quizSet!.title),
+                      _buildProgressSection(),
+                      Expanded(
+                        child: PageView.builder(
+                          controller: _pageController,
+                          physics: const NeverScrollableScrollPhysics(),
+                          itemCount: _quizSet!.questionCount,
+                          itemBuilder: (context, index) {
+                            final questionData =
+                                _quizSet!.questions[_questionIds[index]];
+                            return _buildQuestionContent(
+                              questionData['text'] ?? "题目加载出错",
+                            );
+                          },
+                        ),
+                      ),
+                      _buildNextButton(),
+                      const SizedBox(height: 50),
+                    ],
                   ),
-                  _buildNextButton(),
-                  const SizedBox(height: 50),
-                ],
-              ),
       ),
     );
   }
 
-  // UI Styles
+  // --- UI 构建方法 ---
 
   Widget _buildAppBar(String title) {
     return Padding(
@@ -284,18 +295,15 @@ class _QuizPageState extends State<QuizPage> {
     );
   }
 
-  // Helper Function
+  // --- 辅助方法 ---
 
+  /// 从 n 个数中随机抽取 k 个不重复的索引
   List<int> pickRandomK(int n, int k) {
     if (k > n) throw ArgumentError('k cannot be greater than n');
 
-    // Create a list from 1 to n
-    List<int> numbers = List.generate(n, (i) => i + 1);
-
-    // Shuffle the list
+    List<int> numbers = List.generate(n, (i) => i);
     numbers.shuffle();
-
-    // Return the first k elements
     return numbers.sublist(0, k);
   }
 }
+

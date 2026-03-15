@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+/// CrazyButton: 一个简单的圆角点击按钮容器
 class CrazyButton extends StatelessWidget {
   final Widget child;
   final VoidCallback onTap;
@@ -18,6 +19,7 @@ class CrazyButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return GestureDetector(
       onTap: onTap,
+      behavior: HitTestBehavior.opaque,
       child: Container(
         padding: EdgeInsets.all(padding),
         decoration: BoxDecoration(
@@ -30,6 +32,7 @@ class CrazyButton extends StatelessWidget {
   }
 }
 
+/// CrazyIconButton: 基于 CrazyButton 的图标按钮
 class CrazyIconButton extends StatelessWidget {
   final IconData icon;
   final VoidCallback onTap;
@@ -57,6 +60,7 @@ class CrazyIconButton extends StatelessWidget {
   }
 }
 
+/// CrazyCard: 通用卡片组件，支持阴影和圆角
 class CrazyCard extends StatelessWidget {
   final Widget child;
   final Color color;
@@ -85,18 +89,32 @@ class CrazyCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: color,
         borderRadius: BorderRadius.circular(borderRadius),
+        boxShadow: shadowOffset != Offset.zero
+            ? [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.05),
+                  offset: shadowOffset,
+                  blurRadius: 10,
+                )
+              ]
+            : null,
       ),
       child: child,
     );
 
     if (onTap != null) {
-      return GestureDetector(onTap: onTap, child: content);
+      return GestureDetector(
+        onTap: onTap,
+        behavior: HitTestBehavior.opaque,
+        child: content,
+      );
     }
 
     return content;
   }
 }
 
+/// CrazyBadge: 状态标签/徽章组件
 class CrazyBadge extends StatelessWidget {
   final String label;
   final Color color;
@@ -129,6 +147,7 @@ class CrazyBadge extends StatelessWidget {
   }
 }
 
+/// CrazyAvatar: 头像组件，支持网络图片和首字母回退
 class CrazyAvatar extends StatelessWidget {
   final String? avatarUrl;
   final String? fallbackText;
@@ -140,25 +159,27 @@ class CrazyAvatar extends StatelessWidget {
     this.avatarUrl,
     this.fallbackText,
     this.size = 55,
-    this.borderRadius = 55, // Circular by default
+    this.borderRadius = 55, // 默认圆形
   });
 
   @override
   Widget build(BuildContext context) {
+    final bool hasValidUrl = avatarUrl != null && avatarUrl!.startsWith('http');
+
     return Container(
       width: size,
       height: size,
       decoration: BoxDecoration(
         color: const Color(0xFFF3F4F6),
         borderRadius: BorderRadius.circular(borderRadius),
-        image: avatarUrl != null && avatarUrl!.startsWith('http')
+        image: hasValidUrl
             ? DecorationImage(
                 image: NetworkImage(avatarUrl!),
                 fit: BoxFit.cover,
               )
             : null,
       ),
-      child: avatarUrl == null || !avatarUrl!.startsWith('http')
+      child: !hasValidUrl
           ? Center(
               child: Text(
                 fallbackText?.isNotEmpty == true

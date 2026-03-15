@@ -1,9 +1,12 @@
 import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import 'services/auth.dart';
-import 'widgets/crazy_ui.dart';
 
+import '../services/auth.dart';
+import '../widgets/crazy_ui.dart';
+
+/// LoginPage: 处理用户登录与注册，支持邮箱与手机号验证码 (OTP)
 class LoginPage extends StatefulWidget {
   const LoginPage({super.key});
 
@@ -12,11 +15,13 @@ class LoginPage extends StatefulWidget {
 }
 
 class _LoginPageState extends State<LoginPage> {
+  // 控制器
   final TextEditingController _emailController = TextEditingController();
   final TextEditingController _passwordController = TextEditingController();
   final TextEditingController _phoneController = TextEditingController();
   final TextEditingController _otpController = TextEditingController();
 
+  // 状态变量
   bool _isLoading = false;
   bool _showOtpField = false;
   int _countdown = 0;
@@ -32,6 +37,7 @@ class _LoginPageState extends State<LoginPage> {
     super.dispose();
   }
 
+  /// 启动验证码倒计时
   void _startTimer() {
     _countdown = 60;
     _timer?.cancel();
@@ -44,7 +50,7 @@ class _LoginPageState extends State<LoginPage> {
     });
   }
 
-  // --- 通用工具：显示提示 ---
+  /// 显示通用的提示信息
   void _showSnackBar(String msg, Color color) {
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
@@ -56,7 +62,9 @@ class _LoginPageState extends State<LoginPage> {
     );
   }
 
-  // ================= 逻辑层：邮箱登录 =================
+  // ================= 逻辑层：邮箱登录/注册 =================
+
+  /// 处理邮箱登录逻辑
   Future<void> _handleEmailLogin() async {
     final email = _emailController.text.trim();
     final password = _passwordController.text.trim();
@@ -79,7 +87,7 @@ class _LoginPageState extends State<LoginPage> {
     }
   }
 
-  // ================= 逻辑层：邮箱注册 =================
+  /// 处理邮箱注册逻辑
   Future<void> _handleEmailSignUp() async {
     final email = _emailController.text.trim();
     final password = _passwordController.text.trim();
@@ -109,11 +117,14 @@ class _LoginPageState extends State<LoginPage> {
   }
 
   // ================= 逻辑层：手机号 OTP =================
+
+  /// 格式化手机号 (默认添加 +86)
   String _formatPhone(String phone) {
     if (!phone.startsWith('+')) return '+86$phone';
     return phone;
   }
 
+  /// 处理发送验证码逻辑
   Future<void> _handleSendOtp() async {
     final phone = _phoneController.text.trim();
     if (phone.isEmpty) {
@@ -140,6 +151,7 @@ class _LoginPageState extends State<LoginPage> {
     }
   }
 
+  /// 处理校验验证码逻辑
   Future<void> _handleVerifyOtp() async {
     final phone = _phoneController.text.trim();
     final token = _otpController.text.trim();
@@ -163,8 +175,9 @@ class _LoginPageState extends State<LoginPage> {
     }
   }
 
-  // ================= UI层：各种弹窗 =================
+  // ================= UI层：各种表单弹窗 =================
 
+  /// 显示邮箱登录底栏
   void _showEmailLoginSheet() {
     _showAuthSheet(
       title: "邮箱登录",
@@ -202,6 +215,7 @@ class _LoginPageState extends State<LoginPage> {
     );
   }
 
+  /// 显示邮箱注册底栏
   void _showEmailSignUpSheet() {
     _showAuthSheet(
       title: "创建新账号",
@@ -226,6 +240,7 @@ class _LoginPageState extends State<LoginPage> {
     );
   }
 
+  /// 通用的底部表单容器
   void _showAuthSheet({
     required String title,
     required String subtitle,
@@ -282,6 +297,7 @@ class _LoginPageState extends State<LoginPage> {
     );
   }
 
+  /// 构建文本输入框
   Widget _buildTextField({
     required TextEditingController controller,
     required String hint,
@@ -311,6 +327,7 @@ class _LoginPageState extends State<LoginPage> {
     );
   }
 
+  /// 构建主操作按钮
   Widget _buildActionButton(String text, VoidCallback? onPressed) {
     return CrazyButton(
       onTap: _isLoading || onPressed == null ? () {} : onPressed,
@@ -349,7 +366,7 @@ class _LoginPageState extends State<LoginPage> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               const SizedBox(height: 80),
-              // 顶部标题
+              // 顶部品牌 Logo
               const Center(
                 child: CrazyAvatar(
                   fallbackText: "M",
@@ -376,7 +393,7 @@ class _LoginPageState extends State<LoginPage> {
               ),
               const SizedBox(height: 60),
 
-              // 手机号输入
+              // 手机号输入框
               _buildTextField(
                 controller: _phoneController,
                 hint: "请输入手机号",
@@ -408,6 +425,7 @@ class _LoginPageState extends State<LoginPage> {
                       ),
               ),
 
+              // 验证码输入框 (条件渲染)
               if (_showOtpField) ...[
                 const SizedBox(height: 16),
                 _buildTextField(
@@ -422,7 +440,7 @@ class _LoginPageState extends State<LoginPage> {
 
               const SizedBox(height: 40),
 
-              // 分割线
+              // 其他方式分割线
               Row(
                 children: [
                   Expanded(
@@ -442,7 +460,7 @@ class _LoginPageState extends State<LoginPage> {
               ),
               const SizedBox(height: 24),
 
-              // 其他登录按钮
+              // 社交/邮箱登录按钮
               Center(
                 child: CrazyIconButton(
                   icon: Icons.email_outlined,
@@ -454,6 +472,7 @@ class _LoginPageState extends State<LoginPage> {
               ),
 
               const SizedBox(height: 60),
+              // 用户协议与隐私政策
               Center(
                 child: Wrap(
                   alignment: WrapAlignment.center,

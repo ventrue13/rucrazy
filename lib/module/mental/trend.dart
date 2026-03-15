@@ -1,11 +1,13 @@
 import 'dart:typed_data';
-import 'package:flutter/material.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
-import 'package:screenshot/screenshot.dart';
-import 'package:image_gallery_saver_plus/image_gallery_saver_plus.dart';
-import 'package:permission_handler/permission_handler.dart';
-import 'package:intl/intl.dart' show DateFormat;
 
+import 'package:flutter/material.dart';
+import 'package:image_gallery_saver_plus/image_gallery_saver_plus.dart';
+import 'package:intl/intl.dart' show DateFormat;
+import 'package:permission_handler/permission_handler.dart';
+import 'package:screenshot/screenshot.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+/// 情绪趋势页面：展示用户疯值的历史变化曲线及打卡日历
 class MentalTrendPage extends StatefulWidget {
   const MentalTrendPage({super.key});
 
@@ -20,7 +22,9 @@ class _MentalTrendPageState extends State<MentalTrendPage> {
   List<double> trendData = [];
   List<String> days = [];
   bool _isLoading = true;
-  int? _selectedIndex; // 当前选中的数据点索引
+
+  /// 当前选中的数据点索引
+  int? _selectedIndex;
 
   @override
   void initState() {
@@ -28,12 +32,13 @@ class _MentalTrendPageState extends State<MentalTrendPage> {
     _fetchTrendData();
   }
 
+  /// 获取趋势数据
   Future<void> _fetchTrendData() async {
     try {
       final userId = _supabase.auth.currentUser?.id;
       if (userId == null) return;
 
-      // 从新的 check_ins 表获取数据
+      // TODO: 建议移至 MentalService
       final checkInData = await _supabase
           .from('check_ins')
           .select('check_in_date, crazy_value')
@@ -53,7 +58,7 @@ class _MentalTrendPageState extends State<MentalTrendPage> {
             .map((item) => (item['crazy_value'] as num).toDouble())
             .toList();
 
-        // 如果数据不足，保留模拟逻辑
+        // 如果数据不足，保留模拟逻辑进行展示
         if (trendData.isEmpty) {
           days = ["02-06", "02-07", "02-08", "02-09", "02-10", "02-11", "今日"];
           trendData = [20.0, 45.0, 30.0, 85.0, 55.0, 92.0, 40.0];
@@ -71,6 +76,7 @@ class _MentalTrendPageState extends State<MentalTrendPage> {
     }
   }
 
+  /// 生成并保存分享海报
   Future<void> _generatePoster() async {
     try {
       final Uint8List image = await _screenshotController.captureFromWidget(
@@ -153,6 +159,8 @@ class _MentalTrendPageState extends State<MentalTrendPage> {
     );
   }
 
+  // --- UI 构建方法 ---
+
   Widget _buildHeader(BuildContext context) {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -170,6 +178,7 @@ class _MentalTrendPageState extends State<MentalTrendPage> {
     );
   }
 
+  /// 构建主趋势卡片
   Widget _buildMainCard() {
     return Container(
       width: double.infinity,
@@ -252,6 +261,7 @@ class _MentalTrendPageState extends State<MentalTrendPage> {
     );
   }
 
+  /// 构建精神状态日历
   Widget _buildMentalCalendar() {
     return StreamBuilder<List<Map<String, dynamic>>>(
       stream: _supabase
@@ -350,7 +360,7 @@ class _MentalTrendPageState extends State<MentalTrendPage> {
     );
   }
 
-  // 获取疯值对应的颜色
+  /// 获取疯值对应的颜色
   Color getCrazyColor(int value) {
     if (value >= 80) return Colors.redAccent;
     if (value >= 50) return Colors.orangeAccent;
@@ -358,6 +368,7 @@ class _MentalTrendPageState extends State<MentalTrendPage> {
     return Colors.greenAccent;
   }
 
+  /// 处理图表触摸/滑动手势
   void _handleChartTouch(Offset localPosition, Size size) {
     if (trendData.isEmpty) return;
     const double paddingLeft = 0.0;
@@ -405,6 +416,7 @@ class _MentalTrendPageState extends State<MentalTrendPage> {
   }
 }
 
+/// 趋势图绘制器：绘制平滑曲线、网格、标签和选中提示
 class SmoothWaveWithGridPainter extends CustomPainter {
   final List<double> data;
   final List<String> labels;
@@ -438,6 +450,7 @@ class SmoothWaveWithGridPainter extends CustomPainter {
       ..strokeWidth = 1
       ..style = PaintingStyle.stroke;
 
+    // 绘制水平网格线及刻度
     for (int i = 0; i <= 4; i++) {
       double y = getY(i * 25.0);
       canvas.drawLine(Offset(0, y), Offset(width, y), gridPaint);
@@ -450,6 +463,7 @@ class SmoothWaveWithGridPainter extends CustomPainter {
       );
     }
 
+    // 绘制垂直刻度线及日期标签
     for (int i = 0; i < data.length; i++) {
       double x = getX(i);
       canvas.drawLine(
@@ -468,6 +482,7 @@ class SmoothWaveWithGridPainter extends CustomPainter {
       );
     }
 
+    // 绘制平滑曲线路径
     final path = Path();
     path.moveTo(0, getY(data[0]));
     for (int i = 0; i < data.length - 1; i++) {
@@ -482,6 +497,7 @@ class SmoothWaveWithGridPainter extends CustomPainter {
       path.cubicTo(controlX1, controlY1, controlX2, controlY2, x2, y2);
     }
 
+    // 绘制渐变填充区域
     final fillPath = Path.from(path);
     fillPath.lineTo(width, paddingTop + height);
     fillPath.lineTo(0, paddingTop + height);
@@ -498,6 +514,7 @@ class SmoothWaveWithGridPainter extends CustomPainter {
       ..style = PaintingStyle.fill;
     canvas.drawPath(fillPath, fillPaint);
 
+    // 绘制曲线轮廓
     final strokePaint = Paint()
       ..color = const Color(0xFF3B82F6)
       ..strokeWidth = 3
@@ -505,6 +522,7 @@ class SmoothWaveWithGridPainter extends CustomPainter {
       ..strokeCap = StrokeCap.round;
     canvas.drawPath(path, strokePaint);
 
+    // 绘制选中点提示
     final int? sIdx = selectedIndex;
     if (sIdx != null && sIdx < data.length) {
       final cx = getX(sIdx);
@@ -595,3 +613,4 @@ class SmoothWaveWithGridPainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant CustomPainter oldDelegate) => true;
 }
+

@@ -6,7 +6,7 @@ import 'page/chat.dart';
 import 'page/explore.dart';
 import 'page/profile.dart';
 import 'page/treehole.dart';
-import 'login.dart';
+import 'page/login.dart';
 import 'services/auth.dart';
 import 'page/onboarding.dart';
 

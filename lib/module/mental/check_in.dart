@@ -9,10 +9,10 @@ class CheckInModule extends StatefulWidget {
   const CheckInModule({super.key, required this.onCheckInSuccess});
 
   @override
-  State<CheckInModule> createState() => _CheckInModuleState();
+  State<CheckInModule> createState() => CheckInModuleState();
 }
 
-class _CheckInModuleState extends State<CheckInModule> {
+class CheckInModuleState extends State<CheckInModule> {
   final List<String> _tags = ["蜂了", "没蜂", "已蜂勿扰", "待蜂"];
   String? _selectedTag;
   final TextEditingController _reasonController = TextEditingController();
@@ -102,7 +102,7 @@ class _CheckInModuleState extends State<CheckInModule> {
     return CrazyCard(
       padding: const EdgeInsets.all(20),
       color: const Color(0xFF1C1C1E),
-      onTap: () => _showCheckInDialog(),
+      onTap: () => showCheckInDialog(context),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
@@ -169,7 +169,7 @@ class _CheckInModuleState extends State<CheckInModule> {
     );
   }
 
-  void _showCheckInDialog() {
+  void showCheckInDialog(BuildContext context) {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,

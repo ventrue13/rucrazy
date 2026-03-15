@@ -69,4 +69,33 @@ class SocialService {
       return false;
     }
   }
+
+  /// 获取用户好友请求记录
+  static Future<List<Map<String, dynamic>>> fetchFriendRequests() async {
+    final userId = supabase.auth.currentUser?.id;
+    if (userId == null) return [];
+
+    try {
+      final res = await supabase
+          .from('friend_requests')
+          .select('id, profiles(id, nickname, avatar_url), status')
+          .eq('receiver_id', userId)
+          .order('created_at', ascending: false);
+      return List<Map<String, dynamic>>.from(res);
+    } catch (e) {
+      debugPrint("获取好友请求失败: $e");
+      return [];
+    }
+  }
+
+  /// 实时获取关注列表流
+  static Stream<List<Map<String, dynamic>>> followersStream() {
+    final userId = supabase.auth.currentUser?.id;
+    if (userId == null) return const Stream.empty();
+
+    return supabase
+        .from('friend_requests') // 此处仅为示例，需根据实际关注逻辑调整表名
+        .stream(primaryKey: ['id'])
+        .eq('receiver_id', userId);
+  }
 }

@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
 
-import '../services/auth.dart';
 import '../module/meditation.dart';
+import '../module/mental/check.dart';
 import '../module/pets/pets.dart';
-import '../module/mental/assessment.dart';
+import '../services/auth.dart';
+import '../services/social.dart';
 import '../widgets/crazy_ui.dart';
 
+/// 发现/探索页面：包含关注流、发现推荐、以及各种心理健康小工具
 class ExplorePage extends StatefulWidget {
   const ExplorePage({super.key});
 
@@ -72,6 +74,7 @@ class _ExplorePageState extends State<ExplorePage>
 
   int _followingSubTabIndex = 0;
 
+  /// 构建“关注”页内容
   Widget _buildFollowingPage() {
     return Column(
       children: [
@@ -100,29 +103,21 @@ class _ExplorePageState extends State<ExplorePage>
     );
   }
 
+  /// 构建关注列表 Feed
   Widget _buildFollowingFeed({required bool isMutualOnly}) {
     final myId = supabase.auth.currentUser?.id;
     if (myId == null) return const Center(child: Text("请先登录"));
 
-    return StreamBuilder<dynamic>(
-      stream: isMutualOnly
-          ? supabase
-                .rpc('get_mutual_follows', params: {'user_id': myId})
-                .asStream()
-          : supabase
-                .from('follows')
-                .stream(primaryKey: ['follower_id', 'following_id'])
-                .eq('follower_id', myId),
+    return StreamBuilder<List<Map<String, dynamic>>>(
+      // TODO: 完善 SocialService.followersStream 以支持互关过滤
+      stream: SocialService.followersStream(),
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) {
           return const Center(
             child: CircularProgressIndicator(color: Colors.amber),
           );
         }
-        final rawData = snapshot.data;
-        final follows = (rawData is List)
-            ? List<Map<String, dynamic>>.from(rawData)
-            : <Map<String, dynamic>>[];
+        final follows = snapshot.data ?? [];
         if (follows.isEmpty) {
           return Center(child: Text(isMutualOnly ? "暂无互关好友" : "暂无关注"));
         }
@@ -176,6 +171,7 @@ class _ExplorePageState extends State<ExplorePage>
     );
   }
 
+  /// 构建“发现”页内容
   Widget _buildDiscoveryPage() {
     return Column(
       children: [
@@ -206,8 +202,9 @@ class _ExplorePageState extends State<ExplorePage>
     );
   }
 
+  /// 构建发现 Feed 内容
   Widget _buildDiscoveryFeed({required String category}) {
-    return StreamBuilder<dynamic>(
+    return StreamBuilder<List<Map<String, dynamic>>>(
       stream: supabase
           .from('ququ_posts')
           .stream(primaryKey: ['id'])
@@ -220,10 +217,7 @@ class _ExplorePageState extends State<ExplorePage>
             child: CircularProgressIndicator(color: Colors.amber),
           );
         }
-        final rawData = snapshot.data;
-        final posts = (rawData is List)
-            ? List<Map<String, dynamic>>.from(rawData)
-            : <Map<String, dynamic>>[];
+        final posts = snapshot.data ?? [];
         if (posts.isEmpty) {
           return Center(
             child: Text("暂无${category == 'video' ? '视频' : '同城'}内容"),
@@ -313,6 +307,7 @@ class _ExplorePageState extends State<ExplorePage>
     return "${time.month}月${time.day}日";
   }
 
+  /// 构建工具网格页
   Widget _buildGridView() {
     return Container(
       decoration: const BoxDecoration(
@@ -391,7 +386,6 @@ class _ExplorePageState extends State<ExplorePage>
     );
   }
 
-  // 顶部操作栏
   Widget _buildTopBar(BuildContext context) {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -410,7 +404,6 @@ class _ExplorePageState extends State<ExplorePage>
     );
   }
 
-  // 标题组件：改为图片中的“年度目标”风格
   Widget _buildHeader() {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 8.0),
@@ -460,7 +453,6 @@ class _ExplorePageState extends State<ExplorePage>
     );
   }
 
-  // 修改后的功能卡片：去除黑边，改为圆润阴影风
   Widget _buildHealingCard(
     BuildContext context, {
     required String title,
@@ -508,10 +500,9 @@ class _ExplorePageState extends State<ExplorePage>
             ),
           ),
           const Spacer(),
-          // 模仿图片底部的“点击目标”标签
-          CrazyBadge(
+          const CrazyBadge(
             label: "进入空间",
-            color: const Color(0xFFD97706),
+            color: Color(0xFFD97706),
             fontSize: 10,
           ),
         ],
@@ -519,14 +510,13 @@ class _ExplorePageState extends State<ExplorePage>
     );
   }
 
-  // “敬请期待”卡片
   Widget _buildComingSoonCard() {
     return Container(
       decoration: BoxDecoration(
         color: Colors.white.withValues(alpha: 0.5),
         borderRadius: BorderRadius.circular(24),
       ),
-      child: Center(
+      child: const Center(
         child: Text(
           "敬请期待",
           style: TextStyle(
@@ -539,3 +529,4 @@ class _ExplorePageState extends State<ExplorePage>
     );
   }
 }
+

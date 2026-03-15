@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-import '../module/mental/check_in_module.dart';
+import '../module/mental/check_in.dart';
 import '../module/mental/trend.dart';
 import '../module/pets/pets.dart';
 import '../module/fortune.dart';
@@ -33,6 +33,8 @@ class _HomePageState extends State<HomePage> {
     _loadUserData();
   }
 
+  final GlobalKey<CheckInModuleState> _checkInKey = GlobalKey<CheckInModuleState>();
+
   Future<void> _loadUserData() async {
     try {
       final userId = _supabase.auth.currentUser?.id;
@@ -44,6 +46,15 @@ class _HomePageState extends State<HomePage> {
           .eq('id', userId)
           .single();
 
+      // Load today's check-in data to sync crazy value
+      final today = DateTime.now().toIso8601String().split('T')[0];
+      final checkInData = await _supabase
+          .from('check_ins')
+          .select('crazy_value, tag')
+          .eq('user_id', userId)
+          .eq('check_in_date', today)
+          .maybeSingle();
+
       if (mounted) {
         final fortune = data['today_fortune'] as Map<String, dynamic>?;
 
@@ -52,8 +63,15 @@ class _HomePageState extends State<HomePage> {
           _displayName = data['username'] ?? "匿名疯子";
           _avatarUrl = data['avatar_url'];
           _bio = data['bio'] ?? "让发疯成为一种生活态度";
-          _crazyValue = fortune?['score'] ?? 0;
-          _statusText = fortune?['text'] ?? "尚未测试";
+          
+          if (checkInData != null) {
+            _crazyValue = checkInData['crazy_value'] ?? 0;
+            _statusText = checkInData['tag'] ?? "已打卡";
+          } else {
+            _crazyValue = fortune?['score'] ?? 0;
+            _statusText = fortune?['text'] ?? "尚未测试";
+          }
+          
           _isLoading = false;
         });
       }
@@ -81,14 +99,19 @@ class _HomePageState extends State<HomePage> {
               children: [
                 _buildProfileHeader(),
                 const SizedBox(height: 24),
-                CheckInModule(onCheckInSuccess: _loadUserData),
-                const SizedBox(height: 24),
                 _buildMentalStatusCard(),
                 const SizedBox(height: 25),
                 _buildTimelineSection(),
                 const SizedBox(height: 25),
                 _buildBottomModules(),
                 const SizedBox(height: 40),
+                // Hidden module to handle state
+                Offstage(
+                  child: CheckInModule(
+                    key: _checkInKey,
+                    onCheckInSuccess: _loadUserData,
+                  ),
+                ),
               ],
             ),
           ),
@@ -200,9 +223,33 @@ class _HomePageState extends State<HomePage> {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                const Text(
-                  "当前精神状态",
-                  style: TextStyle(color: Colors.white70, fontSize: 14),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      "当前精神状态",
+                      style: TextStyle(color: Colors.white70, fontSize: 14),
+                    ),
+                    const SizedBox(height: 4),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: getCrazyColor(_crazyValue).withValues(alpha: .2),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Text(
+                        _statusText,
+                        style: TextStyle(
+                          color: getCrazyColor(_crazyValue),
+                          fontWeight: FontWeight.bold,
+                          fontSize: 12,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
                 GestureDetector(
                   onTap: () => Navigator.push(
@@ -247,6 +294,12 @@ class _HomePageState extends State<HomePage> {
                     style: TextStyle(color: Colors.white38, fontSize: 16),
                   ),
                 ),
+                const Spacer(),
+                const Icon(
+                  Icons.add_circle_outline,
+                  color: Colors.white70,
+                  size: 32,
+                ),
               ],
             ),
             const SizedBox(height: 20),
@@ -258,35 +311,6 @@ class _HomePageState extends State<HomePage> {
                 color: getCrazyColor(_crazyValue),
                 minHeight: 8,
               ),
-            ),
-            const SizedBox(height: 20),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 6,
-                  ),
-                  decoration: BoxDecoration(
-                    color: getCrazyColor(_crazyValue).withValues(alpha: .2),
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: Text(
-                    _statusText,
-                    style: TextStyle(
-                      color: getCrazyColor(_crazyValue),
-                      fontWeight: FontWeight.bold,
-                      fontSize: 12,
-                    ),
-                  ),
-                ),
-                const Icon(
-                  Icons.add_circle_outline,
-                  color: Colors.white70,
-                  size: 28,
-                ),
-              ],
             ),
           ],
         ),
@@ -449,9 +473,6 @@ class _HomePageState extends State<HomePage> {
   }
 
   void _handleCheckIn() async {
-    // Logic remains identical to previous home.dart
-    final userId = _supabase.auth.currentUser?.id;
-    if (userId == null) return;
-    // ... validation and navigation to MentalCheckPage/QuizPage ...
+    _checkInKey.currentState?.showCheckInDialog(context);
   }
 }
