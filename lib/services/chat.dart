@@ -111,6 +111,45 @@ class ChatService {
     }
   }
 
+  /// 创建群组会话
+  static Future<String?> createGroupConversation({
+    required List<String> participantIds,
+    String? title,
+  }) async {
+    final myId = supabase.auth.currentUser?.id;
+    if (myId == null) return null;
+
+    try {
+      // 1. 创建群组会话记录
+      final newConv = await supabase
+          .from('conversations')
+          .insert({'type': 'group', 'title': title})
+          .select('id')
+          .single();
+
+      final convId = newConv['id'] as String;
+
+      // 2. 添加所有参与者 (包含自己)
+      final allParticipants = {myId, ...participantIds};
+      final List<Map<String, dynamic>> participantsData = allParticipants
+          .map(
+            (id) => {
+              'conversation_id': convId,
+              'user_id': id,
+              'role': id == myId ? 'admin' : 'member',
+            },
+          )
+          .toList();
+
+      await supabase.from('conversation_participants').insert(participantsData);
+
+      return convId;
+    } catch (e) {
+      debugPrint('createGroupConversation failed: $e');
+      return null;
+    }
+  }
+
   static Future<Map<String, Map<String, dynamic>>>
   fetchProfilesForConversations(
     List<Map<String, dynamic>> convs,

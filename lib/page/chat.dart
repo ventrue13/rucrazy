@@ -2,8 +2,12 @@ import 'package:flutter/material.dart';
 
 import '../module/chat/bot.dart';
 import '../module/chat/conversation.dart';
+import '../module/chat/add_friend.dart';
+import '../module/chat/create_group.dart';
+import '../module/chat/friend_requests.dart';
 import '../services/auth.dart';
 import '../services/chat.dart';
+import '../services/social.dart';
 import '../widgets/crazy_ui.dart';
 
 class ChatPage extends StatefulWidget {
@@ -55,9 +59,41 @@ class ChatPageState extends State<ChatPage>
         backgroundColor: Colors.white,
         elevation: 0,
         scrolledUnderElevation: 0,
-        leading: IconButton(
-          icon: const Icon(Icons.filter_alt_outlined, color: Colors.grey),
-          onPressed: () {},
+        leading: Stack(
+          alignment: Alignment.center,
+          children: [
+            IconButton(
+              icon: const Icon(
+                Icons.notifications_outlined,
+                color: Colors.black,
+              ),
+              onPressed: () => Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (context) => const FriendRequestsPage(),
+                ),
+              ),
+            ),
+            StreamBuilder<int>(
+              stream: SocialService.pendingRequestsCountStream(),
+              builder: (context, snapshot) {
+                final count = snapshot.data ?? 0;
+                if (count == 0) return const SizedBox();
+                return Positioned(
+                  right: 12,
+                  top: 12,
+                  child: Container(
+                    width: 10,
+                    height: 10,
+                    decoration: const BoxDecoration(
+                      color: Colors.red,
+                      shape: BoxShape.circle,
+                    ),
+                  ),
+                );
+              },
+            ),
+          ],
         ),
         title: TabBar(
           controller: _tabController,
@@ -116,9 +152,23 @@ class ChatPageState extends State<ChatPage>
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            _buildMenuItem(Icons.person_add_outlined, "添加好友", () {}),
+            _buildMenuItem(Icons.person_add_outlined, "添加好友", () {
+              Navigator.pop(context);
+              Navigator.push(
+                context,
+                MaterialPageRoute(builder: (context) => const AddFriendPage()),
+              );
+            }),
             const Divider(),
-            _buildMenuItem(Icons.group_add_outlined, "发起群聊", () {}),
+            _buildMenuItem(Icons.group_add_outlined, "发起群聊", () {
+              Navigator.pop(context);
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (context) => const CreateGroupPage(),
+                ),
+              );
+            }),
             const Divider(),
             _buildMenuItem(Icons.smart_toy_outlined, "与 AI 对话", () {
               Navigator.pop(context);

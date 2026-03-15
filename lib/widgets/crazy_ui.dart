@@ -95,7 +95,7 @@ class CrazyCard extends StatelessWidget {
                   color: Colors.black.withValues(alpha: 0.05),
                   offset: shadowOffset,
                   blurRadius: 10,
-                )
+                ),
               ]
             : null,
       ),
@@ -141,6 +141,47 @@ class CrazyBadge extends StatelessWidget {
           fontWeight: FontWeight.w600,
           fontSize: fontSize,
           color: color,
+        ),
+      ),
+    );
+  }
+}
+
+/// CrazyTextField: 统一风格的输入框
+class CrazyTextField extends StatelessWidget {
+  final TextEditingController? controller;
+  final String? hintText;
+  final Widget? prefixIcon;
+  final int? maxLines;
+  final TextInputType? keyboardType;
+
+  const CrazyTextField({
+    super.key,
+    this.controller,
+    this.hintText,
+    this.prefixIcon,
+    this.maxLines = 1,
+    this.keyboardType,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return TextField(
+      controller: controller,
+      maxLines: maxLines,
+      keyboardType: keyboardType,
+      decoration: InputDecoration(
+        hintText: hintText,
+        prefixIcon: prefixIcon,
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(16),
+          borderSide: BorderSide.none,
+        ),
+        filled: true,
+        fillColor: const Color(0xFFF3F4F6),
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 16,
+          vertical: 14,
         ),
       ),
     );

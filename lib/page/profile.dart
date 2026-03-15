@@ -1,7 +1,182 @@
 import 'package:flutter/material.dart';
-
 import '../widgets/crazy_ui.dart';
 import '../services/auth.dart';
+
+class EditProfilePage extends StatefulWidget {
+  final Map<String, dynamic> profile;
+  const EditProfilePage({super.key, required this.profile});
+
+  @override
+  State<EditProfilePage> createState() => _EditProfilePageState();
+}
+
+class _EditProfilePageState extends State<EditProfilePage> {
+  late TextEditingController _usernameController;
+  late TextEditingController _bioController;
+  late TextEditingController _phoneController;
+  late TextEditingController _customIdController;
+  String _gender = 'other';
+  bool _saving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _usernameController = TextEditingController(
+      text: widget.profile['username'],
+    );
+    _bioController = TextEditingController(text: widget.profile['bio']);
+    _phoneController = TextEditingController(text: widget.profile['phone']);
+    _customIdController = TextEditingController(
+      text: widget.profile['custom_id'],
+    );
+    _gender = widget.profile['gender'] ?? 'other';
+  }
+
+  Future<void> _handleSave() async {
+    setState(() => _saving = true);
+    final res = await AuthService.updateProfile(
+      username: _usernameController.text.trim(),
+      bio: _bioController.text.trim(),
+      phone: _phoneController.text.trim(),
+      customId: _customIdController.text.trim(),
+      gender: _gender,
+    );
+
+    if (mounted) {
+      setState(() => _saving = false);
+      if (res['success'] == true) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text("修改成功")));
+        Navigator.pop(context, true);
+      } else {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(res['error'] ?? "修改失败")));
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: Colors.white,
+      appBar: AppBar(
+        title: const Text(
+          "编辑资料",
+          style: TextStyle(fontWeight: FontWeight.bold),
+        ),
+        backgroundColor: Colors.white,
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        actions: [
+          if (_saving)
+            const Padding(
+              padding: EdgeInsets.all(16),
+              child: SizedBox(
+                width: 20,
+                height: 20,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              ),
+            )
+          else
+            TextButton(
+              onPressed: _handleSave,
+              child: const Text(
+                "保存",
+                style: TextStyle(
+                  color: Colors.amber,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ),
+        ],
+      ),
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _buildFieldLabel("昵称"),
+            CrazyTextField(controller: _usernameController, hintText: "设置你的昵称"),
+            const SizedBox(height: 20),
+            _buildFieldLabel("自定义 ID (每月仅可修改两次)"),
+            CrazyTextField(
+              controller: _customIdController,
+              hintText: "设置唯一 ID",
+            ),
+            const SizedBox(height: 20),
+            _buildFieldLabel("手机号 (仅用于搜索)"),
+            CrazyTextField(
+              controller: _phoneController,
+              hintText: "输入手机号",
+              keyboardType: TextInputType.phone,
+            ),
+            const SizedBox(height: 20),
+            _buildFieldLabel("性别"),
+            Row(
+              children: [
+                _buildGenderOption("male", "♂ 男"),
+                const SizedBox(width: 12),
+                _buildGenderOption("female", "♀ 女"),
+                const SizedBox(width: 12),
+                _buildGenderOption("other", "👽 神秘生物"),
+              ],
+            ),
+            const SizedBox(height: 20),
+            _buildFieldLabel("个性签名"),
+            CrazyTextField(
+              controller: _bioController,
+              hintText: "介绍一下你自己",
+              maxLines: 3,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildFieldLabel(String label) {
+    return Padding(
+      padding: const EdgeInsets.only(left: 4, bottom: 8),
+      child: Text(
+        label,
+        style: const TextStyle(
+          fontWeight: FontWeight.bold,
+          fontSize: 14,
+          color: Color(0xFF6B7280),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildGenderOption(String value, String label) {
+    final isSelected = _gender == value;
+    return GestureDetector(
+      onTap: () => setState(() => _gender = value),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+        decoration: BoxDecoration(
+          color: isSelected
+              ? Colors.amber.withValues(alpha: 0.1)
+              : const Color(0xFFF3F4F6),
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(
+            color: isSelected ? Colors.amber : Colors.transparent,
+            width: 2,
+          ),
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            color: isSelected ? Colors.amber : Colors.black87,
+            fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+          ),
+        ),
+      ),
+    );
+  }
+}
 
 class ProfilePage extends StatefulWidget {
   final VoidCallback onBack;
@@ -160,7 +335,18 @@ class _ProfilePageState extends State<ProfilePage> {
                           "编辑资料",
                           "修改昵称、头像与签名",
                           const Color(0xFFF3E8FF),
-                          onTap: () {},
+                          onTap: () async {
+                            final changed = await Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (context) =>
+                                    EditProfilePage(profile: profile),
+                              ),
+                            );
+                            if (changed == true) {
+                              setState(() => _profileFuture = _fetchProfile());
+                            }
+                          },
                         ),
                         const SizedBox(height: 12),
                         _buildListTile(

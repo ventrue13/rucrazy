@@ -33,7 +33,8 @@ class _HomePageState extends State<HomePage> {
     _loadUserData();
   }
 
-  final GlobalKey<CheckInModuleState> _checkInKey = GlobalKey<CheckInModuleState>();
+  final GlobalKey<CheckInModuleState> _checkInKey =
+      GlobalKey<CheckInModuleState>();
 
   Future<void> _loadUserData() async {
     try {
@@ -63,7 +64,7 @@ class _HomePageState extends State<HomePage> {
           _displayName = data['username'] ?? "匿名疯子";
           _avatarUrl = data['avatar_url'];
           _bio = data['bio'] ?? "让发疯成为一种生活态度";
-          
+
           if (checkInData != null) {
             _crazyValue = checkInData['crazy_value'] ?? 0;
             _statusText = checkInData['tag'] ?? "已打卡";
@@ -71,7 +72,7 @@ class _HomePageState extends State<HomePage> {
             _crazyValue = fortune?['score'] ?? 0;
             _statusText = fortune?['text'] ?? "尚未测试";
           }
-          
+
           _isLoading = false;
         });
       }

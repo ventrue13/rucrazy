@@ -9,7 +9,7 @@ enum QuizType {
   mentalFatigue,
 
   /// 摸鱼适应力
-  fishAdaptability
+  fishAdaptability,
 }
 
 class QuizPage extends StatefulWidget {
@@ -145,29 +145,29 @@ class _QuizPageState extends State<QuizPage> {
                 child: CircularProgressIndicator(color: Colors.purple),
               )
             : (_quizSet!.questions.isEmpty)
-                ? const Center(child: Text("暂无可用题目，请稍后再试"))
-                : Column(
-                    children: [
-                      _buildAppBar(_quizSet!.title),
-                      _buildProgressSection(),
-                      Expanded(
-                        child: PageView.builder(
-                          controller: _pageController,
-                          physics: const NeverScrollableScrollPhysics(),
-                          itemCount: _quizSet!.questionCount,
-                          itemBuilder: (context, index) {
-                            final questionData =
-                                _quizSet!.questions[_questionIds[index]];
-                            return _buildQuestionContent(
-                              questionData['text'] ?? "题目加载出错",
-                            );
-                          },
-                        ),
-                      ),
-                      _buildNextButton(),
-                      const SizedBox(height: 50),
-                    ],
+            ? const Center(child: Text("暂无可用题目，请稍后再试"))
+            : Column(
+                children: [
+                  _buildAppBar(_quizSet!.title),
+                  _buildProgressSection(),
+                  Expanded(
+                    child: PageView.builder(
+                      controller: _pageController,
+                      physics: const NeverScrollableScrollPhysics(),
+                      itemCount: _quizSet!.questionCount,
+                      itemBuilder: (context, index) {
+                        final questionData =
+                            _quizSet!.questions[_questionIds[index]];
+                        return _buildQuestionContent(
+                          questionData['text'] ?? "题目加载出错",
+                        );
+                      },
+                    ),
                   ),
+                  _buildNextButton(),
+                  const SizedBox(height: 50),
+                ],
+              ),
       ),
     );
   }
@@ -306,4 +306,3 @@ class _QuizPageState extends State<QuizPage> {
     return numbers.sublist(0, k);
   }
 }
-

@@ -16,6 +16,12 @@ class _TreeholePageState extends State<TreeholePage>
   List<Map<String, dynamic>> _posts = [];
   bool _isLoading = true;
 
+  /// 当前选中的二级标签（分类）
+  String _selectedSubTag = "全部";
+
+  /// 可用的二级标签列表
+  final List<String> _subTags = ["全部", "日常分享", "干饭", "摸鱼", "吐槽", "运动"];
+
   @override
   void initState() {
     super.initState();
@@ -29,14 +35,24 @@ class _TreeholePageState extends State<TreeholePage>
     super.dispose();
   }
 
+  /// 获取动态列表，支持按标签筛选
   Future<void> _fetchPosts() async {
     setState(() => _isLoading = true);
     final userId = supabase.auth.currentUser?.id;
     try {
-      final data = await supabase
+      // 保持与 ExplorePage 类似的查询风格
+      var query = supabase
           .from('ququ_posts')
-          .select('*, profiles!ququ_posts_user_id_fkey(*), post_likes(user_id)')
-          .order('created_at', ascending: false);
+          .select(
+            '*, profiles!ququ_posts_user_id_fkey(*), post_likes(user_id)',
+          );
+
+      // 如果选了特定标签，增加筛选条件
+      if (_selectedSubTag != "全部") {
+        query = query.eq('tag', _selectedSubTag);
+      }
+
+      final data = await query.order('created_at', ascending: false);
 
       if (mounted) {
         setState(() {
@@ -147,7 +163,7 @@ class _TreeholePageState extends State<TreeholePage>
         controller: _tabController,
         children: [
           _buildFeed(), // 关注 (暂时复用)
-          _buildFeed(), // 发现
+          _buildDiscoveryPage(), // 发现 (带二级标签)
         ],
       ),
       floatingActionButton: FloatingActionButton(
@@ -161,6 +177,60 @@ class _TreeholePageState extends State<TreeholePage>
           _fetchPosts(); // 发布返回后刷新
         },
         child: const Icon(Icons.add, color: Colors.white),
+      ),
+    );
+  }
+
+  /// 构建“发现”页面（包含二级标签栏）
+  Widget _buildDiscoveryPage() {
+    return Column(
+      children: [
+        // 二级标签横向滚动列表
+        _buildSubTabBar(),
+        const Divider(height: 1, color: Color(0xFFF0F0F0)),
+        Expanded(child: _buildFeed()),
+      ],
+    );
+  }
+
+  /// 构建二级标签栏
+  Widget _buildSubTabBar() {
+    return Container(
+      height: 50,
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      child: ListView.builder(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        itemCount: _subTags.length,
+        itemBuilder: (context, index) {
+          final tag = _subTags[index];
+          final isActive = _selectedSubTag == tag;
+          return GestureDetector(
+            onTap: () {
+              if (_selectedSubTag != tag) {
+                setState(() => _selectedSubTag = tag);
+                _fetchPosts();
+              }
+            },
+            child: Container(
+              margin: const EdgeInsets.only(right: 12),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+              decoration: BoxDecoration(
+                color: isActive ? Colors.black : Colors.grey.shade100,
+                borderRadius: BorderRadius.circular(20),
+              ),
+              alignment: Alignment.center,
+              child: Text(
+                tag,
+                style: TextStyle(
+                  color: isActive ? Colors.white : Colors.black54,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          );
+        },
       ),
     );
   }
