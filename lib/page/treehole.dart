@@ -267,8 +267,8 @@ class _TreeholePageState extends State<TreeholePage>
         ? author['avatar_url']
         : null;
 
-    // 模拟图片数组 (实际开发中应从 post['image_urls'] 中读取)
-    final List<dynamic> imageUrls = post['image_urls'] ?? [];
+    // 从 post['images'] 读取真实图片数组
+    final List<dynamic> imageUrls = post['images'] ?? [];
 
     return InkWell(
       onTap: () {
@@ -407,11 +407,13 @@ class _TreeholePageState extends State<TreeholePage>
   }
 
   Widget _buildImageGrid(List<dynamic> urls) {
+    if (urls.isEmpty) return const SizedBox();
+
     if (urls.length == 1) {
       return ClipRRect(
         borderRadius: BorderRadius.circular(12),
         child: Image.network(
-          urls[0],
+          urls[0].toString(),
           fit: BoxFit.cover,
           height: 180,
           width: 240,
@@ -420,20 +422,26 @@ class _TreeholePageState extends State<TreeholePage>
     }
 
     int columns = urls.length == 4 ? 2 : 3;
-    return GridView.builder(
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: columns,
-        crossAxisSpacing: 6,
-        mainAxisSpacing: 6,
-        childAspectRatio: 1,
-      ),
-      itemCount: urls.length,
-      itemBuilder: (context, index) {
-        return ClipRRect(
-          borderRadius: BorderRadius.circular(8),
-          child: Image.network(urls[index], fit: BoxFit.cover),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final spacing = 6.0;
+        final totalSpacing = spacing * (columns - 1);
+        final itemWidth = (constraints.maxWidth - totalSpacing) / columns;
+
+        return Wrap(
+          spacing: spacing,
+          runSpacing: spacing,
+          children: urls.map((url) {
+            return ClipRRect(
+              borderRadius: BorderRadius.circular(8),
+              child: Image.network(
+                url.toString(),
+                fit: BoxFit.cover,
+                width: itemWidth,
+                height: itemWidth,
+              ),
+            );
+          }).toList(),
         );
       },
     );

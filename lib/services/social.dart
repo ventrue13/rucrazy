@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'auth.dart';
+import 'chat.dart';
 
 class SocialService {
   /// Submit a report for a post or comment.
@@ -90,7 +91,7 @@ class SocialService {
 
   /// 处理好友请求 (接受/拒绝)
   static Future<bool> handleFriendRequest({
-    required String requestId,
+    required int requestId,
     required bool accept,
   }) async {
     try {
@@ -103,36 +104,18 @@ class SocialService {
             .single();
 
         final senderId = req['sender_id'];
-        final receiverId = req['receiver_id'];
 
         // 调用 ChatService 创建私聊
-        // 注意：ChatService 已经在 chat.dart 中定义
+        try {
+          await ChatService.getOrCreatePrivateChat(senderId);
+        } catch (e) {
+          debugPrint("Auto create chat failed: $e");
+        }
+
         await supabase
             .from('friend_requests')
             .update({'status': 'accepted'})
             .eq('id', requestId);
-
-        try {
-          // 这里我们引用 ChatService (假设它处理了去重)
-          // 如果 social.dart 没导入 chat.dart, 我们需要处理导入或直接使用 supabase 操作
-          final existingConv = await supabase
-              .from('conversations')
-              .select('id')
-              .eq('type', 'private')
-              .or(
-                'and(creator_id.eq.$senderId,name.eq.private),and(creator_id.eq.$receiverId,name.eq.private)',
-              ) // 这里的逻辑取决于 ChatService 如何创建
-              .limit(1)
-              .maybeSingle();
-
-          if (existingConv == null) {
-            // 创建会话的逻辑通常在 ChatService.getOrCreatePrivateConversation
-            // 我们可以在这里简单更新状态，具体的会话创建可以交给 UI 触发或者在这里实现
-          }
-        } catch (e) {
-          debugPrint("Auto create conversation failed: $e");
-          // 即使会话创建失败，好友状态也要更新成功
-        }
       } else {
         await supabase
             .from('friend_requests')
@@ -219,13 +202,16 @@ class SocialService {
     final userId = supabase.auth.currentUser?.id;
     if (userId == null) return Stream.value(0);
 
+    // Filter for 'pending' status ONLY to ensure red dot disappears after handling
     return supabase
         .from('friend_requests')
         .stream(primaryKey: ['id'])
         .map(
           (list) => list
               .where(
-                (r) => r['receiver_id'] == userId && r['status'] == 'pending',
+                (r) =>
+                    r['receiver_id'] == userId &&
+                    (r['status'] == 'pending' || r['status'] == null),
               )
               .length,
         );

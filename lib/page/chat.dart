@@ -21,7 +21,6 @@ class ChatPage extends StatefulWidget {
 class ChatPageState extends State<ChatPage>
     with SingleTickerProviderStateMixin {
   late TabController _tabController;
-  // Random was previously used for placeholder tags; real profile data replaces it.
 
   @override
   void initState() {
@@ -39,7 +38,6 @@ class ChatPageState extends State<ChatPage>
     super.dispose();
   }
 
-  // 暴露给外部调用，保持与原有接口兼容
   void activateTab(String tab) {
     if (!mounted) return;
     if (tab == 'private') {
@@ -287,147 +285,146 @@ class ChatPageState extends State<ChatPage>
     final myId = supabase.auth.currentUser?.id;
     if (myId == null) return const SizedBox();
 
-    return StreamBuilder<List<Map<String, dynamic>>>(
-      stream: ChatService.getParticipantsStream(myId),
-      builder: (context, pSnap) {
-        if (!pSnap.hasData) {
-          return const Center(
-            child: CircularProgressIndicator(color: Colors.black),
-          );
-        }
+    Future<void> handleRefresh() async {
+      setState(() {});
+      await Future.delayed(const Duration(milliseconds: 500));
+    }
 
-        final participants = pSnap.data!;
-
-        // 如果没有会话，且是私聊，显示机器人卡皮巴拉
-        if (participants.isEmpty) {
-          if (type == 'private') {
-            return ListView(
-              padding: const EdgeInsets.symmetric(vertical: 10),
-              children: [
-                _buildChatItem(
-                  name: "卡皮巴拉",
-                  msg: "今天情绪也很稳定呢...",
-                  time: "刚刚",
-                  avatar: "🐹",
-                  onTap: () => Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (context) =>
-                          const ChatBotPage(name: "卡皮巴拉", avatar: "🐹"),
-                    ),
-                  ),
-                ),
-              ],
-            );
-          }
-          return _buildEmptyState();
-        }
-
-        final convIds = participants
-            .map((p) => p['conversation_id'] as String)
-            .toList();
-
+    return StreamBuilder<int>(
+      stream: Stream.periodic(const Duration(seconds: 30), (i) => i),
+      builder: (context, _) {
         return StreamBuilder<List<Map<String, dynamic>>>(
-          stream: ChatService.getConversationsStream(
-            conversationIds: convIds,
-            type: type,
-          ),
-          builder: (context, cSnap) {
-            if (!cSnap.hasData) {
+          stream: ChatService.getParticipantsStream(myId),
+          builder: (context, pSnap) {
+            if (!pSnap.hasData) {
               return const Center(
                 child: CircularProgressIndicator(color: Colors.black),
               );
             }
 
-            final convs = cSnap.data!;
-            if (convs.isEmpty && type == 'private') {
-              return ListView(
-                padding: const EdgeInsets.symmetric(vertical: 10),
-                children: [
-                  _buildChatItem(
-                    name: "卡皮巴拉",
-                    msg: "今天情绪也很稳定呢...",
-                    time: "刚刚",
-                    avatar: "🐹",
-                    onTap: () => Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (context) =>
-                            const ChatBotPage(name: "卡皮巴拉", avatar: "🐹"),
-                      ),
+            final participants = pSnap.data!;
+            if (participants.isEmpty) {
+              return RefreshIndicator(
+                color: Colors.amber,
+                onRefresh: handleRefresh,
+                child: CustomScrollView(
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  slivers: [
+                    SliverFillRemaining(
+                      hasScrollBody: false,
+                      child: _buildEmptyState(),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               );
             }
-            // We need to fetch other participants' profiles to display real names/avatars
-            return FutureBuilder<Map<String, Map<String, dynamic>>>(
-              future: ChatService.fetchProfilesForConversations(
-                convs,
-                participants,
-                myId,
-              ),
-              builder: (context, profSnap) {
-                final profileMap = profSnap.data ?? {};
 
-                return ListView.separated(
-                  padding: const EdgeInsets.symmetric(vertical: 10),
-                  itemCount: convs.length,
-                  separatorBuilder: (context, index) => const Divider(
-                    height: 1,
-                    indent: 80, // 头像宽度后的偏移
-                    endIndent: 16,
-                    color: Color(0xFFF0F0F0),
+            final convIds = participants
+                .map((p) => p['chat_id'] as String)
+                .toList();
+
+            return StreamBuilder<List<Map<String, dynamic>>>(
+              stream: ChatService.getChatsStream(chatIds: convIds, type: type),
+              builder: (context, cSnap) {
+                if (!cSnap.hasData) {
+                  return const Center(
+                    child: CircularProgressIndicator(color: Colors.black),
+                  );
+                }
+
+                final convs = cSnap.data!;
+                if (convs.isEmpty) {
+                  return RefreshIndicator(
+                    color: Colors.amber,
+                    onRefresh: handleRefresh,
+                    child: CustomScrollView(
+                      physics: const AlwaysScrollableScrollPhysics(),
+                      slivers: [
+                        SliverFillRemaining(
+                          hasScrollBody: false,
+                          child: _buildEmptyState(),
+                        ),
+                      ],
+                    ),
+                  );
+                }
+
+                return FutureBuilder<Map<String, Map<String, dynamic>>>(
+                  future: ChatService.fetchProfilesForChats(
+                    convs,
+                    participants,
+                    myId,
                   ),
-                  itemBuilder: (context, index) {
-                    final item = convs[index];
-                    final pData = participants.firstWhere(
-                      (p) => p['conversation_id'] == item['id'],
-                      orElse: () => <String, dynamic>{},
-                    );
+                  builder: (context, profSnap) {
+                    final profileMap = profSnap.data ?? {};
 
-                    String displayName =
-                        item['name'] ?? (type == 'private' ? '私聊' : '群聊');
-                    String displayAvatar =
-                        item['avatar_url'] ?? (type == 'private' ? '👤' : '🔥');
-                    Map<String, dynamic>? otherProfile = profileMap[item['id']];
-                    if (otherProfile != null) {
-                      displayName =
-                          pData['alias'] ??
-                          otherProfile['username'] ??
-                          displayName;
-                      displayAvatar =
-                          otherProfile['avatar_url'] ?? displayAvatar;
-                    } else if (type == 'private') {
-                      // fallback: try to use item.name/avatar if present
-                      displayName = pData['alias'] ?? (item['name'] ?? '私聊');
-                    }
+                    return RefreshIndicator(
+                      color: Colors.amber,
+                      onRefresh: handleRefresh,
+                      child: ListView.separated(
+                        physics: const AlwaysScrollableScrollPhysics(),
+                        padding: const EdgeInsets.symmetric(vertical: 10),
+                        itemCount: convs.length,
+                        separatorBuilder: (context, index) => const Divider(
+                          height: 1,
+                          indent: 80,
+                          endIndent: 16,
+                          color: Color(0xFFF0F0F0),
+                        ),
+                        itemBuilder: (context, index) {
+                          final item = convs[index];
+                          final pData = participants.firstWhere(
+                            (p) => p['chat_id'] == item['id'],
+                            orElse: () => <String, dynamic>{},
+                          );
 
-                    final lastMsg = (item['last_message'] ?? '暂无消息') as String;
-                    final time = item['updated_at'] != null
-                        ? _formatTime(DateTime.parse(item['updated_at']))
-                        : '';
+                          String displayName =
+                              item['name'] ?? (type == 'private' ? '私聊' : '群聊');
+                          String displayAvatar =
+                              item['avatar_url'] ??
+                              (type == 'private' ? '👤' : '🔥');
+                          Map<String, dynamic>? otherProfile =
+                              profileMap[item['id']];
+                          if (otherProfile != null) {
+                            displayName =
+                                pData['alias'] ??
+                                otherProfile['username'] ??
+                                displayName;
+                            displayAvatar =
+                                otherProfile['avatar_url'] ?? displayAvatar;
+                          } else if (type == 'private') {
+                            displayName =
+                                pData['alias'] ?? (item['name'] ?? '私聊');
+                          }
 
-                    return _buildChatItem(
-                      name: displayName,
-                      msg: lastMsg,
-                      time: time,
-                      avatar: displayAvatar,
-                      profile: otherProfile,
-                      onTap: () async {
-                        // navigate to conversation; ensure it exists
-                        final convId = item['id'] as String;
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (context) => ConversationPage(
-                              name: displayName,
-                              avatar: displayAvatar,
-                              conversationId: convId,
-                            ),
-                          ),
-                        );
-                      },
+                          final lastMsg =
+                              (item['last_message'] ?? '暂无消息') as String;
+                          final time = item['updated_at'] != null
+                              ? _formatTime(DateTime.parse(item['updated_at']))
+                              : '';
+
+                          return _buildChatItem(
+                            name: displayName,
+                            msg: lastMsg,
+                            time: time,
+                            avatar: displayAvatar,
+                            profile: otherProfile,
+                            onTap: () async {
+                              final convId = item['id'] as String;
+                              Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (context) => ConversationPage(
+                                    name: displayName,
+                                    avatar: displayAvatar,
+                                    chatId: convId,
+                                  ),
+                                ),
+                              );
+                            },
+                          );
+                        },
+                      ),
                     );
                   },
                 );
@@ -447,7 +444,6 @@ class ChatPageState extends State<ChatPage>
     required VoidCallback onTap,
     Map<String, dynamic>? profile,
   }) {
-    // Use real profile data when available
     bool? isMale;
     int? age;
     String? genderIcon;
@@ -497,10 +493,8 @@ class ChatPageState extends State<ChatPage>
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          // 左侧：头像
           CrazyAvatar(avatarUrl: avatar, fallbackText: avatar, size: 52),
           const SizedBox(width: 12),
-          // 中间：姓名与消息
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -538,7 +532,6 @@ class ChatPageState extends State<ChatPage>
               ],
             ),
           ),
-          // 右侧：时间
           Text(
             time,
             style: const TextStyle(

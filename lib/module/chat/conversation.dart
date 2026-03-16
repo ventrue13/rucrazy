@@ -4,12 +4,12 @@ import 'base.dart';
 import 'settings.dart'; // Import the new settings page
 
 class ConversationPage extends BaseChatPage {
-  final String conversationId;
+  final String chatId;
   // It is recommended to pass the target user info from the list page
   // But for now we use the base class name/avatar
   const ConversationPage({
     super.key,
-    required this.conversationId,
+    required this.chatId,
     super.name = "聊天对象",
     super.avatar = "👤",
   });
@@ -30,9 +30,9 @@ class _ConversationPageState extends BaseChatPageState<ConversationPage> {
     _fetchTargetUserId();
     // 订阅数据库变更
     final stream = supabase
-        .from('messages')
+        .from('chat_messages')
         .stream(primaryKey: ['id'])
-        .eq('conversation_id', widget.conversationId)
+        .eq('chat_id', widget.chatId)
         .order('created_at', ascending: true);
 
     _streamSubscription = stream.listen((List<Map<String, dynamic>> data) {
@@ -52,16 +52,16 @@ class _ConversationPageState extends BaseChatPageState<ConversationPage> {
     if (myId == null) return;
 
     await supabase
-        .from('conversation_participants')
+        .from('chat_participants')
         .update({'last_read_at': DateTime.now().toIso8601String()})
-        .eq('conversation_id', widget.conversationId)
+        .eq('chat_id', widget.chatId)
         .eq('user_id', myId);
 
     try {
       final data = await supabase
-          .from('conversation_participants')
+          .from('chat_participants')
           .select('user_id')
-          .eq('conversation_id', widget.conversationId)
+          .eq('chat_id', widget.chatId)
           .neq('user_id', myId)
           .maybeSingle();
 
@@ -118,7 +118,7 @@ class _ConversationPageState extends BaseChatPageState<ConversationPage> {
     // 1. 乐观更新 (先上屏)
     final tempMsg = ChatMessage(
       id: -1,
-      conversationId: widget.conversationId,
+      chatId: widget.chatId,
       senderId: myId,
       content: text,
       messageType: 'text',
@@ -129,31 +129,21 @@ class _ConversationPageState extends BaseChatPageState<ConversationPage> {
 
     try {
       // 2. 插入数据库
-      await supabase.from('messages').insert({
-        'conversation_id': widget.conversationId,
+      await supabase.from('chat_messages').insert({
+        'chat_id': widget.chatId,
         'sender_id': myId,
         'content': text,
         'message_type': 'text',
       });
 
-      // 3. 更新会话最后一条消息
-      await supabase
-          .from('conversations')
-          .update({
-            'last_message': text,
-            'updated_at': DateTime.now().toIso8601String(),
-          })
-          .eq('id', widget.conversationId);
-
-      // 4. Update local message status upon success: Stream will push real message
-      //    but in case of delay, mark temp messages as sent.
+      // 3. 更新本地消息状态
       if (mounted) {
         setState(() {
           displayMessages = displayMessages.map((m) {
             if (m.id == -1 && m.content == text) {
               return ChatMessage(
                 id: m.id,
-                conversationId: m.conversationId,
+                chatId: m.chatId,
                 senderId: m.senderId,
                 content: m.content,
                 messageType: m.messageType,
@@ -178,7 +168,7 @@ class _ConversationPageState extends BaseChatPageState<ConversationPage> {
             if (m.id == -1 && m.content == text) {
               return ChatMessage(
                 id: m.id,
-                conversationId: m.conversationId,
+                chatId: m.chatId,
                 senderId: m.senderId,
                 content: m.content,
                 messageType: m.messageType,
@@ -197,8 +187,6 @@ class _ConversationPageState extends BaseChatPageState<ConversationPage> {
   @override
   void onOpenSettings() {
     if (_targetUserId == null) {
-      // Ideally you should pass the target ID from the previous screen
-      // If fetching fails, we can't open settings properly for User Actions
       ScaffoldMessenger.of(
         context,
       ).showSnackBar(const SnackBar(content: Text("正在获取用户信息，请稍后...")));
@@ -210,7 +198,7 @@ class _ConversationPageState extends BaseChatPageState<ConversationPage> {
       context,
       MaterialPageRoute(
         builder: (context) => ChatSettingsPage(
-          conversationId: widget.conversationId,
+          chatId: widget.chatId,
           targetUserId: _targetUserId!,
           targetName: _displayName ?? widget.name,
           targetAvatar: _displayAvatar ?? widget.avatar,

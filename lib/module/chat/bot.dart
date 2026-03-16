@@ -17,7 +17,7 @@ class _ChatBotPageState extends BaseChatPageState<ChatBotPage> {
     addMessageToUI(
       ChatMessage(
         id: -1,
-        conversationId: "local_bot",
+        chatId: "local_bot",
         senderId: "bot",
         content: "你好呀！我是你的 AI 助手，有什么可以帮你的吗？",
         messageType: "text",
@@ -37,7 +37,7 @@ class _ChatBotPageState extends BaseChatPageState<ChatBotPage> {
     addMessageToUI(
       ChatMessage(
         id: DateTime.now().millisecondsSinceEpoch,
-        conversationId: "local_bot",
+        chatId: "local_bot",
         senderId: "me",
         content: text,
         messageType: "text",
@@ -62,7 +62,7 @@ class _ChatBotPageState extends BaseChatPageState<ChatBotPage> {
       addMessageToUI(
         ChatMessage(
           id: DateTime.now().millisecondsSinceEpoch + 1,
-          conversationId: "local_bot",
+          chatId: "local_bot",
           senderId: "bot",
           content: botReply,
           messageType: "text",

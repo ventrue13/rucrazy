@@ -184,10 +184,7 @@ class _PostDetailPageState extends State<PostDetailPage> {
           'user_id': userId,
         });
       }
-      await supabase
-          .from('post_main')
-          .update({'like_count': newCount})
-          .eq('id', _currentPost['id']);
+      // Trigger handles like_count update on post_main
     } catch (e) {
       _fetchComments(); // Error recovery
     }
@@ -224,11 +221,7 @@ class _PostDetailPageState extends State<PostDetailPage> {
       FocusScope.of(context).unfocus();
 
       final newCommentCount = (_currentPost['comment_count'] ?? 0) + 1;
-      await supabase
-          .from('post_main')
-          .update({'comment_count': newCommentCount})
-          .eq('id', _currentPost['id']);
-
+      // Triggers handle the count update on post_main, we just update local state
       setState(() {
         _currentPost['comment_count'] = newCommentCount;
       });
@@ -269,10 +262,7 @@ class _PostDetailPageState extends State<PostDetailPage> {
           'user_id': myId,
         });
       }
-      await supabase
-          .from('post_comments')
-          .update({'like_count': nextCount})
-          .eq('id', commentId);
+      // Trigger handles like_count update on post_comments
     } catch (e) {
       debugPrint("Toggle comment like error: $e");
     }
@@ -440,11 +430,10 @@ class _PostDetailPageState extends State<PostDetailPage> {
                 icon: Icons.chat_bubble_outline,
                 onTap: () async {
                   final targetId = author!['id'] as String;
-                  final convId =
-                      await ChatService.getOrCreatePrivateConversation(
-                        targetId,
-                      );
-                  if (convId != null) {
+                  final chatId = await ChatService.getOrCreatePrivateChat(
+                    targetId,
+                  );
+                  if (chatId != null) {
                     if (!mounted) return;
                     Navigator.push(
                       context,
@@ -452,7 +441,7 @@ class _PostDetailPageState extends State<PostDetailPage> {
                         builder: (context) => ConversationPage(
                           name: author['username'] ?? '私聊',
                           avatar: author['avatar_url'] ?? '👤',
-                          conversationId: convId,
+                          chatId: chatId,
                         ),
                       ),
                     );
@@ -1001,8 +990,8 @@ class ShareBottomSheetState extends State<ShareBottomSheet> {
 
     try {
       final data = await supabase
-          .from('conversation_participants')
-          .select('conversation:conversations(*)')
+          .from('chat_participants')
+          .select('chat:chats(*)')
           .eq('user_id', myId)
           .order('last_read_at', ascending: false)
           .limit(5);
@@ -1012,18 +1001,18 @@ class ShareBottomSheetState extends State<ShareBottomSheet> {
         _isLoading = false;
       });
     } catch (e) {
-      debugPrint("Load conversations failed: $e");
+      debugPrint("Load chats failed: $e");
       setState(() => _isLoading = false);
     }
   }
 
-  Future<void> _shareToConversation(Map<String, dynamic> conversation) async {
+  Future<void> _shareToConversation(Map<String, dynamic> chat) async {
     final myId = supabase.auth.currentUser?.id;
-    final convId = conversation['id'];
+    final chatId = chat['id'];
 
     try {
-      await supabase.from('messages').insert({
-        'conversation_id': convId,
+      await supabase.from('chat_messages').insert({
+        'chat_id': chatId,
         'sender_id': myId,
         'message_type': 'post_share',
         'content': '[分享] ${widget.post['content'] ?? '帖子'}',
@@ -1031,18 +1020,18 @@ class ShareBottomSheetState extends State<ShareBottomSheet> {
       });
 
       await supabase
-          .from('conversations')
+          .from('chats')
           .update({
             'last_message': '[分享] 帖子',
             'updated_at': DateTime.now().toIso8601String(),
           })
-          .eq('id', convId);
+          .eq('id', chatId);
 
       if (mounted) {
         Navigator.pop(context);
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(SnackBar(content: Text("已分享给 ${conversation['name']}")));
+        ).showSnackBar(SnackBar(content: Text("已分享给 ${chat['name']}")));
       }
     } catch (e) {
       debugPrint("Share failed: $e");
@@ -1099,12 +1088,11 @@ class ShareBottomSheetState extends State<ShareBottomSheet> {
                           const SizedBox(width: 16),
                       itemBuilder: (context, index) {
                         final item = _recentConversations[index];
-                        final conv =
-                            item['conversation'] as Map<String, dynamic>;
+                        final chat = item['chat'] as Map<String, dynamic>;
                         return _buildShareAvatar(
-                          conv['name'] ?? '未知',
-                          conv['avatar_url'] ?? '',
-                          () => _shareToConversation(conv),
+                          chat['name'] ?? '未知',
+                          chat['avatar_url'] ?? '',
+                          () => _shareToConversation(chat),
                         );
                       },
                     ),

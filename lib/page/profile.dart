@@ -264,7 +264,7 @@ class _MyPostsPageState extends State<MyPostsPage> {
   Widget _buildPostCard(Map<String, dynamic> post) {
     final author = post['profiles'];
     final authorName = author?['username'] ?? "我";
-    final List<dynamic> imageUrls = post['image_urls'] ?? [];
+    final List<dynamic> imageUrls = post['images'] ?? [];
 
     return InkWell(
       onTap: () {
@@ -366,20 +366,28 @@ class _MyPostsPageState extends State<MyPostsPage> {
       );
     }
     int columns = urls.length == 4 ? 2 : 3;
-    return GridView.builder(
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: columns,
-        crossAxisSpacing: 6,
-        mainAxisSpacing: 6,
-        childAspectRatio: 1,
-      ),
-      itemCount: urls.length,
-      itemBuilder: (context, index) => ClipRRect(
-        borderRadius: BorderRadius.circular(8),
-        child: Image.network(urls[index], fit: BoxFit.cover),
-      ),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final spacing = 6.0;
+        final totalSpacing = spacing * (columns - 1);
+        final itemWidth = (constraints.maxWidth - totalSpacing) / columns;
+
+        return Wrap(
+          spacing: spacing,
+          runSpacing: spacing,
+          children: urls.map((url) {
+            return ClipRRect(
+              borderRadius: BorderRadius.circular(8),
+              child: Image.network(
+                url,
+                fit: BoxFit.cover,
+                width: itemWidth,
+                height: itemWidth,
+              ),
+            );
+          }).toList(),
+        );
+      },
     );
   }
 }

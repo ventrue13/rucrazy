@@ -2,14 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 class ChatSettingsPage extends StatefulWidget {
-  final String conversationId;
+  final String chatId;
   final String targetUserId; // The ID of the person we are chatting with
   final String targetName;
   final String targetAvatar;
 
   const ChatSettingsPage({
     super.key,
-    required this.conversationId,
+    required this.chatId,
     required this.targetUserId,
     required this.targetName,
     required this.targetAvatar,
@@ -32,16 +32,16 @@ class _ChatSettingsPageState extends State<ChatSettingsPage> {
     _loadSettings();
   }
 
-  /// Load current user settings for this conversation
+  /// Load current user settings for this chat
   Future<void> _loadSettings() async {
     final myId = supabase.auth.currentUser?.id;
     if (myId == null) return;
 
     try {
       final data = await supabase
-          .from('conversation_participants')
+          .from('chat_participants')
           .select('is_muted, alias')
-          .eq('conversation_id', widget.conversationId)
+          .eq('chat_id', widget.chatId)
           .eq('user_id', myId)
           .single();
 
@@ -66,9 +66,9 @@ class _ChatSettingsPageState extends State<ChatSettingsPage> {
 
     try {
       await supabase
-          .from('conversation_participants')
+          .from('chat_participants')
           .update({'is_muted': value})
-          .match({'conversation_id': widget.conversationId, 'user_id': myId});
+          .match({'chat_id': widget.chatId, 'user_id': myId});
     } catch (e) {
       // Revert on error
       setState(() => _isMuted = !value);
@@ -121,9 +121,9 @@ class _ChatSettingsPageState extends State<ChatSettingsPage> {
     if (newAlias != null) {
       try {
         await supabase
-            .from('conversation_participants')
+            .from('chat_participants')
             .update({'alias': newAlias})
-            .match({'conversation_id': widget.conversationId, 'user_id': myId});
+            .match({'chat_id': widget.chatId, 'user_id': myId});
 
         setState(() {
           _alias = newAlias;
@@ -162,7 +162,7 @@ class _ChatSettingsPageState extends State<ChatSettingsPage> {
     }
   }
 
-  /// Delete Conversation / Unfriend
+  /// Delete Chat / Unfriend
   Future<void> _deleteRelationship() async {
     final myId = supabase.auth.currentUser?.id;
     if (myId == null) return;
@@ -175,8 +175,8 @@ class _ChatSettingsPageState extends State<ChatSettingsPage> {
 
     if (confirm == true) {
       try {
-        await supabase.from('conversation_participants').delete().match({
-          'conversation_id': widget.conversationId,
+        await supabase.from('chat_participants').delete().match({
+          'chat_id': widget.chatId,
           'user_id': myId,
         });
 

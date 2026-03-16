@@ -1,5 +1,5 @@
-/// Supabase Table: [conversations]
-class Conversation {
+/// Supabase Table: [chats]
+class Chat {
   final String id;
   final String type; // 'private' or 'group'
   final String name;
@@ -7,7 +7,7 @@ class Conversation {
   final String? lastMessage;
   final DateTime updatedAt;
 
-  Conversation({
+  Chat({
     required this.id,
     required this.type,
     required this.name,
@@ -16,8 +16,8 @@ class Conversation {
     required this.updatedAt,
   });
 
-  factory Conversation.fromJson(Map<String, dynamic> json) {
-    return Conversation(
+  factory Chat.fromJson(Map<String, dynamic> json) {
+    return Chat(
       id: json['id'],
       type: json['type'] ?? 'private',
       name: json['name'] ?? '未命名会话',
@@ -30,10 +30,10 @@ class Conversation {
   }
 }
 
-/// Supabase Table: [messages]
+/// Supabase Table: [chat_messages]
 class ChatMessage {
   final int id;
-  final String conversationId;
+  final String chatId;
   final String senderId;
   final String content;
   final String messageType; // 'text', 'image', etc.
@@ -43,7 +43,7 @@ class ChatMessage {
 
   ChatMessage({
     required this.id,
-    required this.conversationId,
+    required this.chatId,
     required this.senderId,
     required this.content,
     required this.messageType,
@@ -55,7 +55,7 @@ class ChatMessage {
   factory ChatMessage.fromJson(Map<String, dynamic> json) {
     return ChatMessage(
       id: json['id'],
-      conversationId: json['conversation_id'],
+      chatId: json['chat_id'],
       senderId: json['sender_id'],
       content: json['content'] ?? '',
       messageType: json['message_type'] ?? 'text',

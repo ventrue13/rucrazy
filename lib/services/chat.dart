@@ -2,13 +2,16 @@ import 'package:flutter/material.dart';
 import 'auth.dart';
 
 class ChatService {
-  /// Get total member count for a conversation.
-  static Future<int> getMemberCount(String conversationId) async {
+  /// Simple in-memory cache for profiles to avoid O(N) database spam on every message.
+  static final Map<String, Map<String, dynamic>> _profileCache = {};
+
+  /// Get total member count for a chat.
+  static Future<int> getMemberCount(String chatId) async {
     try {
       final res = await supabase
-          .from('conversation_participants')
+          .from('chat_participants')
           .select()
-          .eq('conversation_id', conversationId);
+          .eq('chat_id', chatId);
       final list = res as List;
       return list.length;
     } catch (e) {
@@ -18,16 +21,16 @@ class ChatService {
   }
 
   /// Check if a group needs verification (member count > 100).
-  static Future<bool> needsVerification(String conversationId) async {
+  static Future<bool> needsVerification(String chatId) async {
     try {
       final conv = await supabase
-          .from('conversations')
+          .from('chats')
           .select('requires_verification')
-          .eq('id', conversationId)
+          .eq('id', chatId)
           .maybeSingle();
       if (conv?['requires_verification'] == true) return true;
 
-      final count = await getMemberCount(conversationId);
+      final count = await getMemberCount(chatId);
       return count >= 100;
     } catch (e) {
       debugPrint('Check verification failed: $e');
@@ -35,84 +38,56 @@ class ChatService {
     }
   }
 
-  /// Create or get a private conversation between the current user and [targetUserId].
-  static Future<String?> getOrCreatePrivateConversation(
-    String targetUserId,
-  ) async {
+  /// Create or get a private chat between the current user and [targetUserId].
+  static Future<String?> getOrCreatePrivateChat(String targetUserId) async {
     final myId = supabase.auth.currentUser?.id;
     if (myId == null) return null;
 
     try {
-      try {
-        final rpcRes = await supabase.rpc(
-          'get_or_create_conversation',
-          params: {'target_user_id': targetUserId},
-        );
-
-        if (rpcRes != null) {
-          if (rpcRes is List && rpcRes.isNotEmpty) {
-            final first = rpcRes.first;
-            if (first is Map && first['id'] != null) {
-              return first['id'] as String;
-            }
-          } else if (rpcRes is Map && rpcRes['id'] != null) {
-            return rpcRes['id'] as String;
-          } else if (rpcRes is String) {
-            return rpcRes;
-          }
-        }
-      } catch (rpcErr) {
-        debugPrint(
-          'RPC get_or_create_conversation failed, falling back: $rpcErr',
-        );
-      }
-
+      // Check for existing private chat manually
       final myConvs = await supabase
-          .from('conversation_participants')
-          .select('conversation_id')
+          .from('chat_participants')
+          .select('chat_id')
           .eq('user_id', myId);
 
       final List myConvRows = List<dynamic>.from(myConvs);
-      final convIds = myConvRows
-          .map((r) => r['conversation_id'] as String)
-          .toList();
+      final chatIds = myConvRows.map((r) => r['chat_id'] as String).toList();
 
-      if (convIds.isNotEmpty) {
-        final idsQuoted = convIds.map((e) => '"$e"').join(',');
+      if (chatIds.isNotEmpty) {
         final common = await supabase
-            .from('conversation_participants')
-            .select('conversation_id')
-            .filter('conversation_id', 'in', '($idsQuoted)')
+            .from('chat_participants')
+            .select('chat_id')
+            .inFilter('chat_id', chatIds)
             .eq('user_id', targetUserId);
 
         final List commonRows = List<dynamic>.from(common);
         if (commonRows.isNotEmpty) {
-          return commonRows.first['conversation_id'] as String;
+          return commonRows.first['chat_id'] as String;
         }
       }
 
       final newConv = await supabase
-          .from('conversations')
+          .from('chats')
           .insert({'type': 'private'})
           .select('id');
       final List newConvRows = List<dynamic>.from(newConv);
       if (newConvRows.isEmpty) return null;
-      final convId = newConvRows.first['id'] as String;
+      final chatId = newConvRows.first['id'] as String;
 
-      await supabase.from('conversation_participants').insert([
-        {'conversation_id': convId, 'user_id': myId},
-        {'conversation_id': convId, 'user_id': targetUserId},
+      await supabase.from('chat_participants').insert([
+        {'chat_id': chatId, 'user_id': myId},
+        {'chat_id': chatId, 'user_id': targetUserId},
       ]);
 
-      return convId;
+      return chatId;
     } catch (e) {
-      debugPrint('getOrCreatePrivateConversation failed: $e');
+      debugPrint('getOrCreatePrivateChat failed: $e');
       return null;
     }
   }
 
   /// 创建群组会话
-  static Future<String?> createGroupConversation({
+  static Future<String?> createGroupChat({
     required List<String> participantIds,
     String? title,
   }) async {
@@ -120,92 +95,99 @@ class ChatService {
     if (myId == null) return null;
 
     try {
-      // 1. 创建群组会话记录
+      // 1. 创建群组记录
       final newConv = await supabase
-          .from('conversations')
+          .from('chats')
           .insert({'type': 'group', 'title': title})
           .select('id')
           .single();
 
-      final convId = newConv['id'] as String;
+      final chatId = newConv['id'] as String;
 
       // 2. 添加所有参与者 (包含自己)
       final allParticipants = {myId, ...participantIds};
       final List<Map<String, dynamic>> participantsData = allParticipants
           .map(
             (id) => {
-              'conversation_id': convId,
+              'chat_id': chatId,
               'user_id': id,
               'role': id == myId ? 'admin' : 'member',
             },
           )
           .toList();
 
-      await supabase.from('conversation_participants').insert(participantsData);
+      await supabase.from('chat_participants').insert(participantsData);
 
-      return convId;
+      return chatId;
     } catch (e) {
-      debugPrint('createGroupConversation failed: $e');
+      debugPrint('createGroupChat failed: $e');
       return null;
     }
   }
 
-  static Future<Map<String, Map<String, dynamic>>>
-  fetchProfilesForConversations(
-    List<Map<String, dynamic>> convs,
+  static Future<Map<String, Map<String, dynamic>>> fetchProfilesForChats(
+    List<Map<String, dynamic>> chats,
     List<Map<String, dynamic>> participants,
     String myId,
   ) async {
     try {
-      final convIds = convs.map((c) => c['id'] as String).toList();
-      if (convIds.isEmpty) return {};
+      final chatIds = chats.map((c) => c['id'] as String).toList();
+      if (chatIds.isEmpty) return {};
 
-      final idsQuoted = convIds.map((e) => '"$e"').join(',');
+      // 1. Map chat IDs to other participant user IDs
       final cpResp = await supabase
-          .from('conversation_participants')
-          .select('conversation_id,user_id')
-          .filter('conversation_id', 'in', '($idsQuoted)')
-          .neq('user_id', myId);
+          .from('chat_participants')
+          .select('chat_id,user_id');
 
       final List cpRows = List<Map<String, dynamic>>.from(
         cpResp as List<dynamic>,
       );
-      final Map<String, String> convToOtherUser = {};
-      final Set<String> userIds = {};
+
+      final Map<String, String> chatToOtherUser = {};
+      final Set<String> allOtherUserIds = {};
 
       for (final row in cpRows) {
-        final convId = row['conversation_id'] as String;
+        final chatId = row['chat_id'] as String;
         final userId = row['user_id'] as String;
-        convToOtherUser[convId] = userId;
-        userIds.add(userId);
+        chatToOtherUser[chatId] = userId;
+        allOtherUserIds.add(userId);
       }
 
-      if (userIds.isEmpty) return {};
+      if (allOtherUserIds.isEmpty) return {};
 
-      final uidList = userIds.map((e) => '"$e"').join(',');
-      final profResp = await supabase
-          .from('profiles')
-          .select('id,username,avatar_url,gender,birthday')
-          .filter('id', 'in', '($uidList)');
+      // 2. Identify which profiles are NOT in the cache
+      final Set<String> userIdsToFetch = allOtherUserIds
+          .where((uid) => !_profileCache.containsKey(uid))
+          .toSet();
 
-      final List profRows = List<Map<String, dynamic>>.from(
-        profResp as List<dynamic>,
-      );
-      final Map<String, Map<String, dynamic>> idToProfile = {};
-      for (final p in profRows) {
-        idToProfile[p['id'] as String] = Map<String, dynamic>.from(p as Map);
+      // 3. Fetch missing profiles from Supabase
+      if (userIdsToFetch.isNotEmpty) {
+        final profResp = await supabase
+            .from('profiles')
+            .select('id,username,avatar_url,gender,birthday')
+            .inFilter('id', userIdsToFetch.toList());
+
+        final List profRows = List<Map<String, dynamic>>.from(
+          profResp as List<dynamic>,
+        );
+
+        for (final p in profRows) {
+          final pMap = Map<String, dynamic>.from(p as Map);
+          _profileCache[p['id'] as String] = pMap;
+        }
       }
 
-      final Map<String, Map<String, dynamic>> convProfileMap = {};
-      convToOtherUser.forEach((convId, userId) {
-        if (idToProfile.containsKey(userId)) {
-          convProfileMap[convId] = idToProfile[userId]!;
+      // 4. Build the final map using the cache (now contains all required profiles)
+      final Map<String, Map<String, dynamic>> chatProfileMap = {};
+      chatToOtherUser.forEach((chatId, userId) {
+        if (_profileCache.containsKey(userId)) {
+          chatProfileMap[chatId] = _profileCache[userId]!;
         }
       });
 
-      return convProfileMap;
+      return chatProfileMap;
     } catch (e) {
-      debugPrint('Failed to fetch profiles for convs: $e');
+      debugPrint('Failed to fetch profiles for chats: $e');
       return {};
     }
   }
@@ -214,28 +196,35 @@ class ChatService {
     String userId,
   ) {
     return supabase
-        .from('conversation_participants')
-        .stream(primaryKey: ['conversation_id', 'user_id'])
+        .from('chat_participants')
+        .stream(primaryKey: ['chat_id', 'user_id'])
         .eq('user_id', userId);
   }
 
-  static Stream<List<Map<String, dynamic>>> getConversationsStream({
-    required List<String> conversationIds,
+  static Stream<List<Map<String, dynamic>>> getChatsStream({
+    required List<String> chatIds,
     required String type,
   }) {
-    return supabase
-        .from('conversations')
-        .stream(primaryKey: ['id'])
-        .order('updated_at', ascending: false)
-        .map(
-          (data) => data
-              .where(
-                (c) =>
-                    conversationIds.contains(c['id']) &&
-                    (c['type'] ?? 'private') == type,
-              )
-              .toList(),
-        );
+    if (chatIds.isEmpty) {
+      return Stream.value([]);
+    }
+
+    return supabase.from('chats').stream(primaryKey: ['id']).map((data) {
+      final filtered = data.where((c) {
+        final id = c['id'] as String;
+        final cType = c['type'] ?? 'private';
+        return chatIds.contains(id) && cType == type;
+      }).toList();
+
+      // Sort by updated_at descending to keep newest conversations at the top
+      filtered.sort((a, b) {
+        final aTime = DateTime.tryParse(a['updated_at'] ?? '') ?? DateTime(0);
+        final bTime = DateTime.tryParse(b['updated_at'] ?? '') ?? DateTime(0);
+        return bTime.compareTo(aTime);
+      });
+
+      return filtered;
+    });
   }
 
   /// Start searching for a match.
@@ -278,12 +267,12 @@ class ChatService {
   }
 
   /// Join a group, checking for verification if needed.
-  static Future<Map<String, dynamic>> joinGroup(String conversationId) async {
+  static Future<Map<String, dynamic>> joinGroup(String chatId) async {
     final myId = supabase.auth.currentUser?.id;
     if (myId == null) return {'success': false, 'error': '未登录'};
 
     try {
-      final needsV = await needsVerification(conversationId);
+      final needsV = await needsVerification(chatId);
       if (needsV) {
         // Create a verification request (placeholder for now: just return info)
         return {
@@ -293,8 +282,8 @@ class ChatService {
         };
       }
 
-      await supabase.from('conversation_participants').insert({
-        'conversation_id': conversationId,
+      await supabase.from('chat_participants').insert({
+        'chat_id': chatId,
         'user_id': myId,
         'role': 'member',
       });
@@ -317,8 +306,8 @@ class ChatService {
           .update({'status': 'matched', 'matched_with': peerId})
           .eq('id', matchId);
 
-      // Create conversation
-      await getOrCreatePrivateConversation(peerId);
+      // Create chat
+      await getOrCreatePrivateChat(peerId);
       return true;
     } catch (e) {
       debugPrint('Accept match failed: $e');

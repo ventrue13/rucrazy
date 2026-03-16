@@ -496,10 +496,75 @@ class TreeholeContentState extends State<TreeholeContent> {
                 color: Colors.black87,
               ),
             ),
+            if (post['images'] != null &&
+                (post['images'] as List).isNotEmpty) ...[
+              const SizedBox(height: 12),
+              _buildPostImageGrid(List<String>.from(post['images'])),
+            ],
             const SizedBox(height: 20),
             _buildInteractionRow(post),
           ],
         ),
+      ),
+    );
+  }
+
+  Widget _buildPostImageGrid(List<String> images) {
+    if (images.isEmpty) return const SizedBox.shrink();
+
+    // 微信朋友圈风格：
+    // 1张图：大图
+    // 4张图：2x2
+    // 其他：3列 Grid
+    int crossAxisCount = 3;
+    double spacing = 4.0;
+    // 获取屏幕宽度并减去卡片内外边距 (卡片外边距 20x2, 内边距 20x2)
+    double totalWidth = MediaQuery.of(context).size.width - 80;
+
+    if (images.length == 1) {
+      return ClipRRect(
+        borderRadius: BorderRadius.circular(8),
+        child: Image.network(
+          images[0],
+          width: totalWidth * 0.7,
+          height: totalWidth * 0.7,
+          fit: BoxFit.cover,
+        ),
+      );
+    }
+
+    if (images.length == 4) {
+      crossAxisCount = 2;
+    } else {
+      crossAxisCount = 3;
+    }
+
+    // 计算每个格子的大小，确保三列时能填满或按比例排布
+    double itemSize =
+        (totalWidth - (crossAxisCount - 1) * spacing) / crossAxisCount;
+
+    // 限制总宽度，微信 4 张图时通常是 2x2 紧凑排布，不占满全宽
+    double gridWidth = totalWidth;
+    if (images.length == 4) {
+      gridWidth = itemSize * 2 + spacing;
+    }
+
+    return SizedBox(
+      width: gridWidth,
+      child: Wrap(
+        spacing: spacing,
+        runSpacing: spacing,
+        children: images.map((url) {
+          return ClipRRect(
+            borderRadius: BorderRadius.circular(4),
+            child: Image.network(
+              url,
+              width: itemSize,
+              height: itemSize,
+              fit: BoxFit.cover,
+            ),
+          );
+        }).toList(),
       ),
     );
   }

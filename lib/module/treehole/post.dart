@@ -1,4 +1,5 @@
-import 'dart:io';
+import 'dart:io' as io;
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import '../../services/auth.dart';
@@ -20,7 +21,7 @@ class _PostPageState extends State<PostPage> {
   bool isAnonymous = false;
   bool _isSubmitting = false;
 
-  List<File> _selectedImages = [];
+  List<XFile> _selectedImages = [];
   String? _location;
 
   Future<void> _pickImages() async {
@@ -35,7 +36,7 @@ class _PostPageState extends State<PostPage> {
 
     if (images.isNotEmpty) {
       setState(() {
-        _selectedImages.addAll(images.map((x) => File(x.path)));
+        _selectedImages.addAll(images);
         if (_selectedImages.length > 9) {
           _selectedImages = _selectedImages.sublist(0, 9);
         }
@@ -54,20 +55,28 @@ class _PostPageState extends State<PostPage> {
     final userId = supabase.auth.currentUser?.id;
     if (userId == null) return urls;
 
-    for (var file in _selectedImages) {
+    for (var xFile in _selectedImages) {
       try {
-        final ext = file.path.split('.').last;
+        final ext = xFile.name.split('.').last;
         final fileName =
             '${DateTime.now().millisecondsSinceEpoch}_${urls.length}.$ext';
         final path = '$userId/$fileName';
 
-        await supabase.storage.from('post_images').upload(path, file);
+        // Read as bytes for web compatibility
+        final bytes = await xFile.readAsBytes();
+        await supabase.storage.from('post_images').uploadBinary(path, bytes);
+
         final publicUrl = supabase.storage
             .from('post_images')
             .getPublicUrl(path);
         urls.add(publicUrl);
       } catch (e) {
         debugPrint('Image upload failed: $e');
+        if (mounted) {
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(SnackBar(content: Text("图片上传失败: $e")));
+        }
       }
     }
     return urls;
@@ -253,7 +262,15 @@ class _PostPageState extends State<PostPage> {
           children: [
             ClipRRect(
               borderRadius: BorderRadius.circular(12),
-              child: Image.file(_selectedImages[index], fit: BoxFit.cover),
+              child: kIsWeb
+                  ? Image.network(
+                      _selectedImages[index].path,
+                      fit: BoxFit.cover,
+                    )
+                  : Image.file(
+                      io.File(_selectedImages[index].path),
+                      fit: BoxFit.cover,
+                    ),
             ),
             Positioned(
               top: 4,

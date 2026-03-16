@@ -30,7 +30,7 @@ class _FriendRequestsPageState extends State<FriendRequestsPage> {
     }
   }
 
-  Future<void> _handleRequest(String id, bool accept) async {
+  Future<void> _handleRequest(int id, bool accept) async {
     final success = await SocialService.handleFriendRequest(
       requestId: id,
       accept: accept,

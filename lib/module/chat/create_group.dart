@@ -44,12 +44,12 @@ class _CreateGroupPageState extends State<CreateGroupPage> {
     final title = _titleController.text.trim().isEmpty
         ? null
         : _titleController.text.trim();
-    final convId = await ChatService.createGroupConversation(
+    final chatId = await ChatService.createGroupChat(
       participantIds: _selectedIds.toList(),
       title: title,
     );
 
-    if (convId != null && mounted) {
+    if (chatId != null && mounted) {
       Navigator.pop(context); // Close create group page
       ScaffoldMessenger.of(
         context,
