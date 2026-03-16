@@ -206,7 +206,7 @@ class _ExplorePageState extends State<ExplorePage>
   Widget _buildDiscoveryFeed({required String category}) {
     return StreamBuilder<List<Map<String, dynamic>>>(
       stream: supabase
-          .from('ququ_posts')
+          .from('post_main')
           .stream(primaryKey: ['id'])
           .eq('tag', category)
           .order('created_at', ascending: false)

@@ -139,7 +139,7 @@ class TreeholeContentState extends State<TreeholeContent> {
     try {
       // Use a join to fetch the author's profile in the same query.
       var query = supabase
-          .from('ququ_posts')
+          .from('post_main')
           .select('*, profiles(*), post_likes(user_id)');
       if (selectedFilter != "全部") query = query.eq('tag', selectedFilter);
       final data = await query.order('created_at', ascending: false);
@@ -265,7 +265,7 @@ class TreeholeContentState extends State<TreeholeContent> {
                 child: FutureBuilder(
                   future: supabase
                       .from('post_comments')
-                      .select('*, profiles(*)')
+                      .select('*, profiles!post_comments_user_id_fkey(*)')
                       .eq('post_id', postId)
                       .order('created_at', ascending: false),
                   builder: (context, snapshot) {
@@ -277,7 +277,7 @@ class TreeholeContentState extends State<TreeholeContent> {
                       itemCount: comments.length,
                       itemBuilder: (context, index) {
                         final comment = comments[index];
-                        final bool cAnon = comment['is_anonymous'] ?? true;
+                        final bool cAnon = comment['is_anonymous'] ?? false;
                         final cAuthor = comment['profiles'];
                         return ListTile(
                           contentPadding: const EdgeInsets.symmetric(
@@ -687,7 +687,7 @@ class TreeholeContentState extends State<TreeholeContent> {
         });
       }
       await supabase
-          .from('ququ_posts')
+          .from('post_main')
           .update({'like_count': post['like_count']})
           .eq('id', postId);
     } catch (e) {
@@ -728,10 +728,10 @@ class TreeholeContentState extends State<TreeholeContent> {
                   'post_id': post['id'],
                   'user_id': supabase.auth.currentUser!.id,
                   'content': controller.text.trim(),
-                  'is_anonymous': true, // 默认评论匿名
+                  'is_anonymous': false, // 弹窗简单模式默认非匿名
                 });
                 await supabase
-                    .from('ququ_posts')
+                    .from('post_main')
                     .update({'comment_count': post['comment_count'] + 1})
                     .eq('id', post['id']);
               } catch (e) {

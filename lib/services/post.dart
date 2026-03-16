@@ -5,8 +5,9 @@ class PostService {
   static Future<List<Map<String, dynamic>>> fetchPosts(String? userId) async {
     try {
       final data = await supabase
-          .from('active_posts')
+          .from('post_main')
           .select('*, profiles(*), post_likes(user_id)')
+          .or('expires_at.is.null,expires_at.gt.now()')
           .order('created_at', ascending: false);
 
       return List<Map<String, dynamic>>.from(data).map((post) {
@@ -41,7 +42,7 @@ class PostService {
         });
       }
       await supabase
-          .from('ququ_posts')
+          .from('post_main')
           .update({'like_count': post['like_count']})
           .eq('id', postId);
       return true;

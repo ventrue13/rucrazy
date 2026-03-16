@@ -94,8 +94,8 @@ class _PostPageState extends State<PostPage> {
         imageUrls = await _uploadImages();
       }
 
-      // ququ_posts schema uses `images` column (text array). Use that.
-      await supabase.from('ququ_posts').insert({
+      // post_main schema uses `images` column (text array). Use that.
+      await supabase.from('post_main').insert({
         'user_id': userId,
         'content': content,
         'tag': selectedTag,

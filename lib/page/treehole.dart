@@ -42,10 +42,8 @@ class _TreeholePageState extends State<TreeholePage>
     try {
       // 保持与 ExplorePage 类似的查询风格
       var query = supabase
-          .from('ququ_posts')
-          .select(
-            '*, profiles!ququ_posts_user_id_fkey(*), post_likes(user_id)',
-          );
+          .from('post_main')
+          .select('*, profiles!post_main_user_id_fkey(*), post_likes(user_id)');
 
       // 如果选了特定标签，增加筛选条件
       if (_selectedSubTag != "全部") {
@@ -97,7 +95,7 @@ class _TreeholePageState extends State<TreeholePage>
         });
       }
       await supabase
-          .from('ququ_posts')
+          .from('post_main')
           .update({'like_count': post['like_count']})
           .eq('id', postId);
     } catch (e) {

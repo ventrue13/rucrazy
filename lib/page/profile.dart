@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../widgets/crazy_ui.dart';
 import '../services/auth.dart';
+import '../module/treehole/detail.dart';
 
 class EditProfilePage extends StatefulWidget {
   final Map<String, dynamic> profile;
@@ -173,6 +174,211 @@ class _EditProfilePageState extends State<EditProfilePage> {
             fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
           ),
         ),
+      ),
+    );
+  }
+}
+
+class MyPostsPage extends StatefulWidget {
+  final String userId;
+  const MyPostsPage({super.key, required this.userId});
+
+  @override
+  State<MyPostsPage> createState() => _MyPostsPageState();
+}
+
+class _MyPostsPageState extends State<MyPostsPage> {
+  List<Map<String, dynamic>> _posts = [];
+  bool _isLoading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _fetchMyPosts();
+  }
+
+  Future<void> _fetchMyPosts() async {
+    setState(() => _isLoading = true);
+    try {
+      final data = await supabase
+          .from('post_main')
+          .select('*, profiles!post_main_user_id_fkey(*), post_likes(user_id)')
+          .eq('user_id', widget.userId)
+          .order('created_at', ascending: false);
+
+      if (mounted) {
+        setState(() {
+          _posts = List<Map<String, dynamic>>.from(data).map((post) {
+            final List likes = post['post_likes'] ?? [];
+            final isLiked = likes.any((l) => l['user_id'] == widget.userId);
+            return {...post, "isLiked": isLiked};
+          }).toList();
+          _isLoading = false;
+        });
+      }
+    } catch (e) {
+      if (mounted) setState(() => _isLoading = false);
+    }
+  }
+
+  String _formatTime(String? timestamp) {
+    if (timestamp == null) return "";
+    final date = DateTime.parse(timestamp).toLocal();
+    final diff = DateTime.now().difference(date);
+    if (diff.inMinutes < 60) {
+      return "${diff.inMinutes == 0 ? 1 : diff.inMinutes}m";
+    }
+    if (diff.inHours < 24) return "${diff.inHours}h";
+    return "${date.month}/${date.day}";
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: Colors.white,
+      appBar: AppBar(
+        title: const Text(
+          "我的动态",
+          style: TextStyle(fontWeight: FontWeight.bold),
+        ),
+        backgroundColor: Colors.white,
+        elevation: 0,
+        scrolledUnderElevation: 0,
+      ),
+      body: _isLoading
+          ? const Center(child: CircularProgressIndicator(color: Colors.black))
+          : _posts.isEmpty
+          ? const Center(
+              child: Text("暂无动态", style: TextStyle(color: Colors.grey)),
+            )
+          : ListView.separated(
+              padding: const EdgeInsets.symmetric(vertical: 10),
+              itemCount: _posts.length,
+              separatorBuilder: (context, index) =>
+                  const Divider(height: 1, color: Color(0xFFF0F0F0)),
+              itemBuilder: (context, index) => _buildPostCard(_posts[index]),
+            ),
+    );
+  }
+
+  Widget _buildPostCard(Map<String, dynamic> post) {
+    final author = post['profiles'];
+    final authorName = author?['username'] ?? "我";
+    final List<dynamic> imageUrls = post['image_urls'] ?? [];
+
+    return InkWell(
+      onTap: () {
+        Navigator.push(
+          context,
+          MaterialPageRoute(builder: (context) => PostDetailPage(post: post)),
+        ).then((_) => _fetchMyPosts());
+      },
+      child: Padding(
+        padding: const EdgeInsets.all(20),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            CrazyAvatar(fallbackText: authorName, size: 44, borderRadius: 22),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Text(
+                        authorName,
+                        style: const TextStyle(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 16,
+                        ),
+                      ),
+                      const Spacer(),
+                      Text(
+                        _formatTime(post['created_at']),
+                        style: TextStyle(color: Colors.grey[400], fontSize: 12),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    post['content'] ?? "",
+                    style: const TextStyle(
+                      fontSize: 15,
+                      color: Colors.black87,
+                      height: 1.5,
+                    ),
+                  ),
+                  if (imageUrls.isNotEmpty) ...[
+                    const SizedBox(height: 12),
+                    _buildImageGrid(imageUrls),
+                  ],
+                  const SizedBox(height: 12),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.end,
+                    children: [
+                      Icon(
+                        Icons.chat_bubble_outline,
+                        size: 16,
+                        color: Colors.grey[400],
+                      ),
+                      const SizedBox(width: 4),
+                      Text(
+                        (post['comment_count'] ?? 0).toString(),
+                        style: TextStyle(color: Colors.grey[400], fontSize: 12),
+                      ),
+                      const SizedBox(width: 16),
+                      Icon(
+                        post['isLiked'] == true
+                            ? Icons.favorite
+                            : Icons.favorite_border,
+                        size: 16,
+                        color: post['isLiked'] == true
+                            ? Colors.red
+                            : Colors.grey[400],
+                      ),
+                      const SizedBox(width: 4),
+                      Text(
+                        (post['like_count'] ?? 0).toString(),
+                        style: TextStyle(color: Colors.grey[400], fontSize: 12),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildImageGrid(List<dynamic> urls) {
+    if (urls.length == 1) {
+      return ClipRRect(
+        borderRadius: BorderRadius.circular(12),
+        child: Image.network(
+          urls[0],
+          fit: BoxFit.cover,
+          height: 180,
+          width: 240,
+        ),
+      );
+    }
+    int columns = urls.length == 4 ? 2 : 3;
+    return GridView.builder(
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: columns,
+        crossAxisSpacing: 6,
+        mainAxisSpacing: 6,
+        childAspectRatio: 1,
+      ),
+      itemCount: urls.length,
+      itemBuilder: (context, index) => ClipRRect(
+        borderRadius: BorderRadius.circular(8),
+        child: Image.network(urls[index], fit: BoxFit.cover),
       ),
     );
   }
@@ -354,7 +560,15 @@ class _ProfilePageState extends State<ProfilePage> {
                           "我的动态",
                           "查看历史发布记录",
                           const Color(0xFFE0F2FE),
-                          onTap: () {},
+                          onTap: () {
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (context) =>
+                                    MyPostsPage(userId: profile['id']),
+                              ),
+                            );
+                          },
                         ),
                         const SizedBox(height: 12),
                         _buildListTile(
@@ -396,11 +610,40 @@ class _ProfilePageState extends State<ProfilePage> {
             ),
             const SizedBox(height: 20),
             _buildListTile(
+              Icons.notifications_none_rounded,
+              "通知设置",
+              "管理推送消息与提醒",
+              const Color(0xFFE0F2FE),
+              onTap: () {
+                Navigator.pop(context);
+                ScaffoldMessenger.of(
+                  context,
+                ).showSnackBar(const SnackBar(content: Text("偏好设置暂未开放")));
+              },
+            ),
+            const SizedBox(height: 12),
+            _buildListTile(
+              Icons.lock_outline_rounded,
+              "隐私设置",
+              "谁可以看我的动态与资料",
+              const Color(0xFFF3E8FF),
+              onTap: () {
+                Navigator.pop(context);
+                ScaffoldMessenger.of(
+                  context,
+                ).showSnackBar(const SnackBar(content: Text("偏好设置暂未开放")));
+              },
+            ),
+            const SizedBox(height: 12),
+            _buildListTile(
               Icons.no_accounts_outlined,
               "注销账号",
               "永久删除账号及所有数据",
               const Color(0xFFFEE2E2),
-              onTap: () => _handleDeleteAccount(),
+              onTap: () {
+                Navigator.pop(context);
+                _handleDeleteAccount();
+              },
             ),
             const SizedBox(height: 20),
           ],

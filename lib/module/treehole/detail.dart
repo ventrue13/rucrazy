@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../../services/auth.dart';
+import '../../services/social.dart';
 import '../chat/conversation.dart';
 import '../../services/chat.dart';
 import '../../widgets/crazy_ui.dart';
@@ -18,7 +19,14 @@ class _PostDetailPageState extends State<PostDetailPage> {
   late Map<String, dynamic> _currentPost;
   List<Map<String, dynamic>> _comments = [];
   bool _isLoadingComments = true;
+  bool _isAnonymousComment = false;
   final TextEditingController _commentController = TextEditingController();
+
+  int? _replyingToCommentId;
+  String? _replyingToUsername;
+
+  // Local cache to track friend requests sent in this session
+  final Map<String, bool> _sentFriendRequests = {};
 
   @override
   void initState() {
@@ -27,23 +35,121 @@ class _PostDetailPageState extends State<PostDetailPage> {
     _fetchComments();
   }
 
+  // 1. User Profile Dialog
+  void _showUserProfile(Map<String, dynamic> profile) {
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        backgroundColor: Colors.white,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            CrazyAvatar(
+              avatarUrl: profile['avatar_url'],
+              fallbackText: profile['username'],
+              size: 80,
+            ),
+            const SizedBox(height: 16),
+            Text(
+              profile['username'] ?? "神秘路人",
+              style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w600),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              profile['bio'] ?? "这个家伙很懒...",
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: Colors.grey, fontSize: 14),
+            ),
+            const SizedBox(height: 24),
+            Builder(
+              builder: (context) {
+                final receiverId = profile['id']?.toString();
+                final alreadySent =
+                    receiverId != null &&
+                    _sentFriendRequests[receiverId] == true;
+
+                // Don't show add friend if it's yourself
+                final myId = supabase.auth.currentUser?.id;
+                if (myId == receiverId) return const SizedBox.shrink();
+
+                return CrazyButton(
+                  onTap: alreadySent
+                      ? () {}
+                      : () async {
+                          if (myId == null || receiverId == null) return;
+
+                          Navigator.pop(context); // close profile dialog
+                          final messenger = ScaffoldMessenger.of(context);
+                          messenger.showSnackBar(
+                            const SnackBar(content: Text("发送中...")),
+                          );
+
+                          final result = await SocialService.sendFriendRequest(
+                            senderId: myId,
+                            receiverId: receiverId,
+                          );
+
+                          setState(() {
+                            if (result != "发送失败，请稍后重试") {
+                              _sentFriendRequests[receiverId] = true;
+                            }
+                          });
+                          messenger.showSnackBar(
+                            SnackBar(content: Text(result)),
+                          );
+                        },
+                  color: alreadySent ? Colors.grey.shade200 : Colors.black,
+                  padding: 14,
+                  child: Center(
+                    child: Text(
+                      alreadySent ? '已发送' : '添加好友',
+                      style: TextStyle(
+                        color: alreadySent ? Colors.grey : Colors.white,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                );
+              },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   String _formatDateTime(String? timestamp) {
     if (timestamp == null) return "";
     final date = DateTime.parse(timestamp).toLocal();
+    final now = DateTime.now();
+    final diff = now.difference(date);
+    if (diff.inMinutes < 1) return "刚刚";
+    if (diff.inHours < 1) return "${diff.inMinutes}分钟前";
+    if (diff.inDays < 1) return "${diff.inHours}小时前";
+    if (diff.inDays < 7) return "${diff.inDays}天前";
     return DateFormat('yyyy-MM-dd HH:mm').format(date);
   }
 
   Future<void> _fetchComments() async {
     try {
+      final myId = supabase.auth.currentUser?.id;
       final data = await supabase
           .from('post_comments')
-          .select('*, profiles(*)')
+          .select(
+            '*, profiles!post_comments_user_id_fkey(*), post_comment_likes(user_id)',
+          )
           .eq('post_id', _currentPost['id'])
-          .order('created_at', ascending: true);
+          .order('created_at', ascending: false);
 
       if (mounted) {
         setState(() {
-          _comments = List<Map<String, dynamic>>.from(data);
+          _comments = List<Map<String, dynamic>>.from(data).map((c) {
+            final List likes = c['post_comment_likes'] ?? [];
+            final isLiked =
+                myId != null && likes.any((l) => l['user_id'] == myId);
+            return {...c, "isLiked": isLiked};
+          }).toList();
           _isLoadingComments = false;
         });
       }
@@ -79,7 +185,7 @@ class _PostDetailPageState extends State<PostDetailPage> {
         });
       }
       await supabase
-          .from('ququ_posts')
+          .from('post_main')
           .update({'like_count': newCount})
           .eq('id', _currentPost['id']);
     } catch (e) {
@@ -92,20 +198,34 @@ class _PostDetailPageState extends State<PostDetailPage> {
     if (text.isEmpty) return;
 
     try {
-      await supabase.from('post_comments').insert({
+      final myId = supabase.auth.currentUser!.id;
+      final insertData = {
         'post_id': _currentPost['id'],
-        'user_id': supabase.auth.currentUser!.id,
+        'user_id': myId,
         'content': text,
-        'is_anonymous': true,
-      });
+        'is_anonymous': _isAnonymousComment,
+      };
+
+      if (_replyingToCommentId != null) {
+        insertData['parent_id'] = _replyingToCommentId;
+      }
+
+      await supabase.from('post_comments').insert(insertData);
 
       _commentController.clear();
       if (!mounted) return;
+
+      setState(() {
+        _replyingToCommentId = null;
+        _replyingToUsername = null;
+        _isAnonymousComment = false; // 重置匿名状态
+      });
+
       FocusScope.of(context).unfocus();
 
       final newCommentCount = (_currentPost['comment_count'] ?? 0) + 1;
       await supabase
-          .from('ququ_posts')
+          .from('post_main')
           .update({'comment_count': newCommentCount})
           .eq('id', _currentPost['id']);
 
@@ -116,9 +236,45 @@ class _PostDetailPageState extends State<PostDetailPage> {
       _fetchComments();
     } catch (e) {
       if (!mounted) return;
+      debugPrint("Submit comment error: $e");
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(const SnackBar(content: Text("评论失败")));
+      ).showSnackBar(SnackBar(content: Text("评论失败: $e")));
+    }
+  }
+
+  Future<void> _toggleCommentLike(Map<String, dynamic> comment) async {
+    final myId = supabase.auth.currentUser?.id;
+    if (myId == null) return;
+
+    final commentId = comment['id'];
+    final bool isLiked = comment['isLiked'] ?? false;
+    final int currentCount = comment['like_count'] ?? 0;
+    final int nextCount = isLiked ? (currentCount - 1) : (currentCount + 1);
+
+    setState(() {
+      comment['isLiked'] = !isLiked;
+      comment['like_count'] = nextCount;
+    });
+
+    try {
+      if (isLiked) {
+        await supabase.from('post_comment_likes').delete().match({
+          'comment_id': commentId,
+          'user_id': myId,
+        });
+      } else {
+        await supabase.from('post_comment_likes').insert({
+          'comment_id': commentId,
+          'user_id': myId,
+        });
+      }
+      await supabase
+          .from('post_comments')
+          .update({'like_count': nextCount})
+          .eq('id', commentId);
+    } catch (e) {
+      debugPrint("Toggle comment like error: $e");
     }
   }
 
@@ -248,14 +404,17 @@ class _PostDetailPageState extends State<PostDetailPage> {
       children: [
         Row(
           children: [
-            CrazyAvatar(
-              avatarUrl: !isAnon
-                  ? (author != null ? author['avatar_url'] : null)
-                  : null,
-              fallbackText: isAnon
-                  ? "👤"
-                  : (author != null ? author['username'] : null),
-              size: 40,
+            GestureDetector(
+              onTap: isAnon ? null : () => _showUserProfile(author),
+              child: CrazyAvatar(
+                avatarUrl: !isAnon
+                    ? (author != null ? author['avatar_url'] : null)
+                    : null,
+                fallbackText: isAnon
+                    ? "👤"
+                    : (author != null ? author['username'] : null),
+                size: 40,
+              ),
             ),
             const SizedBox(width: 12),
             Column(
@@ -373,14 +532,29 @@ class _PostDetailPageState extends State<PostDetailPage> {
       ),
       itemCount: images.length,
       itemBuilder: (context, index) {
-        return ClipRRect(
-          borderRadius: BorderRadius.circular(12),
-          child: Image.network(
-            images[index],
-            fit: BoxFit.cover,
-            errorBuilder: (context, error, stackTrace) => Container(
-              color: const Color(0xFFF5F5F5),
-              child: const Icon(Icons.broken_image, color: Colors.grey),
+        final imageUrl = images[index];
+        return GestureDetector(
+          onTap: () {
+            Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (context) =>
+                    FullScreenImagePage(images: images, initialIndex: index),
+              ),
+            );
+          },
+          child: Hero(
+            tag: imageUrl,
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(12),
+              child: Image.network(
+                imageUrl,
+                fit: BoxFit.cover,
+                errorBuilder: (context, error, stackTrace) => Container(
+                  color: const Color(0xFFF5F5F5),
+                  child: const Icon(Icons.broken_image, color: Colors.grey),
+                ),
+              ),
             ),
           ),
         );
@@ -401,75 +575,164 @@ class _PostDetailPageState extends State<PostDetailPage> {
       );
     }
 
+    // 只显示顶级评论，子评论会嵌套
+    final topLevelComments = _comments
+        .where((c) => c['parent_id'] == null)
+        .toList();
+
     return ListView.separated(
       shrinkWrap: true,
       physics: const NeverScrollableScrollPhysics(),
-      itemCount: _comments.length,
-      separatorBuilder: (context, index) => const SizedBox(height: 16),
+      itemCount: topLevelComments.length,
+      separatorBuilder: (context, index) => const SizedBox(height: 20),
       itemBuilder: (context, index) {
-        final comment = _comments[index];
-        final bool cAnon = comment['is_anonymous'] ?? true;
+        final comment = topLevelComments[index];
+        final bool cAnon = comment['is_anonymous'] ?? false;
         final cAuthor = comment['profiles'];
+        final subComments = _comments
+            .where((c) => c['parent_id'] == comment['id'])
+            .toList();
 
-        return Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
+        return Column(
           children: [
-            CrazyAvatar(
-              avatarUrl: !cAnon
-                  ? (cAuthor != null ? cAuthor['avatar_url'] : null)
-                  : null,
-              fallbackText: cAnon
-                  ? "👤"
-                  : (cAuthor != null ? cAuthor['username'] : null),
-              size: 32,
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFF9FAFB),
-                  borderRadius: BorderRadius.circular(16),
-                ),
+            _buildCommentItem(comment, cAnon, cAuthor),
+            if (subComments.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(left: 44, top: 12),
                 child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
+                  children: subComments.map((sub) {
+                    final bool sAnon = sub['is_anonymous'] ?? false;
+                    final sAuthor = sub['profiles'];
+                    return Padding(
+                      padding: const EdgeInsets.only(bottom: 8.0),
+                      child: _buildCommentItem(
+                        sub,
+                        sAnon,
+                        sAuthor,
+                        isSub: true,
+                      ),
+                    );
+                  }).toList(),
+                ),
+              ),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _buildCommentItem(
+    Map<String, dynamic> comment,
+    bool cAnon,
+    dynamic cAuthor, {
+    bool isSub = false,
+  }) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        GestureDetector(
+          onTap: cAnon ? null : () => _showUserProfile(cAuthor),
+          child: CrazyAvatar(
+            avatarUrl: !cAnon
+                ? (cAuthor != null ? cAuthor['avatar_url'] : null)
+                : null,
+            fallbackText: cAnon
+                ? "👤"
+                : (cAuthor != null ? cAuthor['username'] : null),
+            size: isSub ? 28 : 36,
+          ),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Text(
+                    cAnon ? "神秘路人" : (cAuthor?['username'] ?? "路人"),
+                    style: TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: isSub ? 13 : 14,
+                      color: Colors.black87,
+                    ),
+                  ),
+                  const Spacer(),
+                  Text(
+                    _formatDateTime(comment['created_at']),
+                    style: const TextStyle(fontSize: 11, color: Colors.grey),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 4),
+              GestureDetector(
+                onTap: () {
+                  setState(() {
+                    _replyingToCommentId = comment['id'];
+                    _replyingToUsername = cAnon
+                        ? "神秘路人"
+                        : (cAuthor?['username'] ?? "路人");
+                  });
+                },
+                child: Text(
+                  comment['content'] ?? "",
+                  style: const TextStyle(
+                    fontSize: 14,
+                    color: Colors.black87,
+                    height: 1.5,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  GestureDetector(
+                    onTap: () => _toggleCommentLike(comment),
+                    child: Row(
                       children: [
-                        Text(
-                          cAnon ? "神秘路人" : (cAuthor?['username'] ?? "路人"),
-                          style: const TextStyle(
-                            fontWeight: FontWeight.w600,
-                            fontSize: 13,
-                            color: Colors.black87,
-                          ),
+                        Icon(
+                          comment['isLiked'] == true
+                              ? Icons.favorite
+                              : Icons.favorite_border,
+                          size: 14,
+                          color: comment['isLiked'] == true
+                              ? Colors.redAccent
+                              : Colors.grey,
                         ),
-                        const Spacer(),
+                        const SizedBox(width: 4),
                         Text(
-                          _formatDateTime(comment['created_at']),
-                          style: const TextStyle(
-                            fontSize: 11,
-                            color: Colors.grey,
+                          (comment['like_count'] ?? 0).toString(),
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: comment['isLiked'] == true
+                                ? Colors.redAccent
+                                : Colors.grey,
                           ),
                         ),
                       ],
                     ),
-                    const SizedBox(height: 6),
-                    Text(
-                      comment['content'] ?? "",
-                      style: const TextStyle(
-                        fontSize: 14,
-                        color: Colors.black87,
-                        height: 1.4,
-                      ),
+                  ),
+                  const SizedBox(width: 20),
+                  GestureDetector(
+                    onTap: () {
+                      setState(() {
+                        _replyingToCommentId = comment['id'];
+                        _replyingToUsername = cAnon
+                            ? "神秘路人"
+                            : (cAuthor?['username'] ?? "路人");
+                      });
+                    },
+                    child: const Text(
+                      "回复",
+                      style: TextStyle(fontSize: 12, color: Colors.grey),
                     ),
-                  ],
-                ),
+                  ),
+                ],
               ),
-            ),
-          ],
-        );
-      },
+            ],
+          ),
+        ),
+      ],
     );
   }
 
@@ -485,35 +748,104 @@ class _PostDetailPageState extends State<PostDetailPage> {
         color: Colors.white,
         border: Border(top: BorderSide(color: Color(0xFFF3F4F6), width: 1)),
       ),
-      child: Row(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
         children: [
-          Expanded(
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              decoration: BoxDecoration(
-                color: const Color(0xFFF3F4F6),
-                borderRadius: BorderRadius.circular(24),
-              ),
-              child: TextField(
-                controller: _commentController,
-                style: const TextStyle(fontSize: 14),
-                decoration: const InputDecoration(
-                  hintText: "友善评论...",
-                  border: InputBorder.none,
-                  isDense: true,
-                  contentPadding: EdgeInsets.symmetric(vertical: 12),
-                  hintStyle: TextStyle(color: Colors.grey, fontSize: 14),
-                ),
+          if (_replyingToCommentId != null)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8.0),
+              child: Row(
+                children: [
+                  Text(
+                    "回复 @$_replyingToUsername",
+                    style: const TextStyle(fontSize: 12, color: Colors.blue),
+                  ),
+                  const Spacer(),
+                  GestureDetector(
+                    onTap: () {
+                      setState(() {
+                        _replyingToCommentId = null;
+                        _replyingToUsername = null;
+                      });
+                    },
+                    child: const Icon(
+                      Icons.close,
+                      size: 14,
+                      color: Colors.grey,
+                    ),
+                  ),
+                ],
               ),
             ),
-          ),
-          const SizedBox(width: 12),
-          CrazyIconButton(
-            icon: Icons.send_rounded,
-            onTap: _submitComment,
-            bgColor: Colors.black,
-            iconColor: Colors.white,
-            size: 18,
+          Row(
+            children: [
+              StatefulBuilder(
+                builder: (context, setInternalState) {
+                  return GestureDetector(
+                    onTap: () {
+                      setInternalState(() {
+                        _isAnonymousComment = !_isAnonymousComment;
+                      });
+                      setState(() {}); // 同步到外部状态
+                    },
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                      child: Row(
+                        children: [
+                          Icon(
+                            _isAnonymousComment
+                                ? Icons.check_box
+                                : Icons.check_box_outline_blank,
+                            size: 18,
+                            color: _isAnonymousComment
+                                ? Colors.blue
+                                : Colors.grey,
+                          ),
+                          const SizedBox(width: 4),
+                          const Text(
+                            "匿名",
+                            style: TextStyle(fontSize: 12, color: Colors.grey),
+                          ),
+                        ],
+                      ),
+                    ),
+                  );
+                },
+              ),
+              Expanded(
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFF3F4F6),
+                    borderRadius: BorderRadius.circular(24),
+                  ),
+                  child: TextField(
+                    controller: _commentController,
+                    style: const TextStyle(fontSize: 14),
+                    decoration: InputDecoration(
+                      hintText: _replyingToCommentId != null
+                          ? "回复内容..."
+                          : "友善评论...",
+                      border: InputBorder.none,
+                      isDense: true,
+                      contentPadding: const EdgeInsets.symmetric(vertical: 12),
+                      hintStyle: const TextStyle(
+                        color: Colors.grey,
+                        fontSize: 14,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 12),
+              CrazyIconButton(
+                icon: Icons.send_rounded,
+                onTap: _submitComment,
+                bgColor: Colors.black,
+                iconColor: Colors.white,
+                size: 18,
+              ),
+            ],
           ),
         ],
       ),
@@ -538,6 +870,104 @@ class _PostDetailPageState extends State<PostDetailPage> {
               color: color,
               fontSize: 13,
               fontWeight: FontWeight.w500,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class FullScreenImagePage extends StatefulWidget {
+  final List<String> images;
+  final int initialIndex;
+
+  const FullScreenImagePage({
+    super.key,
+    required this.images,
+    required this.initialIndex,
+  });
+
+  @override
+  State<FullScreenImagePage> createState() => _FullScreenImagePageState();
+}
+
+class _FullScreenImagePageState extends State<FullScreenImagePage> {
+  late PageController _pageController;
+  late int _currentIndex;
+
+  @override
+  void initState() {
+    super.initState();
+    _currentIndex = widget.initialIndex;
+    _pageController = PageController(initialPage: widget.initialIndex);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: Colors.black,
+      body: Stack(
+        alignment: Alignment.bottomCenter,
+        children: [
+          GestureDetector(
+            onTap: () => Navigator.pop(context),
+            child: PageView.builder(
+              controller: _pageController,
+              itemCount: widget.images.length,
+              onPageChanged: (index) => setState(() => _currentIndex = index),
+              itemBuilder: (context, index) {
+                return Hero(
+                  tag: widget.images[index],
+                  child: InteractiveViewer(
+                    minScale: 0.5,
+                    maxScale: 4.0,
+                    child: Center(
+                      child: Image.network(
+                        widget.images[index],
+                        fit: BoxFit.contain,
+                        loadingBuilder: (context, child, loadingProgress) {
+                          if (loadingProgress == null) return child;
+                          return const Center(
+                            child: CircularProgressIndicator(
+                              color: Colors.white,
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+          if (widget.images.length > 1)
+            Positioned(
+              bottom: MediaQuery.of(context).padding.bottom + 20,
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 4,
+                ),
+                decoration: BoxDecoration(
+                  color: Colors.black.withValues(alpha: 0.5),
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Text(
+                  "${_currentIndex + 1} / ${widget.images.length}",
+                  style: const TextStyle(color: Colors.white, fontSize: 14),
+                ),
+              ),
+            ),
+          Positioned(
+            top: MediaQuery.of(context).padding.top + 10,
+            left: 20,
+            child: CrazyIconButton(
+              icon: Icons.close,
+              onTap: () => Navigator.pop(context),
+              bgColor: Colors.black.withValues(alpha: 0.3),
+              iconColor: Colors.white,
+              size: 20,
             ),
           ),
         ],
