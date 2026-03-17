@@ -7,6 +7,7 @@ import '../module/pets/pets.dart';
 import '../module/fortune.dart';
 import '../module/mental/check.dart';
 import '../widgets/crazy_ui.dart';
+import '../utils/crazy_calculator.dart';
 
 class HomePage extends StatefulWidget {
   const HomePage({super.key});
@@ -21,11 +22,12 @@ class _HomePageState extends State<HomePage> {
   int _crazyValue = 0;
   String _statusText = "读取中...";
   int _points = 0;
-  bool _isLoading = true;
 
   String _displayName = "CrazyUser";
   String? _avatarUrl;
   String _bio = "让发疯成为一种生活态度";
+  String? _statusTextStatus;
+  String? _statusImageStatus;
 
   @override
   void initState() {
@@ -43,43 +45,30 @@ class _HomePageState extends State<HomePage> {
 
       final data = await _supabase
           .from('profiles')
-          .select('points, today_fortune, username, avatar_url, bio')
+          .select(
+            'points, today_fortune, username, avatar_url, bio, status_text, status_image',
+          )
           .eq('id', userId)
           .single();
 
-      // Load today's check-in data to sync crazy value
-      final today = DateTime.now().toIso8601String().split('T')[0];
-      final checkInData = await _supabase
-          .from('check_ins')
-          .select('crazy_value, tag')
-          .eq('user_id', userId)
-          .eq('check_in_date', today)
-          .maybeSingle();
+      // 使用封装的计算器计算蜂值指数
+      final crazyValue = await CrazyCalculator.calculateCrazyValue(userId);
+      final statusText = CrazyCalculator.getStatusText(crazyValue);
 
       if (mounted) {
-        final fortune = data['today_fortune'] as Map<String, dynamic>?;
-
         setState(() {
           _points = data['points'] ?? 0;
           _displayName = data['username'] ?? "匿名疯子";
           _avatarUrl = data['avatar_url'];
           _bio = data['bio'] ?? "让发疯成为一种生活态度";
-
-          if (checkInData != null) {
-            _crazyValue = checkInData['crazy_value'] ?? 0;
-            _statusText = checkInData['tag'] ?? "已打卡";
-          } else {
-            _crazyValue = fortune?['score'] ?? 0;
-            _statusText = fortune?['text'] ?? "尚未测试";
-          }
-
-          _isLoading = false;
+          _statusTextStatus = data['status_text'];
+          _statusImageStatus = data['status_image'];
+          _crazyValue = crazyValue;
+          _statusText = statusText;
         });
       }
     } catch (e) {
       debugPrint("Failed to load user data: $e");
-      debugPrint("Is Loading: $_isLoading");
-      if (mounted) setState(() => _isLoading = false);
     }
   }
 
@@ -161,18 +150,71 @@ class _HomePageState extends State<HomePage> {
   Widget _buildProfileHeader() {
     return Row(
       children: [
-        CrazyAvatar(avatarUrl: _avatarUrl, size: 55, borderRadius: 27.5),
+        GestureDetector(
+          onTap: () => _showStatusDetail(context, {
+            'username': _displayName,
+            'avatar_url': _avatarUrl,
+            'status_text': _statusTextStatus,
+            'status_image': _statusImageStatus,
+            'crazy_value': _crazyValue,
+          }),
+          child: Stack(
+            alignment: Alignment.bottomRight,
+            children: [
+              CrazyAvatar(avatarUrl: _avatarUrl, size: 55, borderRadius: 27.5),
+              if (_statusTextStatus != null && _statusTextStatus!.isNotEmpty)
+                Container(
+                  padding: const EdgeInsets.all(3),
+                  decoration: const BoxDecoration(
+                    color: Colors.amber,
+                    shape: BoxShape.circle,
+                  ),
+                  child: const Icon(
+                    Icons.mood_rounded,
+                    size: 12,
+                    color: Colors.black,
+                  ),
+                ),
+            ],
+          ),
+        ),
         const SizedBox(width: 15),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                "Hi, $_displayName 👋",
-                style: const TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.bold,
-                ),
+              Row(
+                children: [
+                  Text(
+                    "Hi, $_displayName 👋",
+                    style: const TextStyle(
+                      fontSize: 20,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  if (_statusTextStatus != null &&
+                      _statusTextStatus!.isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.only(left: 8),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 6,
+                          vertical: 2,
+                        ),
+                        decoration: BoxDecoration(
+                          color: Colors.grey.shade100,
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: Text(
+                          _statusTextStatus!,
+                          style: TextStyle(
+                            fontSize: 10,
+                            color: Colors.grey.shade600,
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
               ),
               const SizedBox(height: 4),
               Text(
@@ -205,6 +247,245 @@ class _HomePageState extends State<HomePage> {
           ),
         ),
       ],
+    );
+  }
+
+  void _showStatusDetail(BuildContext context, Map<String, dynamic> user) {
+    showGeneralDialog(
+      context: context,
+      barrierDismissible: true,
+      barrierLabel: "StatusDetail",
+      pageBuilder: (context, anim1, anim2) {
+        return Scaffold(
+          backgroundColor: Colors.black87,
+          body: Stack(
+            children: [
+              // 状态照片背景
+              if (user['status_image'] != null &&
+                  user['status_image']!.isNotEmpty)
+                Positioned.fill(
+                  child: Image.network(
+                    user['status_image'],
+                    fit: BoxFit.cover,
+                    errorBuilder: (context, error, stackTrace) => const SizedBox(),
+                  ),
+                ),
+              // 渐变蒙层
+              Positioned.fill(
+                child: Container(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [
+                        Colors.black.withValues(alpha: 0.3),
+                        Colors.black.withValues(alpha: 0.8),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+              // 内容
+              SafeArea(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 24,
+                    vertical: 20,
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          IconButton(
+                            icon: const Icon(
+                              Icons.close,
+                              color: Colors.white,
+                              size: 28,
+                            ),
+                            onPressed: () => Navigator.pop(context),
+                          ),
+                        ],
+                      ),
+
+                      const Spacer(),
+                      Row(
+                        children: [
+                          CrazyAvatar(
+                            avatarUrl: user['avatar_url'],
+                            size: 64,
+                            borderRadius: 32,
+                          ),
+                          const SizedBox(width: 16),
+                          Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                user['username'],
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 24,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                              const SizedBox(height: 4),
+                              if (user['status_text'] != null)
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 10,
+                                    vertical: 4,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: Colors.amber,
+                                    borderRadius: BorderRadius.circular(12),
+                                  ),
+                                  child: Text(
+                                    user['status_text'],
+                                    style: const TextStyle(
+                                      color: Colors.black,
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 30),
+                      const Text(
+                        "今日发疯足迹",
+                        style: TextStyle(
+                          color: Colors.white70,
+                          fontSize: 16,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      // 动态加载该用户的今日打卡
+                      Expanded(
+                        child: FutureBuilder<List<dynamic>>(
+                          future: _supabase
+                              .from('check_ins')
+                              .select('tag, reason, created_at, images')
+                              .eq('user_id', _supabase.auth.currentUser!.id)
+                              .eq(
+                                'check_in_date',
+                                DateTime.now().toIso8601String().split('T')[0],
+                              )
+                              .order('created_at', ascending: false),
+                          builder: (context, snapshot) {
+                            if (!snapshot.hasData) return const SizedBox();
+                            final checkIns = snapshot.data!;
+                            if (checkIns.isEmpty) {
+                              return const Text(
+                                "这人今天还没发过疯...",
+                                style: TextStyle(color: Colors.white38),
+                              );
+                            }
+                            return ListView.builder(
+                              itemCount: checkIns.length,
+                              itemBuilder: (context, index) {
+                                final item = checkIns[index];
+                                final List tags = item['tag'] ?? [];
+                                final List images = item['images'] ?? [];
+                                final String time = DateTime.parse(
+                                  item['created_at'],
+                                ).toLocal().toString().substring(11, 16);
+                                return Padding(
+                                  padding: const EdgeInsets.only(bottom: 24),
+                                  child: Row(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        time,
+                                        style: const TextStyle(
+                                          color: Colors.white38,
+                                          fontSize: 12,
+                                        ),
+                                      ),
+                                      const SizedBox(width: 16),
+                                      Expanded(
+                                        child: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            Wrap(
+                                              spacing: 8,
+                                              children: tags
+                                                  .map(
+                                                    (t) => Text(
+                                                      "#$t",
+                                                      style: const TextStyle(
+                                                        color: Colors.amber,
+                                                        fontWeight:
+                                                            FontWeight.bold,
+                                                      ),
+                                                    ),
+                                                  )
+                                                  .toList(),
+                                            ),
+                                            if (item['reason'] != null &&
+                                                item['reason'].isNotEmpty)
+                                              Padding(
+                                                padding: const EdgeInsets.only(
+                                                  top: 4,
+                                                ),
+                                                child: Text(
+                                                  item['reason'],
+                                                  style: const TextStyle(
+                                                    color: Colors.white,
+                                                    fontSize: 14,
+                                                  ),
+                                                ),
+                                              ),
+                                            if (images.isNotEmpty)
+                                              Padding(
+                                                padding: const EdgeInsets.only(
+                                                  top: 10,
+                                                ),
+                                                child: Wrap(
+                                                  spacing: 8,
+                                                  runSpacing: 8,
+                                                  children: images
+                                                      .map(
+                                                        (img) => ClipRRect(
+                                                          borderRadius:
+                                                              BorderRadius.circular(
+                                                                8,
+                                                              ),
+                                                          child: Image.network(
+                                                            img.toString(),
+                                                            width: 80,
+                                                            height: 80,
+                                                            fit: BoxFit.cover,
+                                                          ),
+                                                        ),
+                                                      )
+                                                      .toList(),
+                                                ),
+                                              ),
+                                          ],
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                );
+                              },
+                            );
+                          },
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+        );
+      },
     );
   }
 

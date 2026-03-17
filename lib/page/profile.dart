@@ -35,6 +35,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
 
   Future<void> _handleSave() async {
     setState(() => _saving = true);
+
     final res = await AuthService.updateProfile(
       username: _usernameController.text.trim(),
       bio: _bioController.text.trim(),
@@ -466,8 +467,8 @@ class _ProfilePageState extends State<ProfilePage> {
                     child: Column(
                       children: [
                         const SizedBox(height: 30),
-                        // 1. 头像区域
-                        _buildAvatarSection(username),
+                        // 1. 头像区域 (已支持点击查看状态)
+                        _buildAvatarSection(profile),
                         const SizedBox(height: 20),
 
                         // 2. 昵称与标签
@@ -734,8 +735,91 @@ class _ProfilePageState extends State<ProfilePage> {
   }
 
   // 头像显示逻辑
-  Widget _buildAvatarSection(String username) {
-    return CrazyAvatar(fallbackText: username, size: 100, borderRadius: 50);
+  Widget _buildAvatarSection(Map<String, dynamic> profile) {
+    final statusText = profile['status_text'];
+    final statusImage = profile['status_image'];
+
+    return GestureDetector(
+      onTap: () {
+        if (statusText != null || statusImage != null) {
+          _showStatusDetail(context, profile);
+        }
+      },
+      child: Stack(
+        alignment: Alignment.bottomRight,
+        children: [
+          CrazyAvatar(
+            avatarUrl: profile['avatar_url'],
+            fallbackText: profile['username'],
+            size: 100,
+            borderRadius: 50,
+          ),
+          if (statusText != null && statusText.isNotEmpty)
+            Container(
+              padding: const EdgeInsets.all(4),
+              decoration: const BoxDecoration(
+                color: Colors.amber,
+                shape: BoxShape.circle,
+              ),
+              child: const Icon(
+                Icons.mood_rounded,
+                size: 16,
+                color: Colors.black,
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  void _showStatusDetail(BuildContext context, Map<String, dynamic> profile) {
+    showDialog(
+      context: context,
+      builder: (context) => Dialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (profile['status_image'] != null)
+              ClipRRect(
+                borderRadius: const BorderRadius.vertical(
+                  top: Radius.circular(24),
+                ),
+                child: Image.network(
+                  profile['status_image'],
+                  fit: BoxFit.cover,
+                  width: double.infinity,
+                  height: 250,
+                ),
+              ),
+            Padding(
+              padding: const EdgeInsets.all(20),
+              child: Column(
+                children: [
+                  Text(
+                    profile['status_text'] ?? "暂无状态",
+                    style: const TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  const Text(
+                    "这是我的今日发疯状态",
+                    style: TextStyle(color: Colors.grey),
+                  ),
+                  const SizedBox(height: 20),
+                  TextButton(
+                    onPressed: () => Navigator.pop(context),
+                    child: const Text("了解了"),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   Widget _buildGenderBadge(String gender) {
