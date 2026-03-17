@@ -267,7 +267,8 @@ class _HomePageState extends State<HomePage> {
                   child: Image.network(
                     user['status_image'],
                     fit: BoxFit.cover,
-                    errorBuilder: (context, error, stackTrace) => const SizedBox(),
+                    errorBuilder: (context, error, stackTrace) =>
+                        const SizedBox(),
                   ),
                 ),
               // 渐变蒙层

@@ -24,7 +24,7 @@ class _ExplorePageState extends State<ExplorePage>
   void initState() {
     super.initState();
     _tabController = TabController(length: 2, vsync: this); // 关注, 发现
-    _innerTabController = TabController(length: 3, vsync: this); // 推荐, 同城, 视频
+    _innerTabController = TabController(length: 1, vsync: this); // 推荐
   }
 
   @override
@@ -182,20 +182,12 @@ class _ExplorePageState extends State<ExplorePage>
           indicatorColor: Colors.amber,
           indicatorSize: TabBarIndicatorSize.label,
           dividerColor: Colors.transparent,
-          tabs: const [
-            Tab(text: "推荐"),
-            Tab(text: "同城"),
-            Tab(text: "视频"),
-          ],
+          tabs: const [Tab(text: "推荐")],
         ),
         Expanded(
           child: TabBarView(
             controller: _innerTabController,
-            children: [
-              _buildGridView(),
-              _buildDiscoveryFeed(category: 'nearby'),
-              _buildDiscoveryFeed(category: 'video'),
-            ],
+            children: [_buildGridView()],
           ),
         ),
       ],

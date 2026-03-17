@@ -2,6 +2,9 @@ import 'package:flutter/material.dart';
 import '../module/treehole/post.dart';
 import '../module/treehole/detail.dart';
 import '../services/auth.dart';
+import '../services/social.dart';
+import '../widgets/user_profile_card.dart';
+import '../module/treehole/search.dart';
 
 class TreeholePage extends StatefulWidget {
   const TreeholePage({super.key});
@@ -18,14 +21,27 @@ class _TreeholePageState extends State<TreeholePage>
 
   /// 当前选中的二级标签（分类）
   String _selectedSubTag = "全部";
+  String? _searchKeyword;
+
+  /// 是否仅看互关 (蜂友圈)
+  bool _isFriendCircle = false;
 
   /// 可用的二级标签列表
-  final List<String> _subTags = ["全部", "日常分享", "干饭", "摸鱼", "吐槽", "运动"];
+  final List<String> _subTags = ["推荐", "热门", "同城", "视频", "实时"];
 
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 2, vsync: this);
+    _tabController = TabController(length: 2, vsync: this, initialIndex: 1);
+    _tabController.addListener(() {
+      if (_tabController.indexIsChanging) return;
+      // 当从发现切换到关注，或者从关注切换到发现时，可能需要更新 UI
+      setState(() {});
+      setState(() => _searchKeyword = null);
+      _fetchPosts();
+    });
+    // 设置初始二级标签为推荐
+    _selectedSubTag = "推荐";
     _fetchPosts();
   }
 
@@ -35,32 +51,117 @@ class _TreeholePageState extends State<TreeholePage>
     super.dispose();
   }
 
-  /// 获取动态列表，支持按标签筛选
+  /// 获取动态列表，支持按标签筛选和关注筛选
   Future<void> _fetchPosts() async {
     setState(() => _isLoading = true);
     final userId = supabase.auth.currentUser?.id;
+    if (userId == null) return;
+
     try {
-      // 保持与 ExplorePage 类似的查询风格
-      var query = supabase
-          .from('post_main')
-          .select('*, profiles!post_main_user_id_fkey(*), post_likes(user_id)');
+      // 关注 Tab 的逻辑
+      if (_tabController.index == 0) {
+        List<String> targetUserIds = [];
+        if (_isFriendCircle) {
+          // 仅查看互关的人
+          final mutualIds = await SocialService.fetchMutualFollowIds();
+          targetUserIds = mutualIds;
+        } else {
+          // 查看关注的人
+          final following = await supabase
+              .from('follows')
+              .select('following_id')
+              .eq('follower_id', userId);
+          targetUserIds = (following as List)
+              .map((f) => f['following_id'] as String)
+              .toList();
+        }
 
-      // 如果选了特定标签，增加筛选条件
-      if (_selectedSubTag != "全部") {
-        query = query.eq('tag', _selectedSubTag);
-      }
+        if (targetUserIds.isEmpty) {
+          setState(() {
+            _posts = [];
+            _isLoading = false;
+          });
+          return;
+        }
 
-      final data = await query.order('created_at', ascending: false);
+        final data = await supabase
+            .from('post_main')
+            .select(
+              '*, profiles!post_main_user_id_fkey(*), post_likes(user_id)',
+            )
+            .inFilter('user_id', targetUserIds)
+            .order('created_at', ascending: false);
 
-      if (mounted) {
-        setState(() {
-          _posts = List<Map<String, dynamic>>.from(data).map((post) {
-            final List likes = post['post_likes'] ?? [];
-            final isLiked = likes.any((l) => l['user_id'] == userId);
-            return {...post, "isLiked": isLiked};
-          }).toList();
-          _isLoading = false;
-        });
+        if (mounted) {
+          setState(() {
+            _posts = List<Map<String, dynamic>>.from(data).map((post) {
+              final List likes = post['post_likes'] ?? [];
+              final isLiked = likes.any((l) => l['user_id'] == userId);
+              return {...post, "isLiked": isLiked};
+            }).toList();
+            _isLoading = false;
+          });
+        }
+      } else {
+        // 发现 Tab 的逻辑
+        if (_selectedSubTag == "热门") {
+          // 热门内容逻辑 - 这里目前先按点赞数排序
+          final data = await supabase
+              .from('post_main')
+              .select(
+                '*, profiles!post_main_user_id_fkey(*), post_likes(user_id)',
+              )
+              .order('like_count', ascending: false)
+              .limit(50);
+          if (mounted) {
+            setState(() {
+              _posts = List<Map<String, dynamic>>.from(data).map((post) {
+                final List likes = post['post_likes'] ?? [];
+                final isLiked = likes.any((l) => l['user_id'] == userId);
+                return {...post, "isLiked": isLiked};
+              }).toList();
+              _isLoading = false;
+            });
+          }
+          return;
+        }
+
+        var query = supabase
+            .from('post_main')
+            .select(
+              '*, profiles!post_main_user_id_fkey(*), post_likes(user_id)',
+            );
+
+        if (_searchKeyword != null && _searchKeyword!.isNotEmpty) {
+          query = query.ilike('content', '%$_searchKeyword%');
+        }
+
+        if (_selectedSubTag == "视频") {
+          query = query.not('video_url', 'is', null);
+        } else if (_selectedSubTag == "同城") {
+          query = query.eq('tag', 'nearby');
+        } else if (_selectedSubTag != "全部" &&
+            _selectedSubTag != "推荐" &&
+            _selectedSubTag != "实时") {
+          query = query.eq('tag', _selectedSubTag);
+        }
+
+        final data = await (_selectedSubTag == "推荐"
+            ? query
+                  .order('like_count', ascending: false)
+                  .order('created_at', ascending: false)
+            : query.order('created_at', ascending: false));
+
+        if (mounted) {
+          setState(() {
+            _posts = List<Map<String, dynamic>>.from(data).map((post) {
+              final List likes = post['post_likes'] ?? [];
+              final isLiked = likes.any((l) => l['user_id'] == userId);
+              return {...post, "isLiked": isLiked};
+            }).toList();
+            _isLoading = false;
+          });
+        }
       }
     } catch (e) {
       debugPrint("获取动态失败: $e");
@@ -144,16 +245,53 @@ class _TreeholePageState extends State<TreeholePage>
           dividerColor: Colors.transparent,
           isScrollable: true,
           tabAlignment: TabAlignment.center,
-          tabs: const [
-            Tab(text: "关注"),
-            Tab(text: "发现"),
+          tabs: [
+            Tab(
+              child: GestureDetector(
+                onTap: () {
+                  if (_tabController.index == 0) {
+                    // 如果已经是在关注页，点击触发切换蜂友圈
+                    setState(() {
+                      _isFriendCircle = !_isFriendCircle;
+                    });
+                    _fetchPosts();
+                  } else {
+                    _tabController.animateTo(0);
+                  }
+                },
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(_isFriendCircle ? "蜂友圈" : "关注"),
+                    const SizedBox(width: 4),
+                    Icon(
+                      _isFriendCircle
+                          ? Icons.keyboard_arrow_up
+                          : Icons.keyboard_arrow_down,
+                      size: 16,
+                      color: _tabController.index == 0
+                          ? Colors.amber
+                          : Colors.grey,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const Tab(text: "发现"),
           ],
         ),
         centerTitle: true,
         actions: [
           IconButton(
             icon: const Icon(Icons.search, color: Colors.grey),
-            onPressed: () {},
+            onPressed: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (context) => const TreeholeSearchPage(),
+                ),
+              );
+            },
           ),
         ],
       ),
@@ -186,6 +324,21 @@ class _TreeholePageState extends State<TreeholePage>
         // 二级标签横向滚动列表
         _buildSubTabBar(),
         const Divider(height: 1, color: Color(0xFFF0F0F0)),
+        if (_searchKeyword != null)
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+            alignment: Alignment.centerLeft,
+            child: Chip(
+              label: Text("搜索: $_searchKeyword"),
+              deleteIcon: const Icon(Icons.close, size: 16),
+              onDeleted: () {
+                setState(() => _searchKeyword = null);
+                _fetchPosts();
+              },
+              backgroundColor: Colors.amber.withOpacity(0.2),
+              side: BorderSide.none,
+            ),
+          ),
         Expanded(child: _buildFeed()),
       ],
     );
@@ -206,7 +359,10 @@ class _TreeholePageState extends State<TreeholePage>
           return GestureDetector(
             onTap: () {
               if (_selectedSubTag != tag) {
-                setState(() => _selectedSubTag = tag);
+                setState(() {
+                  _selectedSubTag = tag;
+                  _searchKeyword = null;
+                });
                 _fetchPosts();
               }
             },
@@ -240,8 +396,18 @@ class _TreeholePageState extends State<TreeholePage>
       );
     }
     if (_posts.isEmpty) {
-      return const Center(
-        child: Text("暂无动态", style: TextStyle(color: Colors.grey)),
+      return Center(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            const Icon(Icons.post_add, size: 48, color: Colors.grey),
+            const SizedBox(height: 16),
+            Text(
+              _selectedSubTag == "热门" ? "暂无热门活动" : "暂无动态",
+              style: const TextStyle(color: Colors.grey),
+            ),
+          ],
+        ),
       );
     }
     return RefreshIndicator(
@@ -249,21 +415,159 @@ class _TreeholePageState extends State<TreeholePage>
       color: Colors.black,
       child: ListView.separated(
         padding: const EdgeInsets.symmetric(vertical: 10),
-        itemCount: _posts.length,
+        itemCount: _selectedSubTag == "热门" ? _posts.length + 1 : _posts.length,
         separatorBuilder: (context, index) =>
             const Divider(height: 1, color: Color(0xFFF0F0F0)),
         itemBuilder: (context, index) {
+          if (_selectedSubTag == "热门") {
+            if (index == 0) return _buildBeeChart();
+            return _buildPostCard(_posts[index - 1], rank: index);
+          }
           return _buildPostCard(_posts[index]);
         },
       ),
     );
   }
 
-  Widget _buildPostCard(Map<String, dynamic> post) {
+  /// 构建“蜂榜”（微博热搜风）
+  Widget _buildBeeChart() {
+    return Container(
+      margin: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: const Color(0xFFFFF9C4),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: Colors.amber.withOpacity(0.3)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.local_fire_department, color: Colors.orange),
+              const SizedBox(width: 8),
+              const Text(
+                "蜂榜 · 热门活动",
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+              ),
+              const Spacer(),
+              Text(
+                "实时更新",
+                style: TextStyle(fontSize: 12, color: Colors.orange[800]),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          _buildHotActivityItem(
+            1,
+            "北京黑色羽绒服大赛",
+            "爆",
+            Colors.red,
+            onTap: () {
+              setState(() => _searchKeyword = "北京黑色羽绒服大赛");
+              _fetchPosts();
+            },
+          ),
+          _buildHotActivityItem(
+            2,
+            "春日发呆挑战",
+            "热",
+            Colors.orange,
+            onTap: () {
+              setState(() => _searchKeyword = "春日发呆挑战");
+              _fetchPosts();
+            },
+          ),
+          _buildHotActivityItem(
+            3,
+            "假如我是个疯子",
+            "新",
+            Colors.blue,
+            onTap: () {
+              setState(() => _searchKeyword = "假如我是个疯子");
+              _fetchPosts();
+            },
+          ),
+          const SizedBox(height: 8),
+          Center(
+            child: TextButton(
+              onPressed: () {},
+              child: const Text(
+                "查看完整榜单 >",
+                style: TextStyle(color: Colors.black54),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildHotActivityItem(
+    int rank,
+    String title,
+    String tag,
+    Color tagColor, {
+    VoidCallback? onTap,
+  }) {
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        child: Row(
+          children: [
+            SizedBox(
+              width: 24,
+              child: Text(
+                "$rank",
+                style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.bold,
+                  color: rank <= 3 ? Colors.orange : Colors.grey,
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                title,
+                style: const TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+            ),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+              decoration: BoxDecoration(
+                color: tagColor,
+                borderRadius: BorderRadius.circular(4),
+              ),
+              child: Text(
+                tag,
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 10,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildPostCard(Map<String, dynamic> post, {int? rank}) {
     final bool isAnon = post['is_anonymous'] ?? true;
     final author = post['profiles'];
-    final authorName = isAnon ? "神秘路人" : (author?['username'] ?? "路人");
-    final avatarUrl = (!isAnon && author?['avatar_url'] != null)
+    // 修复可能导致空白的问题：如果 author 为 null 且不是匿名，则显示占位符而不是报错
+    if (!isAnon && author == null) {
+      return const SizedBox.shrink(); // 或者显示一个“用户已注销”的占位
+    }
+
+    final authorName = isAnon ? "神秘路人" : (author['username'] ?? "路人");
+    final avatarUrl = (!isAnon && author['avatar_url'] != null)
         ? author['avatar_url']
         : null;
 
@@ -283,15 +587,49 @@ class _TreeholePageState extends State<TreeholePage>
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             // 左侧：头像
-            CircleAvatar(
-              radius: 22,
-              backgroundColor: const Color(0xFFF5F5F5),
-              backgroundImage: avatarUrl != null
-                  ? NetworkImage(avatarUrl)
-                  : null,
-              child: avatarUrl == null
-                  ? const Text("👤", style: TextStyle(fontSize: 20))
-                  : null,
+            GestureDetector(
+              onTap: isAnon
+                  ? null
+                  : () {
+                      if (author != null) {
+                        UserProfileCard.show(context, author['id']);
+                      }
+                    },
+              child: Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  CircleAvatar(
+                    radius: 22,
+                    backgroundColor: const Color(0xFFF5F5F5),
+                    backgroundImage: avatarUrl != null
+                        ? NetworkImage(avatarUrl)
+                        : null,
+                    child: avatarUrl == null
+                        ? const Text("👤", style: TextStyle(fontSize: 20))
+                        : null,
+                  ),
+                  if (rank != null && rank <= 3)
+                    Positioned(
+                      top: -4,
+                      left: -4,
+                      child: Container(
+                        padding: const EdgeInsets.all(4),
+                        decoration: const BoxDecoration(
+                          color: Colors.amber,
+                          shape: BoxShape.circle,
+                        ),
+                        child: Text(
+                          "TOP",
+                          style: const TextStyle(
+                            fontSize: 8,
+                            fontWeight: FontWeight.bold,
+                            color: Colors.white,
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
             ),
             const SizedBox(width: 12),
             // 右侧：内容区
@@ -317,7 +655,7 @@ class _TreeholePageState extends State<TreeholePage>
                             vertical: 2,
                           ),
                           decoration: BoxDecoration(
-                            color: const Color(0xFFFEE2E2), // 浅红/浅绿 等
+                            color: const Color(0xFFFEE2E2),
                             borderRadius: BorderRadius.circular(8),
                           ),
                           child: Text(
@@ -344,6 +682,8 @@ class _TreeholePageState extends State<TreeholePage>
                   // 正文
                   Text(
                     post['content'] ?? "",
+                    maxLines: 4,
+                    overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
                       fontSize: 15,
                       color: Colors.black87,
@@ -355,7 +695,34 @@ class _TreeholePageState extends State<TreeholePage>
                   // 图片九宫格
                   if (imageUrls.isNotEmpty) _buildImageGrid(imageUrls),
 
-                  if (imageUrls.isNotEmpty) const SizedBox(height: 12),
+                  // 视频播放器 (如果存在 video_url)
+                  if (post['video_url'] != null) ...[
+                    const SizedBox(height: 8),
+                    Container(
+                      height: 200,
+                      width: double.infinity,
+                      decoration: BoxDecoration(
+                        color: Colors.black,
+                        borderRadius: BorderRadius.circular(12),
+                        image: post['video_thumbnail'] != null
+                            ? DecorationImage(
+                                image: NetworkImage(post['video_thumbnail']),
+                                fit: BoxFit.cover,
+                              )
+                            : null,
+                      ),
+                      child: const Center(
+                        child: Icon(
+                          Icons.play_circle_fill,
+                          size: 50,
+                          color: Colors.white70,
+                        ),
+                      ),
+                    ),
+                  ],
+
+                  if (imageUrls.isNotEmpty || post['video_url'] != null)
+                    const SizedBox(height: 12),
 
                   // 底部操作栏
                   Row(
@@ -365,11 +732,9 @@ class _TreeholePageState extends State<TreeholePage>
                         icon: Icons.share_outlined,
                         label: "分享",
                         onTap: () {
-                          showModalBottomSheet(
-                            context: context,
-                            backgroundColor: Colors.transparent,
-                            isScrollControlled: true,
-                            builder: (context) => ShareBottomSheet(post: post),
+                          // TODO: 真正的分享逻辑
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(content: Text("分享功能开发中")),
                           );
                         },
                       ),

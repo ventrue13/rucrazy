@@ -223,8 +223,84 @@ class SocialService {
     if (userId == null) return const Stream.empty();
 
     return supabase
-        .from('friend_requests') // 此处仅为示例，需根据实际关注逻辑调整表名
-        .stream(primaryKey: ['id'])
-        .eq('receiver_id', userId);
+        .from('follows')
+        .stream(primaryKey: ['follower_id', 'following_id'])
+        .eq('follower_id', userId);
+  }
+
+  /// 关注用户
+  static Future<bool> followUser(String targetUserId) async {
+    final userId = supabase.auth.currentUser?.id;
+    if (userId == null) return false;
+    try {
+      await supabase.from('follows').insert({
+        'follower_id': userId,
+        'following_id': targetUserId,
+      });
+      return true;
+    } catch (e) {
+      debugPrint('Follow failed: $e');
+      return false;
+    }
+  }
+
+  /// 取消关注
+  static Future<bool> unfollowUser(String targetUserId) async {
+    final userId = supabase.auth.currentUser?.id;
+    if (userId == null) return false;
+    try {
+      await supabase.from('follows').delete().match({
+        'follower_id': userId,
+        'following_id': targetUserId,
+      });
+      return true;
+    } catch (e) {
+      debugPrint('Unfollow failed: $e');
+      return false;
+    }
+  }
+
+  /// 检查是否关注
+  static Future<bool> isFollowing(String targetUserId) async {
+    final userId = supabase.auth.currentUser?.id;
+    if (userId == null) return false;
+    try {
+      final res = await supabase.from('follows').select('follower_id').match({
+        'follower_id': userId,
+        'following_id': targetUserId,
+      }).maybeSingle();
+      return res != null;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// 获取互关用户 (蜂友)
+  static Future<List<String>> fetchMutualFollowIds() async {
+    final userId = supabase.auth.currentUser?.id;
+    if (userId == null) return [];
+    try {
+      // 这里的逻辑：找出我关注的人，且他们也关注了我
+      final following = await supabase
+          .from('follows')
+          .select('following_id')
+          .eq('follower_id', userId);
+
+      final followingIds = (following as List)
+          .map((f) => f['following_id'] as String)
+          .toList();
+      if (followingIds.isEmpty) return [];
+
+      final mutual = await supabase
+          .from('follows')
+          .select('follower_id')
+          .eq('following_id', userId)
+          .inFilter('follower_id', followingIds);
+
+      return (mutual as List).map((m) => m['follower_id'] as String).toList();
+    } catch (e) {
+      debugPrint('Fetch mutual follows failed: $e');
+      return [];
+    }
   }
 }

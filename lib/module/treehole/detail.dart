@@ -1,10 +1,12 @@
+import 'package:chewie/chewie.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'package:video_player/video_player.dart';
 import '../../services/auth.dart';
-import '../../services/social.dart';
 import '../chat/conversation.dart';
 import '../../services/chat.dart';
 import '../../widgets/crazy_ui.dart';
+import '../../widgets/user_profile_card.dart';
 
 class PostDetailPage extends StatefulWidget {
   final Map<String, dynamic> post;
@@ -25,99 +27,12 @@ class _PostDetailPageState extends State<PostDetailPage> {
   int? _replyingToCommentId;
   String? _replyingToUsername;
 
+  // Video player controllers
+  VideoPlayerController? _videoPlayerController;
+  ChewieController? _chewieController;
+
   // Local cache to track friend requests sent in this session
-  final Map<String, bool> _sentFriendRequests = {};
-
-  @override
-  void initState() {
-    super.initState();
-    _currentPost = widget.post;
-    _fetchComments();
-  }
-
-  // 1. User Profile Dialog
-  void _showUserProfile(Map<String, dynamic> profile) {
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        backgroundColor: Colors.white,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            CrazyAvatar(
-              avatarUrl: profile['avatar_url'],
-              fallbackText: profile['username'],
-              size: 80,
-            ),
-            const SizedBox(height: 16),
-            Text(
-              profile['username'] ?? "神秘路人",
-              style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w600),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              profile['bio'] ?? "这个家伙很懒...",
-              textAlign: TextAlign.center,
-              style: const TextStyle(color: Colors.grey, fontSize: 14),
-            ),
-            const SizedBox(height: 24),
-            Builder(
-              builder: (context) {
-                final receiverId = profile['id']?.toString();
-                final alreadySent =
-                    receiverId != null &&
-                    _sentFriendRequests[receiverId] == true;
-
-                // Don't show add friend if it's yourself
-                final myId = supabase.auth.currentUser?.id;
-                if (myId == receiverId) return const SizedBox.shrink();
-
-                return CrazyButton(
-                  onTap: alreadySent
-                      ? () {}
-                      : () async {
-                          if (myId == null || receiverId == null) return;
-
-                          Navigator.pop(context); // close profile dialog
-                          final messenger = ScaffoldMessenger.of(context);
-                          messenger.showSnackBar(
-                            const SnackBar(content: Text("发送中...")),
-                          );
-
-                          final result = await SocialService.sendFriendRequest(
-                            senderId: myId,
-                            receiverId: receiverId,
-                          );
-
-                          setState(() {
-                            if (result != "发送失败，请稍后重试") {
-                              _sentFriendRequests[receiverId] = true;
-                            }
-                          });
-                          messenger.showSnackBar(
-                            SnackBar(content: Text(result)),
-                          );
-                        },
-                  color: alreadySent ? Colors.grey.shade200 : Colors.black,
-                  padding: 14,
-                  child: Center(
-                    child: Text(
-                      alreadySent ? '已发送' : '添加好友',
-                      style: TextStyle(
-                        color: alreadySent ? Colors.grey : Colors.white,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
-                );
-              },
-            ),
-          ],
-        ),
-      ),
-    );
-  }
+  // final Map<String, bool> _sentFriendRequests = {};
 
   String _formatDateTime(String? timestamp) {
     if (timestamp == null) return "";
@@ -234,6 +149,50 @@ class _PostDetailPageState extends State<PostDetailPage> {
         context,
       ).showSnackBar(SnackBar(content: Text("评论失败: $e")));
     }
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _currentPost = widget.post;
+    _fetchComments();
+    _initVideoPlayer();
+  }
+
+  void _initVideoPlayer() {
+    final videoUrl = _currentPost['video_url'];
+    if (videoUrl != null && videoUrl.toString().isNotEmpty) {
+      _videoPlayerController = VideoPlayerController.networkUrl(
+        Uri.parse(videoUrl),
+      );
+      _videoPlayerController!
+          .initialize()
+          .then((_) {
+            _chewieController = ChewieController(
+              videoPlayerController: _videoPlayerController!,
+              autoPlay: true, // 点进去之后自动播放
+              looping: true,
+              aspectRatio: _videoPlayerController!.value.aspectRatio,
+              errorBuilder: (context, errorMessage) {
+                return const Center(
+                  child: Text('视频加载失败', style: TextStyle(color: Colors.white)),
+                );
+              },
+            );
+            if (mounted) setState(() {});
+          })
+          .catchError((e) {
+            debugPrint("Video init error: $e");
+          });
+    }
+  }
+
+  @override
+  void dispose() {
+    _videoPlayerController?.dispose();
+    _chewieController?.dispose();
+    _commentController.dispose();
+    super.dispose();
   }
 
   Future<void> _toggleCommentLike(Map<String, dynamic> comment) async {
@@ -395,7 +354,9 @@ class _PostDetailPageState extends State<PostDetailPage> {
         Row(
           children: [
             GestureDetector(
-              onTap: isAnon ? null : () => _showUserProfile(author),
+              onTap: isAnon
+                  ? null
+                  : () => UserProfileCard.show(context, author['id']),
               child: CrazyAvatar(
                 avatarUrl: !isAnon
                     ? (author != null ? author['avatar_url'] : null)
@@ -474,6 +435,35 @@ class _PostDetailPageState extends State<PostDetailPage> {
         if (images.isNotEmpty) ...[
           const SizedBox(height: 16),
           _buildImageGrid(images.cast<String>()),
+        ],
+        if (_currentPost['video_url'] != null &&
+            _currentPost['video_url'].toString().isNotEmpty) ...[
+          const SizedBox(height: 16),
+          if (_chewieController != null &&
+              _chewieController!.videoPlayerController.value.isInitialized)
+            ClipRRect(
+              borderRadius: BorderRadius.circular(12),
+              child: Container(
+                color: Colors.black,
+                width: double.infinity,
+                child: AspectRatio(
+                  aspectRatio: _videoPlayerController!.value.aspectRatio,
+                  child: Chewie(controller: _chewieController!),
+                ),
+              ),
+            )
+          else
+            Container(
+              height: 200,
+              width: double.infinity,
+              decoration: BoxDecoration(
+                color: Colors.black12,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: const Center(
+                child: CircularProgressIndicator(color: Colors.grey),
+              ),
+            ),
         ],
         const SizedBox(height: 20),
         Row(
@@ -620,7 +610,9 @@ class _PostDetailPageState extends State<PostDetailPage> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         GestureDetector(
-          onTap: cAnon ? null : () => _showUserProfile(cAuthor),
+          onTap: cAnon
+              ? null
+              : () => UserProfileCard.show(context, cAuthor['id']),
           child: CrazyAvatar(
             avatarUrl: !cAnon
                 ? (cAuthor != null ? cAuthor['avatar_url'] : null)

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../widgets/crazy_ui.dart';
 import '../services/auth.dart';
+import '../services/social.dart';
 import '../module/treehole/detail.dart';
 
 class EditProfilePage extends StatefulWidget {
@@ -394,31 +395,80 @@ class _MyPostsPageState extends State<MyPostsPage> {
 }
 
 class ProfilePage extends StatefulWidget {
+  final String? userId;
   final VoidCallback onBack;
-  const ProfilePage({super.key, required this.onBack});
+  const ProfilePage({super.key, this.userId, required this.onBack});
 
   @override
   State<ProfilePage> createState() => _ProfilePageState();
 }
 
 class _ProfilePageState extends State<ProfilePage> {
-  // 缓存用户信息 Future
   late Future<Map<String, dynamic>> _profileFuture;
+  bool _isFollowing = false;
 
   @override
   void initState() {
     super.initState();
     _profileFuture = _fetchProfile();
+    if (widget.userId != null && widget.userId != AuthService.currentUser?.id) {
+      _checkFollowStatus();
+    }
+  }
+
+  Future<void> _checkFollowStatus() async {
+    final following = await SocialService.isFollowing(widget.userId!);
+    if (mounted) {
+      setState(() => _isFollowing = following);
+    }
   }
 
   Future<Map<String, dynamic>> _fetchProfile() async {
-    final user = AuthService.currentUser;
-    if (user == null) throw Exception("未登录");
+    final targetId = widget.userId ?? AuthService.currentUser?.id;
+    if (targetId == null) throw Exception("未找到用户");
 
-    final data = await AuthService.getProfile(user.id);
+    final data = await AuthService.getProfile(targetId);
     if (data == null) throw Exception("获取 Profile 失败");
 
     return data;
+  }
+
+  Future<void> _toggleFollow() async {
+    if (widget.userId == null) return;
+
+    if (_isFollowing) {
+      final confirm = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text("取消关注"),
+          content: const Text("确定要取消关注这位疯友吗？"),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text("点错了", style: TextStyle(color: Colors.grey)),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text(
+                "确认",
+                style: TextStyle(color: Colors.redAccent),
+              ),
+            ),
+          ],
+        ),
+      );
+      if (confirm != true) return;
+    }
+
+    final success = _isFollowing
+        ? await SocialService.unfollowUser(widget.userId!)
+        : await SocialService.followUser(widget.userId!);
+    if (success) {
+      setState(() {
+        _isFollowing = !_isFollowing;
+        _profileFuture = _fetchProfile(); // 刷新以更新粉丝数
+      });
+    }
   }
 
   // 退出登录
@@ -471,6 +521,70 @@ class _ProfilePageState extends State<ProfilePage> {
                         _buildAvatarSection(profile),
                         const SizedBox(height: 20),
 
+                        // 个人状态显示 (Tag + 图片)
+                        if (profile['status_text'] != null ||
+                            profile['status_image'] != null) ...[
+                          Container(
+                            width: double.infinity,
+                            padding: const EdgeInsets.all(16),
+                            decoration: BoxDecoration(
+                              color: Colors.white,
+                              borderRadius: BorderRadius.circular(20),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: Colors.black.withOpacity(0.05),
+                                  blurRadius: 10,
+                                  offset: const Offset(0, 4),
+                                ),
+                              ],
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                if (profile['status_text'] != null)
+                                  Row(
+                                    children: [
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 10,
+                                          vertical: 4,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          color: Colors.amber.withOpacity(0.1),
+                                          borderRadius: BorderRadius.circular(
+                                            12,
+                                          ),
+                                        ),
+                                        child: Text(
+                                          "# ${profile['status_text']}",
+                                          style: const TextStyle(
+                                            color: Colors.amber,
+                                            fontWeight: FontWeight.bold,
+                                            fontSize: 13,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                if (profile['status_text'] != null &&
+                                    profile['status_image'] != null)
+                                  const SizedBox(height: 12),
+                                if (profile['status_image'] != null)
+                                  ClipRRect(
+                                    borderRadius: BorderRadius.circular(12),
+                                    child: Image.network(
+                                      profile['status_image'],
+                                      width: double.infinity,
+                                      height: 150,
+                                      fit: BoxFit.cover,
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(height: 20),
+                        ],
+
                         // 2. 昵称与标签
                         Text(
                           username,
@@ -481,6 +595,39 @@ class _ProfilePageState extends State<ProfilePage> {
                           ),
                         ),
                         const SizedBox(height: 8),
+
+                        // 关注按钮 (仅在查看他人主页时显示)
+                        if (widget.userId != null &&
+                            widget.userId != AuthService.currentUser?.id) ...[
+                          const SizedBox(height: 12),
+                          ElevatedButton(
+                            onPressed: _toggleFollow,
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: _isFollowing
+                                  ? Colors.grey[200]
+                                  : Colors.amber,
+                              foregroundColor: _isFollowing
+                                  ? Colors.black87
+                                  : Colors.white,
+                              elevation: 0,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(20),
+                              ),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 32,
+                                vertical: 8,
+                              ),
+                            ),
+                            child: Text(
+                              _isFollowing ? "已关注" : "关注",
+                              style: const TextStyle(
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                        ],
+
                         Padding(
                           padding: const EdgeInsets.symmetric(horizontal: 40),
                           child: Text(
@@ -510,75 +657,149 @@ class _ProfilePageState extends State<ProfilePage> {
                         // 3. 数据统计区域
                         Row(
                           children: [
-                            Expanded(child: _buildStatBox("0", "粉丝")),
-                            const SizedBox(width: 8),
-                            Expanded(child: _buildStatBox("0", "关注")),
+                            Expanded(
+                              child: _buildStatBox(
+                                profile['stats_follower_count']?.toString() ??
+                                    "0",
+                                "粉丝",
+                              ),
+                            ),
                             const SizedBox(width: 8),
                             Expanded(
-                              child: _buildStatBox(points.toString(), "疯点"),
+                              child: _buildStatBox(
+                                profile['stats_following_count']?.toString() ??
+                                    "0",
+                                "关注",
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: _buildStatBox(
+                                profile['stats_friend_count']?.toString() ??
+                                    "0",
+                                "好友",
+                              ),
                             ),
                           ],
                         ),
                         const SizedBox(height: 12),
                         Row(
                           children: [
+                            Expanded(
+                              child: _buildStatBox(points.toString(), "疯点"),
+                            ),
+                            const SizedBox(width: 8),
                             Expanded(child: _buildStatBox("0", "赞/收藏")),
                             const SizedBox(width: 8),
                             Expanded(child: _buildStatBox("0", "浏览记录")),
-                            const SizedBox(width: 8),
-                            Expanded(child: _buildStatBox("0", "草稿箱")),
                           ],
                         ),
                         const SizedBox(height: 32),
 
                         // 4. 功能列表
-                        const Align(
-                          alignment: Alignment.centerLeft,
-                          child: Text(
-                            "账号设置",
-                            style: TextStyle(
-                              color: Color(0xFF9CA3AF),
-                              fontWeight: FontWeight.w600,
-                              fontSize: 13,
-                              letterSpacing: 0.5,
+                        if (widget.userId == null ||
+                            widget.userId == AuthService.currentUser?.id) ...[
+                          const Align(
+                            alignment: Alignment.centerLeft,
+                            child: Text(
+                              "账号设置",
+                              style: TextStyle(
+                                color: Color(0xFF9CA3AF),
+                                fontWeight: FontWeight.w600,
+                                fontSize: 13,
+                                letterSpacing: 0.5,
+                              ),
                             ),
                           ),
-                        ),
-                        const SizedBox(height: 16),
-                        _buildListTile(
-                          Icons.edit_note_rounded,
-                          "编辑资料",
-                          "修改昵称、头像与签名",
-                          const Color(0xFFF3E8FF),
-                          onTap: () async {
-                            final changed = await Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder: (context) =>
-                                    EditProfilePage(profile: profile),
+                          const SizedBox(height: 16),
+                          _buildListTile(
+                            Icons.edit_note_rounded,
+                            "编辑资料",
+                            "修改昵称、头像与签名",
+                            const Color(0xFFF3E8FF),
+                            onTap: () async {
+                              final changed = await Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (context) =>
+                                      EditProfilePage(profile: profile),
+                                ),
+                              );
+                              if (changed == true) {
+                                setState(
+                                  () => _profileFuture = _fetchProfile(),
+                                );
+                              }
+                            },
+                          ),
+                          const SizedBox(height: 12),
+                          _buildListTile(
+                            Icons.history_rounded,
+                            "我的动态",
+                            "查看历史发布记录",
+                            const Color(0xFFE0F2FE),
+                            onTap: () {
+                              Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (context) =>
+                                      MyPostsPage(userId: profile['id']),
+                                ),
+                              );
+                            },
+                          ),
+                        ] else ...[
+                          const Align(
+                            alignment: Alignment.centerLeft,
+                            child: Text(
+                              "更多操作",
+                              style: TextStyle(
+                                color: Color(0xFF9CA3AF),
+                                fontWeight: FontWeight.w600,
+                                fontSize: 13,
+                                letterSpacing: 0.5,
                               ),
-                            );
-                            if (changed == true) {
-                              setState(() => _profileFuture = _fetchProfile());
-                            }
-                          },
-                        ),
-                        const SizedBox(height: 12),
-                        _buildListTile(
-                          Icons.history_rounded,
-                          "我的动态",
-                          "查看历史发布记录",
-                          const Color(0xFFE0F2FE),
-                          onTap: () {
-                            Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder: (context) =>
-                                    MyPostsPage(userId: profile['id']),
-                              ),
-                            );
-                          },
-                        ),
+                            ),
+                          ),
+                          const SizedBox(height: 16),
+                          _buildListTile(
+                            Icons.person_add_outlined,
+                            "加为好友",
+                            "发送好友申请建立联系",
+                            const Color(0xFFE0F2FE),
+                            onTap: () async {
+                              final senderId = AuthService.currentUser?.id;
+                              if (senderId != null) {
+                                final msg =
+                                    await SocialService.sendFriendRequest(
+                                      senderId: senderId,
+                                      receiverId: profile['id'],
+                                    );
+                                if (mounted) {
+                                  ScaffoldMessenger.of(
+                                    context,
+                                  ).showSnackBar(SnackBar(content: Text(msg)));
+                                }
+                              }
+                            },
+                          ),
+                          const SizedBox(height: 12),
+                          _buildListTile(
+                            Icons.history_rounded,
+                            "Ta的动态",
+                            "查看对方历史发布内容",
+                            const Color(0xFFF3E8FF),
+                            onTap: () {
+                              Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (context) =>
+                                      MyPostsPage(userId: profile['id']),
+                                ),
+                              );
+                            },
+                          ),
+                        ],
                         const SizedBox(height: 12),
                         _buildListTile(
                           Icons.settings_outlined,
@@ -703,6 +924,8 @@ class _ProfilePageState extends State<ProfilePage> {
   }
 
   Widget _buildAppBar(BuildContext context) {
+    final bool isMe =
+        widget.userId == null || widget.userId == AuthService.currentUser?.id;
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 20),
       child: Row(
@@ -714,21 +937,24 @@ class _ProfilePageState extends State<ProfilePage> {
             onTap: () => widget.onBack(),
             size: 20,
           ),
-          const Text(
-            "疯友档案",
-            style: TextStyle(
+          Text(
+            isMe ? "疯友档案" : "他人主页",
+            style: const TextStyle(
               fontSize: 18,
               fontWeight: FontWeight.bold,
               color: Color(0xFF111827),
             ),
           ),
-          CrazyIconButton(
-            icon: Icons.logout_rounded,
-            onTap: _handleLogout,
-            bgColor: const Color(0xFFFEE2E2),
-            iconColor: const Color(0xFFEF4444),
-            size: 22,
-          ),
+          if (isMe)
+            CrazyIconButton(
+              icon: Icons.logout_rounded,
+              onTap: _handleLogout,
+              bgColor: const Color(0xFFFEE2E2),
+              iconColor: const Color(0xFFEF4444),
+              size: 22,
+            )
+          else
+            const SizedBox(width: 44),
         ],
       ),
     );
