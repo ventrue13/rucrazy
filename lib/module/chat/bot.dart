@@ -78,6 +78,44 @@ class _ChatBotPageState extends BaseChatPageState<ChatBotPage> {
     }
   }
 
+  @override
+  Widget build(BuildContext context) {
+    // 继承 BaseChatPage 的主要结构，但增加自定义 FAB
+    final baseScaffold = super.build(context) as Scaffold;
+    return Scaffold(
+      backgroundColor: baseScaffold.backgroundColor,
+      appBar: baseScaffold.appBar,
+      body: baseScaffold.body,
+      floatingActionButton: FloatingActionButton(
+        heroTag: "chat_bot_page_fab",
+        onPressed: () {
+          // AI 助手页面的额外功能，比如清空对话
+          showModalBottomSheet(
+            context: context,
+            builder: (context) => Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                ListTile(
+                  leading: const Icon(Icons.refresh),
+                  title: const Text("重新开始"),
+                  onTap: () {
+                    Navigator.pop(context);
+                    setState(() {
+                      displayMessages.clear();
+                      initChat();
+                    });
+                  },
+                ),
+              ],
+            ),
+          );
+        },
+        backgroundColor: Colors.black,
+        child: const Icon(Icons.auto_awesome, color: Colors.white),
+      ),
+    );
+  }
+
   void _showError(String msg) {
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));

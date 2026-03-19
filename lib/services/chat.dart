@@ -203,7 +203,7 @@ class ChatService {
 
   static Stream<List<Map<String, dynamic>>> getChatsStream({
     required List<String> chatIds,
-    required String type,
+    String? type,
   }) {
     if (chatIds.isEmpty) {
       return Stream.value([]);
@@ -213,7 +213,8 @@ class ChatService {
       final filtered = data.where((c) {
         final id = c['id'] as String;
         final cType = c['type'] ?? 'private';
-        return chatIds.contains(id) && cType == type;
+        final matchesType = type == null || cType == type;
+        return chatIds.contains(id) && matchesType;
       }).toList();
 
       // Sort by updated_at descending to keep newest conversations at the top
@@ -264,6 +265,17 @@ class ChatService {
         .eq('user_id', userId)
         .order('created_at', ascending: false)
         .limit(1);
+  }
+
+  /// 获取广场上的公开群聊
+  static Stream<List<Map<String, dynamic>>> getPublicGroupsStream() {
+    // Supabase .stream() returns a single-subscription stream by default.
+    // Creating a new stream instance each time it's called ensures each
+    // listener (like StreamBuilder) gets its own subscription.
+    return supabase
+        .from('chats')
+        .stream(primaryKey: ['id'])
+        .eq('type', 'group');
   }
 
   /// Join a group, checking for verification if needed.

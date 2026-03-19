@@ -28,152 +28,9 @@ class SocialService {
     }
   }
 
-  /// Send a friend request to [receiverId].
-  static Future<String> sendFriendRequest({
-    required String senderId,
-    required String receiverId,
-  }) async {
-    if (senderId == receiverId) return "不能添加自己为好友";
-
-    try {
-      final existing = await supabase.from('friend_requests').select().match({
-        'sender_id': senderId,
-        'receiver_id': receiverId,
-      }).maybeSingle();
-
-      if (existing != null && existing['status'] == 'pending') {
-        return "请求已发送，等待对方处理";
-      }
-
-      await supabase.from('friend_requests').insert({
-        'sender_id': senderId,
-        'receiver_id': receiverId,
-        'status': 'pending',
-        'created_at': DateTime.now().toIso8601String(),
-      });
-      return "好友请求已发送";
-    } catch (e) {
-      debugPrint("Send friend request failed: $e");
-      return "发送失败，请稍后重试";
-    }
-  }
-
-  /// Check if a friend request is already sent.
-  static Future<bool> hasSentRequest(String senderId, String receiverId) async {
-    try {
-      final res = await supabase.from('friend_requests').select('id').match({
-        'sender_id': senderId,
-        'receiver_id': receiverId,
-      }).maybeSingle();
-      return res != null;
-    } catch (_) {
-      return false;
-    }
-  }
-
-  /// 获取用户好友请求记录
-  static Future<List<Map<String, dynamic>>> fetchFriendRequests() async {
-    final userId = supabase.auth.currentUser?.id;
-    if (userId == null) return [];
-
-    try {
-      final res = await supabase
-          .from('friend_requests')
-          .select('id, profiles:sender_id(id, username, avatar_url), status')
-          .eq('receiver_id', userId)
-          .order('created_at', ascending: false);
-      return List<Map<String, dynamic>>.from(res);
-    } catch (e) {
-      debugPrint("获取好友请求失败: $e");
-      return [];
-    }
-  }
-
-  /// 处理好友请求 (接受/拒绝)
-  static Future<bool> handleFriendRequest({
-    required int requestId,
-    required bool accept,
-  }) async {
-    try {
-      if (accept) {
-        // 先获取请求详情以拿到 sender_id 和 receiver_id
-        final req = await supabase
-            .from('friend_requests')
-            .select('sender_id, receiver_id')
-            .eq('id', requestId)
-            .single();
-
-        final senderId = req['sender_id'];
-
-        // 调用 ChatService 创建私聊
-        try {
-          await ChatService.getOrCreatePrivateChat(senderId);
-        } catch (e) {
-          debugPrint("Auto create chat failed: $e");
-        }
-
-        await supabase
-            .from('friend_requests')
-            .update({'status': 'accepted'})
-            .eq('id', requestId);
-      } else {
-        await supabase
-            .from('friend_requests')
-            .update({'status': 'rejected'})
-            .eq('id', requestId);
-      }
-
-      return true;
-    } catch (e) {
-      debugPrint("处理好友请求失败: $e");
-      return false;
-    }
-  }
-
-  /// 获取好友列表 (互相关注/已接受请求)
-  static Future<List<Map<String, dynamic>>> fetchFriends() async {
-    final userId = supabase.auth.currentUser?.id;
-    if (userId == null) return [];
-
-    try {
-      // 在 friend_requests 表中查找 status 为 accepted 的记录
-      // 可能是当前用户作为发送者，也可能是作为接收者
-      final sentRequests = await supabase
-          .from('friend_requests')
-          .select('receiver_id, profiles:receiver_id(id, username, avatar_url)')
-          .eq('sender_id', userId)
-          .eq('status', 'accepted');
-
-      final receivedRequests = await supabase
-          .from('friend_requests')
-          .select('sender_id, profiles:sender_id(id, username, avatar_url)')
-          .eq('receiver_id', userId)
-          .eq('status', 'accepted');
-
-      final List<Map<String, dynamic>> friends = [];
-
-      for (var r in sentRequests) {
-        if (r['profiles'] != null) {
-          friends.add(Map<String, dynamic>.from(r['profiles']));
-        }
-      }
-      for (var r in receivedRequests) {
-        if (r['profiles'] != null) {
-          friends.add(Map<String, dynamic>.from(r['profiles']));
-        }
-      }
-
-      return friends;
-    } catch (e) {
-      debugPrint("获取好友列表失败: $e");
-      return [];
-    }
-  }
-
   /// 搜索用户 (手机号、用户名、ID 或 自定义 ID)
   static Future<List<Map<String, dynamic>>> searchUsers(String query) async {
     try {
-      // 尝试通过 ID (UUID 格式)、username、phone 或 custom_id 搜索
       final res = await supabase
           .from('profiles')
           .select('id, username, avatar_url, phone, custom_id')
@@ -183,7 +40,6 @@ class SocialService {
 
       return List<Map<String, dynamic>>.from(res);
     } catch (e) {
-      // 如果 UUID 格式不对 eq 会报错，这里回退到模糊搜索 username/phone/custom_id
       try {
         final res = await supabase
             .from('profiles')
@@ -197,46 +53,28 @@ class SocialService {
     }
   }
 
-  /// 获取未读/待处理的好友请求数量流
-  static Stream<int> pendingRequestsCountStream() {
-    final userId = supabase.auth.currentUser?.id;
-    if (userId == null) return Stream.value(0);
-
-    // Filter for 'pending' status ONLY to ensure red dot disappears after handling
-    return supabase
-        .from('friend_requests')
-        .stream(primaryKey: ['id'])
-        .map(
-          (list) => list
-              .where(
-                (r) =>
-                    r['receiver_id'] == userId &&
-                    (r['status'] == 'pending' || r['status'] == null),
-              )
-              .length,
-        );
-  }
-
-  /// 实时获取关注列表流
-  static Stream<List<Map<String, dynamic>>> followersStream() {
-    final userId = supabase.auth.currentUser?.id;
-    if (userId == null) return const Stream.empty();
-
-    return supabase
-        .from('follows')
-        .stream(primaryKey: ['follower_id', 'following_id'])
-        .eq('follower_id', userId);
-  }
-
-  /// 关注用户
+  /// 关注用户 (互相关注后自动成为蜂友)
   static Future<bool> followUser(String targetUserId) async {
     final userId = supabase.auth.currentUser?.id;
-    if (userId == null) return false;
+    if (userId == null || userId == targetUserId) return false;
     try {
-      await supabase.from('follows').insert({
+      // 1. 插入关注记录
+      await supabase.from('follows').upsert({
         'follower_id': userId,
         'following_id': targetUserId,
       });
+
+      // 2. 检查是否达成互关
+      final isMutual = await _checkMutualFollow(userId, targetUserId);
+      if (isMutual) {
+        // 3. 达成互关，自动创建私聊会话
+        try {
+          await ChatService.getOrCreatePrivateChat(targetUserId);
+        } catch (e) {
+          debugPrint("Mutual follow chat creation failed: $e");
+        }
+      }
+
       return true;
     } catch (e) {
       debugPrint('Follow failed: $e');
@@ -275,32 +113,80 @@ class SocialService {
     }
   }
 
-  /// 获取互关用户 (蜂友)
-  static Future<List<String>> fetchMutualFollowIds() async {
+  /// 内部方法：检查互关
+  static Future<bool> _checkMutualFollow(String userA, String userB) async {
+    try {
+      final res = await supabase
+          .from('follows')
+          .select('follower_id')
+          .or(
+            'and(follower_id.eq.$userA,following_id.eq.$userB),and(follower_id.eq.$userB,following_id.eq.$userA)',
+          );
+
+      return (res as List).length >= 2;
+    } catch (e) {
+      debugPrint('Check mutual follow failed: $e');
+      return false;
+    }
+  }
+
+  /// 获取互关用户 (蜂友) 列表
+  static Future<List<Map<String, dynamic>>> fetchFriends() async {
     final userId = supabase.auth.currentUser?.id;
     if (userId == null) return [];
     try {
-      // 这里的逻辑：找出我关注的人，且他们也关注了我
-      final following = await supabase
+      // 1. 找出我关注的人 IDs
+      final followingResp = await supabase
           .from('follows')
           .select('following_id')
           .eq('follower_id', userId);
 
-      final followingIds = (following as List)
+      final List followingList = followingResp as List;
+      final followingIds = followingList
           .map((f) => f['following_id'] as String)
           .toList();
       if (followingIds.isEmpty) return [];
 
-      final mutual = await supabase
+      // 2. 在这些人中，找出也关注了我的人 (互关)
+      final mutualResp = await supabase
           .from('follows')
           .select('follower_id')
           .eq('following_id', userId)
           .inFilter('follower_id', followingIds);
 
-      return (mutual as List).map((m) => m['follower_id'] as String).toList();
+      final List mutualList = mutualResp as List;
+      final mutualIds = mutualList
+          .map((m) => m['follower_id'] as String)
+          .toList();
+      if (mutualIds.isEmpty) return [];
+
+      // 3. 获取这些人的个人资料
+      final profilesResp = await supabase
+          .from('profiles')
+          .select('id, username, avatar_url')
+          .inFilter('id', mutualIds);
+
+      return List<Map<String, dynamic>>.from(profilesResp as List);
     } catch (e) {
-      debugPrint('Fetch mutual follows failed: $e');
+      debugPrint('Fetch friends failed: $e');
       return [];
     }
+  }
+
+  /// 获取互关用户 ID 列表
+  static Future<List<String>> fetchMutualFollowIds() async {
+    final friends = await fetchFriends();
+    return friends.map((f) => f['id'] as String).toList();
+  }
+
+  /// 实时获取关注列表流
+  static Stream<List<Map<String, dynamic>>> followersStream() {
+    final userId = supabase.auth.currentUser?.id;
+    if (userId == null) return const Stream.empty();
+
+    return supabase
+        .from('follows')
+        .stream(primaryKey: ['follower_id', 'following_id'])
+        .eq('follower_id', userId);
   }
 }

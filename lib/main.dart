@@ -3,7 +3,6 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'page/home.dart';
 import 'page/chat.dart';
-import 'page/explore.dart';
 import 'page/profile.dart';
 import 'page/treehole.dart';
 import 'page/login.dart';
@@ -121,7 +120,7 @@ class _MainNavigationState extends State<MainNavigation> {
     final List<Widget> pages = [
       const HomePage(),
       const TreeholePage(), // 树洞
-      const ExplorePage(), // 发现空间 (以前叫蜂鸟的地方)
+      const Scaffold(body: Center(child: Text('Coming Soon'))), // 占位页
       ChatPage(key: chatKey, initialActiveTab: 'private'), // 蛐蛐
       ProfilePage(onBack: () => setState(() => _selectedIndex = 0)), // 我
     ];

@@ -1,5 +1,14 @@
 # Change Log
 
+## v0.6.3
+
+- Unified messaging stream for private and group chats in Gossip page.
+- Replaced friend requests with a mutual-follow "Bee Friends" social system.
+- Relocated Meditation and Psychological Testing to the Home dashboard.
+- Integrated Group Square with real-time Supabase data and search.
+- Added AI Chat access points and resolved Hero tag animation conflicts.
+- Fixed stream subscription errors and friend list synchronization issues.
+
 ## v0.6.2
 
 - Overhauled "Hummingbird" (Treehole) community with enhanced browsing and interaction.

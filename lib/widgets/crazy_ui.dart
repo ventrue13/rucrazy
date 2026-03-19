@@ -154,6 +154,7 @@ class CrazyTextField extends StatelessWidget {
   final Widget? prefixIcon;
   final int? maxLines;
   final TextInputType? keyboardType;
+  final ValueChanged<String>? onChanged;
 
   const CrazyTextField({
     super.key,
@@ -162,6 +163,7 @@ class CrazyTextField extends StatelessWidget {
     this.prefixIcon,
     this.maxLines = 1,
     this.keyboardType,
+    this.onChanged,
   });
 
   @override
@@ -170,6 +172,7 @@ class CrazyTextField extends StatelessWidget {
       controller: controller,
       maxLines: maxLines,
       keyboardType: keyboardType,
+      onChanged: onChanged,
       decoration: InputDecoration(
         hintText: hintText,
         prefixIcon: prefixIcon,

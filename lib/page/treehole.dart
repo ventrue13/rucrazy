@@ -335,7 +335,7 @@ class _TreeholePageState extends State<TreeholePage>
                 setState(() => _searchKeyword = null);
                 _fetchPosts();
               },
-              backgroundColor: Colors.amber.withOpacity(0.2),
+              backgroundColor: Colors.amber.withValues(alpha: 0.2),
               side: BorderSide.none,
             ),
           ),
@@ -437,7 +437,7 @@ class _TreeholePageState extends State<TreeholePage>
       decoration: BoxDecoration(
         color: const Color(0xFFFFF9C4),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Colors.amber.withOpacity(0.3)),
+        border: Border.all(color: Colors.amber.withValues(alpha: 0.3)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,

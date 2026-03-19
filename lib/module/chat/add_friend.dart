@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../services/social.dart';
-import '../../services/auth.dart';
 import '../../widgets/crazy_ui.dart';
+import '../../widgets/user_profile_card.dart';
 
 class AddFriendPage extends StatefulWidget {
   const AddFriendPage({super.key});
@@ -34,18 +34,8 @@ class _AddFriendPageState extends State<AddFriendPage> {
     }
   }
 
-  Future<void> _sendRequest(String receiverId) async {
-    final myId = supabase.auth.currentUser?.id;
-    if (myId == null) return;
-
-    final msg = await SocialService.sendFriendRequest(
-      senderId: myId,
-      receiverId: receiverId,
-    );
-
-    if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
-    }
+  void _viewProfile(String userId) {
+    UserProfileCard.show(context, userId);
   }
 
   @override
@@ -54,7 +44,7 @@ class _AddFriendPageState extends State<AddFriendPage> {
       backgroundColor: Colors.white,
       appBar: AppBar(
         title: const Text(
-          "添加好友",
+          "搜索用户",
           style: TextStyle(fontWeight: FontWeight.bold),
         ),
         backgroundColor: Colors.white,
@@ -70,6 +60,7 @@ class _AddFriendPageState extends State<AddFriendPage> {
                 Expanded(
                   child: TextField(
                     controller: _controller,
+                    onSubmitted: (_) => _handleSearch(),
                     decoration: InputDecoration(
                       hintText: "请输入 ID、手机号或用户名",
                       prefixIcon: const Icon(Icons.search),
@@ -122,6 +113,7 @@ class _AddFriendPageState extends State<AddFriendPage> {
                   itemBuilder: (context, index) {
                     final user = _searchResults[index];
                     return CrazyCard(
+                      onTap: () => _viewProfile(user['id']),
                       padding: const EdgeInsets.all(12),
                       child: Row(
                         children: [
@@ -152,17 +144,10 @@ class _AddFriendPageState extends State<AddFriendPage> {
                               ],
                             ),
                           ),
-                          ElevatedButton(
-                            onPressed: () => _sendRequest(user['id']),
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: Colors.amber,
-                              foregroundColor: Colors.black,
-                              elevation: 0,
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(8),
-                              ),
-                            ),
-                            child: const Text("添加"),
+                          const Icon(
+                            Icons.arrow_forward_ios,
+                            size: 14,
+                            color: Colors.grey,
                           ),
                         ],
                       ),

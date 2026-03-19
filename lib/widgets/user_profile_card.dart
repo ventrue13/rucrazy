@@ -25,7 +25,7 @@ class UserProfileCard extends StatefulWidget {
 class _UserProfileCardState extends State<UserProfileCard> {
   late Future<Map<String, dynamic>?> _profileFuture;
   bool _isFollowing = false;
-  bool _requestSent = false;
+  // bool _requestSent = false;
 
   @override
   void initState() {
@@ -40,18 +40,9 @@ class _UserProfileCardState extends State<UserProfileCard> {
 
   Future<void> _checkStatus() async {
     final following = await SocialService.isFollowing(widget.userId);
-    final currentUserId = AuthService.currentUser?.id;
-    bool requestSent = false;
-    if (currentUserId != null) {
-      requestSent = await SocialService.hasSentRequest(
-        currentUserId,
-        widget.userId,
-      );
-    }
     if (mounted) {
       setState(() {
         _isFollowing = following;
-        _requestSent = requestSent;
       });
     }
   }
@@ -65,21 +56,6 @@ class _UserProfileCardState extends State<UserProfileCard> {
       ScaffoldMessenger.of(
         context,
       ).showSnackBar(SnackBar(content: Text(_isFollowing ? "关注成功" : "已取消关注")));
-    }
-  }
-
-  Future<void> _handleAddFriend() async {
-    final currentUserId = AuthService.currentUser?.id;
-    if (currentUserId == null) return;
-
-    final msg = await SocialService.sendFriendRequest(
-      senderId: currentUserId,
-      receiverId: widget.userId,
-    );
-
-    if (mounted) {
-      setState(() => _requestSent = true);
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
     }
   }
 
@@ -168,7 +144,7 @@ class _UserProfileCardState extends State<UserProfileCard> {
                               vertical: 4,
                             ),
                             decoration: BoxDecoration(
-                              color: Colors.amber.withOpacity(0.1),
+                              color: Colors.amber.withValues(alpha: 0.1),
                               borderRadius: BorderRadius.circular(12),
                             ),
                             child: Row(
@@ -219,21 +195,20 @@ class _UserProfileCardState extends State<UserProfileCard> {
               Row(
                 children: [
                   Expanded(
-                    child: OutlinedButton(
+                    child: ElevatedButton(
                       onPressed: _handleFollow,
-                      style: OutlinedButton.styleFrom(
-                        side: BorderSide(
-                          color: _isFollowing
-                              ? Colors.grey[300]!
-                              : Colors.amber,
-                        ),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: _isFollowing
+                            ? Colors.grey[200]
+                            : Colors.amber,
+                        foregroundColor: _isFollowing
+                            ? Colors.black87
+                            : Colors.white,
+                        elevation: 0,
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(16),
                         ),
                         padding: const EdgeInsets.symmetric(vertical: 14),
-                        foregroundColor: _isFollowing
-                            ? Colors.grey
-                            : Colors.amber,
                       ),
                       child: Text(
                         _isFollowing ? "已关注" : "关注",
@@ -244,7 +219,10 @@ class _UserProfileCardState extends State<UserProfileCard> {
                   const SizedBox(width: 16),
                   Expanded(
                     child: ElevatedButton(
-                      onPressed: _requestSent ? null : _handleAddFriend,
+                      onPressed: () {
+                        Navigator.pop(context);
+                        UserProfileCard.show(context, widget.userId);
+                      },
                       style: ElevatedButton.styleFrom(
                         backgroundColor: Colors.black,
                         foregroundColor: Colors.white,
@@ -253,11 +231,10 @@ class _UserProfileCardState extends State<UserProfileCard> {
                           borderRadius: BorderRadius.circular(16),
                         ),
                         padding: const EdgeInsets.symmetric(vertical: 14),
-                        disabledBackgroundColor: Colors.grey[200],
                       ),
-                      child: Text(
-                        _requestSent ? "申请已发送" : "加为好友",
-                        style: const TextStyle(fontWeight: FontWeight.bold),
+                      child: const Text(
+                        "查看主页",
+                        style: TextStyle(fontWeight: FontWeight.bold),
                       ),
                     ),
                   ),

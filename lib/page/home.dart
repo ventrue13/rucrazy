@@ -6,6 +6,7 @@ import '../module/mental/trend.dart';
 import '../module/pets/pets.dart';
 import '../module/fortune.dart';
 import '../module/mental/check.dart';
+import '../module/meditation.dart';
 import '../widgets/crazy_ui.dart';
 import '../utils/crazy_calculator.dart';
 
@@ -680,34 +681,70 @@ class _HomePageState extends State<HomePage> {
   }
 
   Widget _buildBottomModules() {
-    return Row(
+    return Column(
       children: [
-        Expanded(
-          child: _buildFeatureCard(
-            "电子宠物",
-            "小喵饿了",
-            Icons.pets_rounded,
-            const Color(0xFFD1FAE5),
-            const Color(0xFF059669),
-            () => Navigator.push(
-              context,
-              MaterialPageRoute(builder: (_) => const PetsPage()),
+        Row(
+          children: [
+            Expanded(
+              child: _buildFeatureCard(
+                "电子宠物",
+                "小喵饿了",
+                Icons.pets_rounded,
+                const Color(0xFFD1FAE5),
+                const Color(0xFF059669),
+                () => Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => const PetsPage()),
+                ),
+              ),
             ),
-          ),
+            const SizedBox(width: 15),
+            Expanded(
+              child: _buildFeatureCard(
+                "今日运势",
+                "宜摸鱼",
+                Icons.auto_awesome_rounded,
+                const Color(0xFFFFE4E6),
+                const Color(0xFFE11D48),
+                () => Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => const FortunePage()),
+                ),
+              ),
+            ),
+          ],
         ),
-        const SizedBox(width: 15),
-        Expanded(
-          child: _buildFeatureCard(
-            "今日运势",
-            "宜摸鱼",
-            Icons.auto_awesome_rounded,
-            const Color(0xFFFFE4E6),
-            const Color(0xFFE11D48),
-            () => Navigator.push(
-              context,
-              MaterialPageRoute(builder: (_) => const FortunePage()),
+        const SizedBox(height: 15),
+        Row(
+          children: [
+            Expanded(
+              child: _buildFeatureCard(
+                "放松冥想",
+                "呼吸与平静",
+                Icons.spa_rounded,
+                const Color(0xFFE0F2FE),
+                const Color(0xFF0284C7),
+                () => Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => const MeditationPage()),
+                ),
+              ),
             ),
-          ),
+            const SizedBox(width: 15),
+            Expanded(
+              child: _buildFeatureCard(
+                "心理测评",
+                "探索内心",
+                Icons.psychology_rounded,
+                const Color(0xFFF3E8FF),
+                const Color(0xFF9333EA),
+                () => Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => const AssessmentPage()),
+                ),
+              ),
+            ),
+          ],
         ),
       ],
     );

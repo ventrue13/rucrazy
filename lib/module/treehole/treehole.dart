@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:flutter/services.dart';
 import '../../widgets/crazy_ui.dart';
+import '../../widgets/user_profile_card.dart';
 import '../bottle/bottle.dart';
 import 'detail.dart';
 import '../../services/auth.dart';
@@ -21,7 +22,7 @@ class TreeholeContentState extends State<TreeholeContent> {
   List<Map<String, dynamic>> _posts = [];
   bool _isLoading = true;
   // Local cache to track friend requests we've sent (to reflect UI immediately)
-  final Map<String, bool> _sentFriendRequests = {};
+  // final Map<String, bool> _sentFriendRequests = {};
 
   @override
   void initState() {
@@ -159,84 +160,7 @@ class TreeholeContentState extends State<TreeholeContent> {
 
   // 1. 资料弹窗逻辑
   void _showUserProfile(Map<String, dynamic> profile) {
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        backgroundColor: Colors.white,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            CrazyAvatar(
-              avatarUrl: profile['avatar_url'],
-              fallbackText: profile['username'],
-              size: 80,
-            ),
-            const SizedBox(height: 16),
-            Text(
-              profile['username'] ?? "神秘路人",
-              style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w600),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              profile['bio'] ?? "这个家伙很懒...",
-              textAlign: TextAlign.center,
-              style: const TextStyle(color: Colors.grey, fontSize: 14),
-            ),
-            const SizedBox(height: 24),
-            Builder(
-              builder: (context) {
-                final receiverId = profile['id']?.toString();
-                final alreadySent =
-                    receiverId != null &&
-                    _sentFriendRequests[receiverId] == true;
-                return CrazyButton(
-                  onTap: alreadySent
-                      ? () {}
-                      : () async {
-                          final myId = supabase.auth.currentUser?.id;
-                          if (myId == null) return;
-                          final receiver = profile['id']?.toString();
-                          if (receiver == null) return;
-
-                          Navigator.pop(context); // close profile dialog
-                          final messenger = ScaffoldMessenger.of(context);
-                          messenger.showSnackBar(
-                            const SnackBar(content: Text("发送中...")),
-                          );
-
-                          final result = await SocialService.sendFriendRequest(
-                            senderId: myId,
-                            receiverId: receiver,
-                          );
-
-                          setState(() {
-                            if (result != "发送失败，请稍后重试") {
-                              _sentFriendRequests[receiver] = true;
-                            }
-                          });
-                          messenger.showSnackBar(
-                            SnackBar(content: Text(result)),
-                          );
-                        },
-                  color: alreadySent ? Colors.grey.shade200 : Colors.black,
-                  padding: 14,
-                  child: Center(
-                    child: Text(
-                      alreadySent ? '已发送' : '添加好友',
-                      style: TextStyle(
-                        color: alreadySent ? Colors.grey : Colors.white,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
-                );
-              },
-            ),
-          ],
-        ),
-      ),
-    );
+    UserProfileCard.show(context, profile['id']);
   }
 
   // 2. 评论区（显示评论时间）

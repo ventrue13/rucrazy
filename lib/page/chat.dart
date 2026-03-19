@@ -4,10 +4,10 @@ import '../module/chat/bot.dart';
 import '../module/chat/conversation.dart';
 import '../module/chat/add_friend.dart';
 import '../module/chat/create_group.dart';
+import '../module/chat/group_square.dart';
 import '../module/chat/friend_requests.dart';
 import '../services/auth.dart';
 import '../services/chat.dart';
-import '../services/social.dart';
 import '../widgets/crazy_ui.dart';
 
 class ChatPage extends StatefulWidget {
@@ -26,9 +26,9 @@ class ChatPageState extends State<ChatPage>
   void initState() {
     super.initState();
     _tabController = TabController(
-      length: 3,
+      length: 2,
       vsync: this,
-      initialIndex: widget.initialActiveTab == 'group' ? 1 : 0,
+      initialIndex: widget.initialActiveTab == 'buddy' ? 1 : 0,
     );
   }
 
@@ -40,12 +40,10 @@ class ChatPageState extends State<ChatPage>
 
   void activateTab(String tab) {
     if (!mounted) return;
-    if (tab == 'private') {
+    if (tab == 'private' || tab == 'group') {
       _tabController.animateTo(0);
-    } else if (tab == 'group') {
-      _tabController.animateTo(1);
     } else if (tab == 'buddy') {
-      _tabController.animateTo(2);
+      _tabController.animateTo(1);
     }
   }
 
@@ -57,41 +55,12 @@ class ChatPageState extends State<ChatPage>
         backgroundColor: Colors.white,
         elevation: 0,
         scrolledUnderElevation: 0,
-        leading: Stack(
-          alignment: Alignment.center,
-          children: [
-            IconButton(
-              icon: const Icon(
-                Icons.notifications_outlined,
-                color: Colors.black,
-              ),
-              onPressed: () => Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (context) => const FriendRequestsPage(),
-                ),
-              ),
-            ),
-            StreamBuilder<int>(
-              stream: SocialService.pendingRequestsCountStream(),
-              builder: (context, snapshot) {
-                final count = snapshot.data ?? 0;
-                if (count == 0) return const SizedBox();
-                return Positioned(
-                  right: 12,
-                  top: 12,
-                  child: Container(
-                    width: 10,
-                    height: 10,
-                    decoration: const BoxDecoration(
-                      color: Colors.red,
-                      shape: BoxShape.circle,
-                    ),
-                  ),
-                );
-              },
-            ),
-          ],
+        leading: IconButton(
+          icon: const Icon(Icons.notifications_outlined, color: Colors.black),
+          onPressed: () => Navigator.push(
+            context,
+            MaterialPageRoute(builder: (context) => const FriendRequestsPage()),
+          ),
         ),
         title: TabBar(
           controller: _tabController,
@@ -112,8 +81,7 @@ class ChatPageState extends State<ChatPage>
           isScrollable: true,
           tabAlignment: TabAlignment.center,
           tabs: const [
-            Tab(text: "私聊"),
-            Tab(text: "群聊"),
+            Tab(text: "消息"),
             Tab(text: "搭子"),
           ],
         ),
@@ -128,11 +96,21 @@ class ChatPageState extends State<ChatPage>
       ),
       body: TabBarView(
         controller: _tabController,
-        children: [
-          _buildConversationList('private'),
-          _buildConversationList('group'),
-          _buildBuddyMatching(),
-        ],
+        children: [_buildUnifiedConversationList(), _buildBuddyMatching()],
+      ),
+      floatingActionButton: FloatingActionButton(
+        heroTag: "chat_page_fab",
+        onPressed: () {
+          Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (context) =>
+                  const ChatBotPage(name: "卡皮巴拉", avatar: "🐹"),
+            ),
+          );
+        },
+        backgroundColor: Colors.amber,
+        child: const Icon(Icons.smart_toy, color: Colors.white),
       ),
     );
   }
@@ -150,7 +128,7 @@ class ChatPageState extends State<ChatPage>
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            _buildMenuItem(Icons.person_add_outlined, "添加好友", () {
+            _buildMenuItem(Icons.person_search_outlined, "搜索用户", () {
               Navigator.pop(context);
               Navigator.push(
                 context,
@@ -168,19 +146,168 @@ class ChatPageState extends State<ChatPage>
               );
             }),
             const Divider(),
-            _buildMenuItem(Icons.smart_toy_outlined, "与 AI 对话", () {
+            _buildMenuItem(Icons.groups_outlined, "群聊广场", () {
               Navigator.pop(context);
               Navigator.push(
                 context,
                 MaterialPageRoute(
-                  builder: (context) =>
-                      const ChatBotPage(name: "卡皮巴拉", avatar: "🐹"),
+                  builder: (context) => const GroupSquarePage(),
                 ),
               );
             }),
           ],
         ),
       ),
+    );
+  }
+
+  Widget _buildUnifiedConversationList() {
+    final myId = supabase.auth.currentUser?.id;
+    if (myId == null) return const SizedBox();
+
+    Future<void> handleRefresh() async {
+      setState(() {});
+      await Future.delayed(const Duration(milliseconds: 500));
+    }
+
+    return StreamBuilder<List<Map<String, dynamic>>>(
+      stream: ChatService.getParticipantsStream(myId),
+      builder: (context, pSnap) {
+        if (!pSnap.hasData) {
+          return const Center(
+            child: CircularProgressIndicator(color: Colors.black),
+          );
+        }
+
+        final participants = pSnap.data!;
+        if (participants.isEmpty) {
+          return RefreshIndicator(
+            color: Colors.amber,
+            onRefresh: handleRefresh,
+            child: CustomScrollView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              slivers: [
+                SliverFillRemaining(
+                  hasScrollBody: false,
+                  child: _buildEmptyState(),
+                ),
+              ],
+            ),
+          );
+        }
+
+        final convIds = participants
+            .map((p) => p['chat_id'] as String)
+            .toList();
+
+        return StreamBuilder<List<Map<String, dynamic>>>(
+          stream: ChatService.getChatsStream(chatIds: convIds),
+          builder: (context, cSnap) {
+            if (!cSnap.hasData) {
+              return const Center(
+                child: CircularProgressIndicator(color: Colors.black),
+              );
+            }
+
+            final convs = cSnap.data!;
+            if (convs.isEmpty) {
+              return RefreshIndicator(
+                color: Colors.amber,
+                onRefresh: handleRefresh,
+                child: CustomScrollView(
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  slivers: [
+                    SliverFillRemaining(
+                      hasScrollBody: false,
+                      child: _buildEmptyState(),
+                    ),
+                  ],
+                ),
+              );
+            }
+
+            return FutureBuilder<Map<String, Map<String, dynamic>>>(
+              future: ChatService.fetchProfilesForChats(
+                convs,
+                participants,
+                myId,
+              ),
+              builder: (context, profSnap) {
+                final profileMap = profSnap.data ?? {};
+
+                return RefreshIndicator(
+                  color: Colors.amber,
+                  onRefresh: handleRefresh,
+                  child: ListView.separated(
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    padding: const EdgeInsets.symmetric(vertical: 10),
+                    itemCount: convs.length,
+                    separatorBuilder: (context, index) => const Divider(
+                      height: 1,
+                      indent: 80,
+                      endIndent: 16,
+                      color: Color(0xFFF0F0F0),
+                    ),
+                    itemBuilder: (context, index) {
+                      final item = convs[index];
+                      final chatType = item['type'] ?? 'private';
+                      final pData = participants.firstWhere(
+                        (p) => p['chat_id'] == item['id'],
+                        orElse: () => <String, dynamic>{},
+                      );
+
+                      String displayName =
+                          item['name'] ?? (chatType == 'private' ? '私聊' : '群聊');
+                      String displayAvatar =
+                          item['avatar_url'] ??
+                          (chatType == 'private' ? '👤' : '🔥');
+                      Map<String, dynamic>? otherProfile =
+                          profileMap[item['id']];
+                      if (otherProfile != null) {
+                        displayName =
+                            pData['alias'] ??
+                            otherProfile['username'] ??
+                            displayName;
+                        displayAvatar =
+                            otherProfile['avatar_url'] ?? displayAvatar;
+                      } else if (chatType == 'private') {
+                        displayName = pData['alias'] ?? (item['name'] ?? '私聊');
+                      }
+
+                      final lastMsg =
+                          (item['last_message'] ?? '暂无消息') as String;
+                      final time = item['updated_at'] != null
+                          ? _formatTime(DateTime.parse(item['updated_at']))
+                          : '';
+
+                      return _buildChatItem(
+                        name: displayName,
+                        msg: lastMsg,
+                        time: time,
+                        avatar: displayAvatar,
+                        profile: otherProfile,
+                        onTap: () async {
+                          final convId = item['id'] as String;
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (context) => ConversationPage(
+                                name: displayName,
+                                avatar: displayAvatar,
+                                chatId: convId,
+                              ),
+                            ),
+                          );
+                        },
+                      );
+                    },
+                  ),
+                );
+              },
+            );
+          },
+        );
+      },
     );
   }
 
@@ -276,161 +403,6 @@ class ChatPageState extends State<ChatPage>
               ],
             ],
           ),
-        );
-      },
-    );
-  }
-
-  Widget _buildConversationList(String type) {
-    final myId = supabase.auth.currentUser?.id;
-    if (myId == null) return const SizedBox();
-
-    Future<void> handleRefresh() async {
-      setState(() {});
-      await Future.delayed(const Duration(milliseconds: 500));
-    }
-
-    return StreamBuilder<int>(
-      stream: Stream.periodic(const Duration(seconds: 30), (i) => i),
-      builder: (context, _) {
-        return StreamBuilder<List<Map<String, dynamic>>>(
-          stream: ChatService.getParticipantsStream(myId),
-          builder: (context, pSnap) {
-            if (!pSnap.hasData) {
-              return const Center(
-                child: CircularProgressIndicator(color: Colors.black),
-              );
-            }
-
-            final participants = pSnap.data!;
-            if (participants.isEmpty) {
-              return RefreshIndicator(
-                color: Colors.amber,
-                onRefresh: handleRefresh,
-                child: CustomScrollView(
-                  physics: const AlwaysScrollableScrollPhysics(),
-                  slivers: [
-                    SliverFillRemaining(
-                      hasScrollBody: false,
-                      child: _buildEmptyState(),
-                    ),
-                  ],
-                ),
-              );
-            }
-
-            final convIds = participants
-                .map((p) => p['chat_id'] as String)
-                .toList();
-
-            return StreamBuilder<List<Map<String, dynamic>>>(
-              stream: ChatService.getChatsStream(chatIds: convIds, type: type),
-              builder: (context, cSnap) {
-                if (!cSnap.hasData) {
-                  return const Center(
-                    child: CircularProgressIndicator(color: Colors.black),
-                  );
-                }
-
-                final convs = cSnap.data!;
-                if (convs.isEmpty) {
-                  return RefreshIndicator(
-                    color: Colors.amber,
-                    onRefresh: handleRefresh,
-                    child: CustomScrollView(
-                      physics: const AlwaysScrollableScrollPhysics(),
-                      slivers: [
-                        SliverFillRemaining(
-                          hasScrollBody: false,
-                          child: _buildEmptyState(),
-                        ),
-                      ],
-                    ),
-                  );
-                }
-
-                return FutureBuilder<Map<String, Map<String, dynamic>>>(
-                  future: ChatService.fetchProfilesForChats(
-                    convs,
-                    participants,
-                    myId,
-                  ),
-                  builder: (context, profSnap) {
-                    final profileMap = profSnap.data ?? {};
-
-                    return RefreshIndicator(
-                      color: Colors.amber,
-                      onRefresh: handleRefresh,
-                      child: ListView.separated(
-                        physics: const AlwaysScrollableScrollPhysics(),
-                        padding: const EdgeInsets.symmetric(vertical: 10),
-                        itemCount: convs.length,
-                        separatorBuilder: (context, index) => const Divider(
-                          height: 1,
-                          indent: 80,
-                          endIndent: 16,
-                          color: Color(0xFFF0F0F0),
-                        ),
-                        itemBuilder: (context, index) {
-                          final item = convs[index];
-                          final pData = participants.firstWhere(
-                            (p) => p['chat_id'] == item['id'],
-                            orElse: () => <String, dynamic>{},
-                          );
-
-                          String displayName =
-                              item['name'] ?? (type == 'private' ? '私聊' : '群聊');
-                          String displayAvatar =
-                              item['avatar_url'] ??
-                              (type == 'private' ? '👤' : '🔥');
-                          Map<String, dynamic>? otherProfile =
-                              profileMap[item['id']];
-                          if (otherProfile != null) {
-                            displayName =
-                                pData['alias'] ??
-                                otherProfile['username'] ??
-                                displayName;
-                            displayAvatar =
-                                otherProfile['avatar_url'] ?? displayAvatar;
-                          } else if (type == 'private') {
-                            displayName =
-                                pData['alias'] ?? (item['name'] ?? '私聊');
-                          }
-
-                          final lastMsg =
-                              (item['last_message'] ?? '暂无消息') as String;
-                          final time = item['updated_at'] != null
-                              ? _formatTime(DateTime.parse(item['updated_at']))
-                              : '';
-
-                          return _buildChatItem(
-                            name: displayName,
-                            msg: lastMsg,
-                            time: time,
-                            avatar: displayAvatar,
-                            profile: otherProfile,
-                            onTap: () async {
-                              final convId = item['id'] as String;
-                              Navigator.push(
-                                context,
-                                MaterialPageRoute(
-                                  builder: (context) => ConversationPage(
-                                    name: displayName,
-                                    avatar: displayAvatar,
-                                    chatId: convId,
-                                  ),
-                                ),
-                              );
-                            },
-                          );
-                        },
-                      ),
-                    );
-                  },
-                );
-              },
-            );
-          },
         );
       },
     );

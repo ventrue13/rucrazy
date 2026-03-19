@@ -532,7 +532,7 @@ class _ProfilePageState extends State<ProfilePage> {
                               borderRadius: BorderRadius.circular(20),
                               boxShadow: [
                                 BoxShadow(
-                                  color: Colors.black.withOpacity(0.05),
+                                  color: Colors.black.withValues(alpha: 0.05),
                                   blurRadius: 10,
                                   offset: const Offset(0, 4),
                                 ),
@@ -550,7 +550,9 @@ class _ProfilePageState extends State<ProfilePage> {
                                           vertical: 4,
                                         ),
                                         decoration: BoxDecoration(
-                                          color: Colors.amber.withOpacity(0.1),
+                                          color: Colors.amber.withValues(
+                                            alpha: 0.1,
+                                          ),
                                           borderRadius: BorderRadius.circular(
                                             12,
                                           ),
@@ -763,25 +765,15 @@ class _ProfilePageState extends State<ProfilePage> {
                           ),
                           const SizedBox(height: 16),
                           _buildListTile(
-                            Icons.person_add_outlined,
-                            "加为好友",
-                            "发送好友申请建立联系",
-                            const Color(0xFFE0F2FE),
-                            onTap: () async {
-                              final senderId = AuthService.currentUser?.id;
-                              if (senderId != null) {
-                                final msg =
-                                    await SocialService.sendFriendRequest(
-                                      senderId: senderId,
-                                      receiverId: profile['id'],
-                                    );
-                                if (mounted) {
-                                  ScaffoldMessenger.of(
-                                    context,
-                                  ).showSnackBar(SnackBar(content: Text(msg)));
-                                }
-                              }
-                            },
+                            _isFollowing
+                                ? Icons.person_remove_outlined
+                                : Icons.person_add_outlined,
+                            _isFollowing ? "取消关注" : "关注他",
+                            _isFollowing ? "不再关注该疯友" : "关注后可及时查看动态",
+                            _isFollowing
+                                ? const Color(0xFFFEE2E2)
+                                : const Color(0xFFE0F2FE),
+                            onTap: _toggleFollow,
                           ),
                           const SizedBox(height: 12),
                           _buildListTile(
