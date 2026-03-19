@@ -92,8 +92,6 @@ class _HomePageState extends State<HomePage> {
                 const SizedBox(height: 24),
                 _buildMentalStatusCard(),
                 const SizedBox(height: 25),
-                _buildTimelineSection(),
-                const SizedBox(height: 25),
                 _buildBottomModules(),
                 const SizedBox(height: 40),
                 // Hidden module to handle state
@@ -602,82 +600,8 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
-  Widget _buildTimelineSection() {
-    final List<Map<String, dynamic>> activities = [
-      {
-        "time": "09:50",
-        "title": "点赞了帖子",
-        "desc": "《关于我不想上班这件事》",
-        "icon": Icons.favorite_rounded,
-        "color": Colors.pinkAccent,
-      },
-      {
-        "time": "11:34",
-        "title": "心理测评",
-        "desc": "完成每日精神状态检测",
-        "icon": Icons.assignment_turned_in_rounded,
-        "color": Colors.blueAccent,
-      },
-    ];
-
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: const Color(0xFFF9FAFB),
-        borderRadius: BorderRadius.circular(24),
-      ),
-      child: Column(
-        children: [
-          const Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                "今日动态",
-                style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-              ),
-              Icon(Icons.more_horiz, color: Colors.grey),
-            ],
-          ),
-          const SizedBox(height: 16),
-          ...activities.map(
-            (item) => Padding(
-              padding: const EdgeInsets.only(bottom: 16),
-              child: Row(
-                children: [
-                  Icon(item['icon'], color: item['color'], size: 20),
-                  const SizedBox(width: 15),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          item['title'],
-                          style: const TextStyle(
-                            fontWeight: FontWeight.bold,
-                            fontSize: 14,
-                          ),
-                        ),
-                        Text(
-                          item['desc'],
-                          style: const TextStyle(
-                            color: Colors.grey,
-                            fontSize: 11,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  Text(
-                    item['time'],
-                    style: const TextStyle(color: Colors.grey, fontSize: 12),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
+  void _handleCheckIn() async {
+    _checkInKey.currentState?.showCheckInDialog(context);
   }
 
   Widget _buildBottomModules() {
@@ -790,9 +714,5 @@ class _HomePageState extends State<HomePage> {
         ),
       ),
     );
-  }
-
-  void _handleCheckIn() async {
-    _checkInKey.currentState?.showCheckInDialog(context);
   }
 }

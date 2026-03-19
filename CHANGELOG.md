@@ -1,5 +1,15 @@
 # Change Log
 
+## v0.6.4
+
+- **Redesigned Profile Page**: Overhauled User Profile with a modern, high-hierarchy layout inspired by Instagram and Xiaohongshu.
+- **Improved Header UI**: Added a gradient banner, overlapping avatar, and side-by-side "Edit Profile" and "Share" action buttons.
+- **Tabbed Content Navigation**: Implemented a sticky TabBar for "Posts" and "Likes/Collections" with smooth scrolling.
+- **Interactive Posts Grid**: Defaulted to a 3-column Grid View for posts with text-preview fallback and a List View toggle.
+- **Enhanced Settings**: Moved logout and account deletion to a new full-screen Settings module, adding a phone verification change flow.
+- **UI Cleanup**: Simplified the Home dashboard by removing the "Today's Moments" section and cleaned up the Profile list.
+- **Database Optimization**: Deleted 14 unused Supabase tables (Blind Box, Match Requests, etc.) to streamline the backend schema.
+
 ## v0.6.3
 
 - Unified messaging stream for private and group chats in Gossip page.
